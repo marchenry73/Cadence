@@ -1,0 +1,12 @@
+/*
+ * signin.css — RECOVERED from the built stylesheet of version 3.4 on 2026-10-21.
+ *
+ * The original hand-written file was lost with the rest of src/screens when
+ * this machine's disk was restored. CSS carries no source map here, so this is
+ * the minified output split back out at its file boundaries: the rules are
+ * exactly what shipped and what the screens were designed against, but the
+ * formatting and the comments that explained them are gone for good.
+ *
+ * Reformat freely. Do not assume a rule is unused because nothing explains it.
+ */
+.signin{max-width:460px;margin:0 auto;padding:var(--space-6) var(--space-4)}.signin h1{font-size:1.6rem;margin-bottom:var(--space-4)}.signin-lead{color:var(--muted);margin:0 0 var(--space-3)}.leader-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}.leader-choice{width:100%;padding:var(--space-4);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);font-size:1.05rem;font-weight:600;text-align:left}.leader-choice:hover{border-color:var(--brand)}.signin-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-5);box-shadow:var(--shadow)}.signin-card h2{font-size:1.2rem;margin-bottom:var(--space-4)}.signin-card p{color:var(--muted)}.signin-error{min-height:1.5em;margin:0 0 var(--space-3);color:var(--alert);font-weight:600}.signin-secondary{display:block;width:100%;margin-top:var(--space-3);padding:var(--space-3);background:none;color:var(--muted);border:1px solid var(--line);border-radius:var(--radius)}.signin-back{margin-top:var(--space-5);text-align:center}.signin-back a{color:var(--muted)}

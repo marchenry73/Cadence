@@ -1,0 +1,41 @@
+# Build output and dependencies
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.netlify/
+
+# Android build output and machine-specific paths
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+*.apk
+
+# NEVER commit these.
+#
+# The roster is 197 real people — names, emails, phone numbers and where they
+# were on a given Wednesday — and not one of them agreed to appear in a code
+# repository. The two import files that seeded this app live beside it on disk
+# and stay there: caya-attendance-import.csv and elvanto-roster.csv.
+#
+# Backups taken off the tablet are the same data in another shape.
+*.csv
+*.tar
+backups/
+
+# The signing key is the app's identity: an update installs only over an app
+# signed with the same key. It lives at ~/.android/debug.keystore, outside this
+# project, with a copy in Google Drive under CAYA Backups/keystore/. It is not
+# a secret (the Android debug key has published passwords) but it is
+# irreplaceable, and a repository is the wrong place for it.
+*.keystore
+*.jks
+
+# Local environment
+.env
+.env.*
+.DS_Store

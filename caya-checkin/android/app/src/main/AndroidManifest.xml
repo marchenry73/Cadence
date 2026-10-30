@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Rebuilt on 2026-10-21 from the manifest inside the shipped 3.4 APK, after a
+  disk restore destroyed android/app/src entirely. Every element and attribute
+  here was read back out of that APK with `aapt2 dump xmltree`, so what the
+  tablet is running and what this file says are the same thing.
+
+  Two of the choices below are deliberate and easy to undo by accident:
+
+  - allowBackup and fullBackupOnly are false, and dataExtractionRules excludes
+    every domain from both cloud backup and device transfer. A roster of 197
+    people's names, phone numbers and attendance must not be copied to Google's
+    servers by the operating system, and nobody consented to that.
+  - Only INTERNET and ACCESS_NETWORK_STATE are requested. No contacts, no
+    storage, no camera, no location. src/security/egress.test.ts reads this file
+    and fails if a permission appears here that is not on its list.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:fullBackupOnly="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+    </application>
+
+    <!-- Sharing between devices. Nothing else reaches the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+</manifest>

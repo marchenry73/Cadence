@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Where the app is allowed to hand a file to another app.
+
+  "exports" is the one that matters here: a Capacitor WebView silently ignores
+  anchor downloads and blob URLs, so every CSV and every backup this app writes
+  goes through a real file plus a share sheet. Remove this path and the Backup
+  button stops working without saying anything.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-files-path name="exports" path="exports/" />
+    <external-path name="my_images" path="." />
+    <cache-path name="my_cache_images" path="." />
+</paths>
