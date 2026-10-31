@@ -78,7 +78,7 @@ export function FollowupTab({ onOpenProfile }: { onOpenProfile: (id: string) => 
   if (queue.length === 0) {
     return (
       <>
-        <MissedCard onOpenProfile={onOpenProfile} />
+        <MissedCard onOpenProfile={onOpenProfile} onToast={show} />
         <div className="empty">
           <h3>Nobody needs chasing</h3>
           <p>
@@ -92,7 +92,7 @@ export function FollowupTab({ onOpenProfile }: { onOpenProfile: (id: string) => 
 
   return (
     <>
-      <MissedCard onOpenProfile={onOpenProfile} />
+      <MissedCard onOpenProfile={onOpenProfile} onToast={show} />
       {grouped.map((group) => (
         <section className="section" key={group.section}>
           <h2>{group.section}</h2>

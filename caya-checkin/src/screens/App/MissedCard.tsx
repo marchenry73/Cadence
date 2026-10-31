@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../../store/StoreProvider'
+import { useAuth } from '../../store/AuthProvider'
 import { missedAtLeast } from '../../store/derive'
 import { eligibleSessions } from '../../lib/meeting'
 import { fillTemplate, mailtoLink, smsLink, templateById } from '../../lib/messages'
 import { LANGUAGE_LABELS } from '../../lib/smallGroups'
+import { everyoneSmsLink, phoneList } from '../../lib/reachAll'
+import type { MissedEntry } from '../../store/derive'
 
 /**
  * "Who has missed the last two?" — asked out loud, answered on screen, with the
@@ -18,8 +21,15 @@ import { LANGUAGE_LABELS } from '../../lib/smallGroups'
  * measure of drifting when somebody comes fortnightly, and only a run of missed
  * Wednesdays means the same thing for everybody.
  */
-export function MissedCard({ onOpenProfile }: { onOpenProfile: (id: string) => void }) {
-  const { state } = useStore()
+export function MissedCard({
+  onOpenProfile,
+  onToast,
+}: {
+  onOpenProfile: (id: string) => void
+  onToast?: (message: string) => void
+}) {
+  const { state, dispatch, commitNow } = useStore()
+  const { leaderId } = useAuth()
   const [atLeast, setAtLeast] = useState(2)
   const [includeNeverCame, setIncludeNeverCame] = useState(false)
   const [includeLeaders, setIncludeLeaders] = useState(false)
@@ -44,8 +54,41 @@ export function MissedCard({ onOpenProfile }: { onOpenProfile: (id: string) => v
 
   const template = templateById(state.settings.templates, 'missed')
 
+  /**
+   * Record that somebody was contacted.
+   *
+   * Without this the card was a read-only list: a leader texted eight people on
+   * Wednesday night and all eight appeared again next week looking untouched,
+   * with "Last contacted" still blank — so the only way to keep track was to
+   * remember, and the second leader to open the list had no way of knowing the
+   * first had already been round them. The queue above has always logged this;
+   * the card simply never called it.
+   */
+  function markContacted(entry: MissedEntry): void {
+    commitNow()
+    dispatch({
+      type: 'logFollowup',
+      personId: entry.person.id,
+      entry: { at: Date.now(), note: `Reached out — had missed ${entry.missed}`, by: leaderId ?? '', outcome: 'texted' },
+    })
+    onToast?.(`Logged for ${entry.person.name}`)
+  }
+
+  /** Everyone on the list who has a number, in one message. */
+  const reachable = list.map((e) => e.person).filter((p) => p.phone.trim())
+  const everyoneMessage = template
+    ? fillTemplate(template.body, {
+        // Deliberately impersonal: one message going to a dozen people cannot
+        // open with somebody's first name.
+        person: { ...(list[0]?.person ?? ({} as never)), name: '', preferred: '' },
+        missed: atLeast,
+        last: '',
+        group: state.settings.group,
+      })
+    : ''
+
   return (
-    <section className="section">
+    <section className="section section-wide">
       <h2>Who has missed a gathering</h2>
 
       <div className="card">
@@ -87,6 +130,32 @@ export function MissedCard({ onOpenProfile }: { onOpenProfile: (id: string) => v
             ? 'Nobody has missed that many in a row.'
             : `${list.length} ${list.length === 1 ? 'person' : 'people'}, longest absence first. Counted in gatherings, so somebody who comes fortnightly is not listed for the week they always miss.`}
         </p>
+
+        {reachable.length > 1 ? (
+          <div className="card-actions" style={{ flexWrap: 'wrap' }}>
+            <a className="btn btn-brand" href={everyoneSmsLink(reachable, everyoneMessage)}>
+              Text all {reachable.length}
+            </a>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(phoneList(reachable).join(', '))
+                  .then(() => onToast?.(`${reachable.length} numbers copied`))
+                  .catch(() => onToast?.('Could not copy on this device'))
+              }}
+            >
+              Copy numbers
+            </button>
+            {reachable.length < list.length ? (
+              <span className="tile-sub">
+                {list.length - reachable.length} of them{' '}
+                {list.length - reachable.length === 1 ? 'has' : 'have'} no phone number on file.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {list.map(({ person, missed, last, rate, neverCame }) => {
@@ -179,6 +248,13 @@ export function MissedCard({ onOpenProfile }: { onOpenProfile: (id: string) => v
                   Email
                 </a>
               ) : null}
+              <button
+                type="button"
+                className="btn"
+                onClick={() => markContacted({ person, missed, last, rate, neverCame })}
+              >
+                Mark contacted
+              </button>
               <button type="button" className="btn" onClick={() => onOpenProfile(person.id)}>
                 Open profile
               </button>

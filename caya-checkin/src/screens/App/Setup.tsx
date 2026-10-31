@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Collapsible } from '../../components/Collapsible'
+import { PaperNightCard } from './PaperNightCard'
 import { useSync } from '../../sync/SyncProvider'
 import { TonightSetupCard } from './TonightSetupCard'
 import { SyncCard } from './SyncCard'
@@ -392,6 +393,8 @@ export function SetupTab() {
       <TryItCard />
 
       <PrintReports onToast={show} />
+
+      <PaperNightCard onToast={show} />
 
       <BackupCard onToast={show} />
 

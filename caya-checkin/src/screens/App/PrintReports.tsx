@@ -24,7 +24,7 @@ import type { Person } from '../../store/types'
  * than like the rest of the app.
  */
 
-type Report = 'reach' | 'groups' | 'summary'
+type Report = 'reach' | 'groups' | 'summary' | 'sheet' | 'leaders'
 
 export function PrintReports({ onToast }: { onToast: (m: string) => void }) {
   const { state } = useStore()
@@ -38,6 +38,11 @@ export function PrintReports({ onToast }: { onToast: (m: string) => void }) {
   const [lastN, setLastN] = useState(8)
 
   const active = useMemo(() => state.people.filter((p) => !p.archived), [state.people])
+  /** The sign-in sheet reads alphabetically; a clipboard has no search box. */
+  const sorted = useMemo(
+    () => [...active].sort((x, y) => x.name.localeCompare(y.name)),
+    [active],
+  )
   const legitimate = useMemo(
     () => eligibleSessions(state.sessions, state.settings),
     [state.sessions, state.settings],
@@ -85,7 +90,7 @@ export function PrintReports({ onToast }: { onToast: (m: string) => void }) {
 
   function doPrint(): void {
     const bridge = (globalThis as { CayaExport?: { print?: (n: string) => void } }).CayaExport
-    const jobName = `CAYA ${report === 'reach' ? 'reach-out list' : report === 'groups' ? 'small groups' : 'attendance summary'} ${today}`
+    const jobName = `CAYA ${report === 'reach' ? 'reach-out list' : report === 'groups' ? 'small groups' : report === 'sheet' ? 'sign-in sheet' : report === 'leaders' ? 'group contact lists' : 'attendance summary'} ${today}`
     if (bridge?.print) {
       bridge.print(jobName)
       return
@@ -116,6 +121,8 @@ export function PrintReports({ onToast }: { onToast: (m: string) => void }) {
             <option value="reach">Who to reach out to</option>
             <option value="groups">Tonight&rsquo;s small groups</option>
             <option value="summary">Attendance summary</option>
+            <option value="sheet">Blank sign-in sheet</option>
+            <option value="leaders">Contact list for each small-group leader</option>
           </select>
         </div>
 
@@ -171,7 +178,11 @@ export function PrintReports({ onToast }: { onToast: (m: string) => void }) {
               ? `People to reach out to — missed ${missedAtLeast} or more gatherings in a row`
               : report === 'groups'
                 ? `Small groups — ${dayName(today)} ${today}`
-                : `Attendance summary — last ${inRange.length} gatherings`}
+                : report === 'sheet'
+                  ? 'Sign-in sheet — tick each person as they arrive'
+                  : report === 'leaders'
+                    ? 'Small-group contact lists — one page per leader'
+                    : `Attendance summary — last ${inRange.length} gatherings`}
           </p>
           <p className="print-meta">Printed {today}</p>
         </header>
@@ -251,6 +262,110 @@ export function PrintReports({ onToast }: { onToast: (m: string) => void }) {
                   </ol>
                 </div>
               ))}
+            </>
+          )
+        ) : null}
+
+        {report === 'sheet' ? (
+          active.length === 0 ? (
+            <p>Nobody on the roster yet, so there is nobody to list.</p>
+          ) : (
+            <>
+              <p className="print-meta">
+                {active.length} on the roster, alphabetically. Tick who is here, and write any new
+                name in the blanks at the end — then type it in afterwards under Setup &rarr; Enter a
+                night from paper.
+              </p>
+              <table className="print-table print-sheet-roster">
+                <thead>
+                  <tr>
+                    <th className="tick">Here</th>
+                    <th>Name</th>
+                    <th className="tick">Here</th>
+                    <th>Name</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {/*
+                    Two columns per row, so 197 people fit on three sheets rather
+                    than six. Reading order is down the left column then down the
+                    right, which is what anybody holding a clipboard expects.
+                  */}
+                  {Array.from({ length: Math.ceil(sorted.length / 2) }, (_, i) => {
+                    const left = sorted[i]
+                    const right = sorted[i + Math.ceil(sorted.length / 2)]
+                    return (
+                      <tr key={left?.id ?? i}>
+                        <td className="tick">&#9744;</td>
+                        <td>{left?.name ?? ''}</td>
+                        <td className="tick">{right ? '☐' : ''}</td>
+                        <td>{right?.name ?? ''}</td>
+                      </tr>
+                    )
+                  })}
+                  {/* Room for people who are not on the roster yet. */}
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <tr key={'blank' + i}>
+                      <td className="tick">&#9744;</td>
+                      <td className="write-in" />
+                      <td className="tick">&#9744;</td>
+                      <td className="write-in" />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )
+        ) : null}
+
+        {report === 'leaders' ? (
+          state.settings.groups.length === 0 ? (
+            <p>No small groups yet, so there is nobody to hand a list to.</p>
+          ) : (
+            <>
+              <p className="print-meta">
+                One list per group, to hand to the leader. Cut along the pages. These are the
+                people&rsquo;s own phone numbers and emails — treat the sheet accordingly.
+              </p>
+              {state.settings.groups.map((group) => {
+                const members = sorted.filter((p) => p.groupId === group.id)
+                const leader = state.people.find((p) => p.id === group.leaderId)
+                return (
+                  <div className="print-group" key={group.id}>
+                    <h2>
+                      {group.name}
+                      {leader ? ` — ${leader.name}` : ''}
+                    </h2>
+                    {members.length === 0 ? (
+                      <p>Nobody is in this group yet.</p>
+                    ) : (
+                      <table className="print-table">
+                        <thead>
+                          <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Last here</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {members.map((person) => (
+                            <tr key={person.id}>
+                              <td>
+                                {person.name}
+                                {person.id === group.leaderId ? ' (leader)' : ''}
+                              </td>
+                              <td>{person.phone || '—'}</td>
+                              <td>{person.email || '—'}</td>
+                              <td>{lastSeen(legitimate, person.id) ?? 'never'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                )
+              })}
             </>
           )
         ) : null}
