@@ -5,6 +5,8 @@ export default {
   'app.today': 'Сегодня', 'app.tomorrow': 'Завтра', 'app.now': 'Сейчас',
   'app.offline': 'Нет сети', 'app.syncing': 'Синхронизация', 'app.synced': 'Синхронизировано',
   'app.pending': '{n} ждут синхронизации', 'app.loading': 'Загрузка',
+  'boot.failOffline': 'Cadence не удалось загрузить без сети. Приложение запустится само, как только связь вернётся.',
+  'boot.failBody': 'Cadence не удалось запустить. Проверьте подключение и попробуйте ещё раз.',
 
   'common.add': 'Добавить', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
   'common.delete': 'Удалить', 'common.close': 'Закрыть', 'common.done': 'Готово',

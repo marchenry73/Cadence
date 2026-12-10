@@ -85,3 +85,64 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **New backlog:** the 91 untranslated strings, and the fact that no test
   covers the streak and points maths that pass 1 changed.
 
+## Pass 3: offline cold launch no longer hangs on the splash screen
+
+- **Why this item:** the top open queue item is "UI clarity … and error
+  handling", and the worst error-handling failure in the backlog was a frozen
+  app. Opening Cadence with no network, with nothing cached, left the splash
+  screen up for good. The only way out was to force-quit.
+- **The cause, in two parts:**
+  - supabase-js is loaded from jsDelivr. The service worker skipped every
+    cross-origin request, so the SDK was never cached.
+  - `initNet()` then threw, and `boot()` had no `.catch`. Nothing replaced
+    the splash.
+- **Changed:**
+  - `www/sw.js` now precaches that exact SDK URL. It serves the URL
+    network-first, falling back to the cache.
+    - The SDK lives in its own `cadence-sdk-v1` cache. Activation doesn't
+      delete it, so a deploy that installs while the CDN is down keeps the
+      copy that works.
+    - The precache is best effort, so a CDN outage can't block a deploy.
+  - `www/index.html`: the SDK `<script>` now has `crossorigin="anonymous"`.
+    Without it the response is opaque (`ok` is always false), so it couldn't
+    be checked or cached safely.
+  - **Also fixed (backlog):** the SW only stores `res.ok` responses now.
+    Before, a 404 or 500 seen during a deploy overwrote the good copy and was
+    served offline from then on.
+  - `www/js/app.js`: if boot fails, the splash is replaced with a short
+    message and a Retry button that has focus and `role="alert"`. Offline,
+    the screen also reloads by itself when the connection comes back. Added
+    two strings, `boot.failOffline` and `boot.failBody`, translated into all
+    9 language packs, so the i18n gap stays at 91 and doesn't grow.
+  - **Also fixed (backlog):** the sign-in error banner now escapes
+    `err.message` (`esc()`) and has `role="alert"`.
+- **Tests:**
+  - New `tools/test-sw.js`, 10 cases. It runs the real `sw.js` in a `vm`
+    against a fake Cache Storage and a scripted network. Cases include:
+    - a cold offline launch gets the cached SDK;
+    - install still works with the CDN down;
+    - a 404 or 500 doesn't replace a good copy;
+    - other cross-origin requests (Supabase REST) are left alone;
+    - activation keeps the SDK cache and drops old shells;
+    - `index.html` and `sw.js` use the same SDK URL.
+  - I checked the test catches the regression: with the `res.ok` guard
+    removed, 2 cases fail. I then restored the guard.
+  - `npm test`: 4/4 files pass (the 4th is the empty scratch file).
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged at 91 per
+    pack.
+- **Not verified:** I didn't test in a real browser or the APK WebView. That
+  needs serving the site and toggling the network, which this local, headless
+  shift couldn't do. Worth one manual check:
+  1. Load the site once online.
+  2. Go offline, then hard-close and reopen.
+  3. It should boot to your cached data. Before this change it stuck on the
+     splash.
+- **Assumptions / decisions:**
+  - **I didn't vendor the SDK, which was the backlog's first suggestion.**
+    There is no copy on this machine, and downloading one would break the
+    local-only rule. Caching it in the SW gets the same offline result.
+  - Pinning a version plus SRI, and `book.html`'s different SDK URL, are now
+    backlog items.
+- **Still there: `tools/test-zz-tmp.js`.** `rm` still needs approval, so
+  please delete it. It's untracked and was left out of this commit.
+

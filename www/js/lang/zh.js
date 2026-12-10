@@ -5,6 +5,8 @@ export default {
   'app.today': '今天', 'app.tomorrow': '明天', 'app.now': '现在',
   'app.offline': '离线', 'app.syncing': '同步中', 'app.synced': '已同步',
   'app.pending': '{n} 项待同步', 'app.loading': '加载中',
+  'boot.failOffline': '离线状态下无法加载 Cadence。恢复联网后会自动启动。',
+  'boot.failBody': 'Cadence 无法启动。请检查网络连接后重试。',
 
   'common.add': '添加', 'common.save': '保存', 'common.cancel': '取消',
   'common.delete': '删除', 'common.close': '关闭', 'common.done': '完成',

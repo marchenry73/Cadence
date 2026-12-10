@@ -5,6 +5,8 @@ export default {
   'app.today': 'Hoy', 'app.tomorrow': 'Mañana', 'app.now': 'Ahora',
   'app.offline': 'Sin conexión', 'app.syncing': 'Sincronizando', 'app.synced': 'Sincronizado',
   'app.pending': '{n} pendientes de sincronizar', 'app.loading': 'Cargando',
+  'boot.failOffline': 'Cadence no pudo cargarse sin conexión. Se abrirá sola en cuanto vuelvas a estar en línea.',
+  'boot.failBody': 'Cadence no pudo iniciarse. Comprueba tu conexión e inténtalo de nuevo.',
 
   'common.add': 'Añadir', 'common.save': 'Guardar', 'common.cancel': 'Cancelar',
   'common.delete': 'Eliminar', 'common.close': 'Cerrar', 'common.done': 'Hecho',

@@ -12,7 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="./css/app.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<!-- crossorigin makes this a CORS response the service worker can check and
+     cache (see SDK_URL in sw.js, which must match this URL exactly). -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin="anonymous"></script>
 </head>
 <body>
 <div id="app"><div class="boot"><span class="boot-row"><i class="boot-mark"></i>Cadence</span></div></div>

@@ -11,6 +11,9 @@
   (Pass 2: there was no way to run any of them. Added `npm test` / `npm run check`;
   both tests and all 41 shipped scripts pass. Untranslated strings remain, below.)
 - [ ] Improve UI clarity, layout, mobile responsiveness, and error handling.
+  (Pass 3: boot failure now shows a retry screen instead of a frozen splash, and
+  the offline cold launch that caused it is fixed. Layout/responsiveness not yet
+  touched, so left open.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -22,26 +25,37 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   the Ideal Week score took the day with `.slice(0, 10)` (the UTC date) and
   compared it with local `todayISO()`. In Toronto, anything after 7pm landed on
   the next day. Fixed with `localDay()` in `util.js`; test in `tools/test-local-day.js`.
-- [ ] **The app can't start offline from a cold launch.** `index.html` loads supabase-js
+- [x] **The app can't start offline from a cold launch.** `index.html` loads supabase-js
   from jsDelivr. That's a cross-origin request, so `sw.js` never caches it, and
   `initNet()` throws when `window.supabase` is missing. `boot()` then rejects with
-  no handler and the splash screen stays up for good. Vendor the SDK under
-  `www/vendor/`, add it to `SHELL`, and catch boot failures with a visible retry.
+  no handler and the splash screen stays up for good. Fixed in pass 3: `sw.js`
+  precaches and network-first serves that exact URL from a deploy-surviving
+  `cadence-sdk-v1` cache, and a failed boot shows a translated retry screen that
+  also reloads by itself on `online`. Not vendored: no copy of the SDK exists on
+  this machine and the shift was local-only. Test: `tools/test-sw.js`.
 - [ ] **Android signing identity is not in the repo.** Release is debug-signed (DEPLOY.md:94)
   with the machine-wide `~/.android/debug.keystore`. No keystore is tracked
   (`git ls-files | grep keystore` is empty for Cadence). This machine was rebuilt on
   2026-10-13, so the next APK may be signed with a different key, and the in-app
   update would then refuse to install over the old one. See the CLAUDE.md
   keystore section. Needs the old key recovered if it still exists.
-- [ ] **The service worker caches error responses.** `sw.js` fetch handler `put`s every
+- [x] **The service worker caches error responses.** `sw.js` fetch handler `put`s every
   response without checking `res.ok`. A 404 or 500 seen during a deploy gets
-  stored and is served offline from then on.
+  stored and is served offline from then on. Fixed in pass 3 (only `res.ok` is stored).
 - [ ] **Possible silent truncation in `pull()`.** Every table except `activity` is
   fetched with no paging. PostgREST's `max_rows` (default 1000) would cut
   `events`/`tasks` off silently, the same bug class already fixed for `activity`.
   Check the project's max_rows setting (read-only check) or page all tables.
-- [ ] **Auth error injected unescaped.** `paintAuth()` in `app.js` interpolates
-  `err.message` straight into `innerHTML`. Wrap it in `esc()`.
+- [x] **Auth error injected unescaped.** `paintAuth()` in `app.js` interpolates
+  `err.message` straight into `innerHTML`. Wrapped in `esc()` in pass 3.
+- [ ] **supabase-js is an unpinned third-party script with no integrity check.**
+  `@2` floats, so jsDelivr can serve a new minor at any time, and there is no
+  `integrity=` attribute. Pin an exact version, add SRI, and update `SDK_URL` in
+  `sw.js` in the same change (`tools/test-sw.js` fails if the two drift). Better
+  still, vendor it under `www/vendor/` and drop the CDN; needs network to fetch once.
+- [ ] **`www/book.html` loads a different SDK URL** (`supabase-js@2`, no path), which
+  the service worker does not cache, so the booking page cannot open offline.
+  Point it at the same URL as `index.html`.
 - [ ] **Hardcoded English outside i18n.** In `app.js`: 'Check your email', 'Check
   your email to confirm…', 'Continue with Google', 'or', 'Skip to content', the
   'Search' aria-label, and the streak toast. In `search.js`: 'Done'/'Task'. In

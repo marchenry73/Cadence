@@ -5,6 +5,8 @@ export default {
   'app.today': '今日', 'app.tomorrow': '明日', 'app.now': '現在',
   'app.offline': 'オフライン', 'app.syncing': '同期中', 'app.synced': '同期済み',
   'app.pending': '{n} 件が同期待ち', 'app.loading': '読み込み中',
+  'boot.failOffline': 'オフラインのため Cadence を読み込めませんでした。オンラインに戻ると自動的に起動します。',
+  'boot.failBody': 'Cadence を起動できませんでした。接続を確認して、もう一度お試しください。',
 
   'common.add': '追加', 'common.save': '保存', 'common.cancel': 'キャンセル',
   'common.delete': '削除', 'common.close': '閉じる', 'common.done': '完了',

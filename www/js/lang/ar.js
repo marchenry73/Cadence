@@ -5,6 +5,8 @@ export default {
   'app.today': 'اليوم', 'app.tomorrow': 'غدًا', 'app.now': 'الآن',
   'app.offline': 'غير متصل', 'app.syncing': 'جارٍ المزامنة', 'app.synced': 'تمت المزامنة',
   'app.pending': '{n} في انتظار المزامنة', 'app.loading': 'جارٍ التحميل',
+  'boot.failOffline': 'تعذّر تحميل Cadence دون اتصال. سيبدأ تلقائيًا فور عودتك إلى الإنترنت.',
+  'boot.failBody': 'تعذّر تشغيل Cadence. تحقّق من اتصالك ثم حاول مرة أخرى.',
 
   'common.add': 'إضافة', 'common.save': 'حفظ', 'common.cancel': 'إلغاء',
   'common.delete': 'حذف', 'common.close': 'إغلاق', 'common.done': 'تم',

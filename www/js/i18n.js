@@ -28,6 +28,8 @@ export const EN = {
   'app.droppedTitle': 'Changes that could not be saved',
   'app.droppedBody': 'The server refused these, so they were not kept. Nothing here is recoverable — if you still want them, make the change again.',
   'app.droppedAck': 'Dismiss',
+  'boot.failOffline': 'Cadence could not load while offline. It will start by itself once you are back online.',
+  'boot.failBody': 'Cadence could not start. Check your connection and try again.',
 
   'common.add': 'Add', 'common.save': 'Save', 'common.cancel': 'Cancel',
   'common.delete': 'Delete', 'common.close': 'Close', 'common.done': 'Done',

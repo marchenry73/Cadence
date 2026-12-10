@@ -5,6 +5,8 @@ export default {
   'app.today': 'आज', 'app.tomorrow': 'कल', 'app.now': 'अभी',
   'app.offline': 'ऑफ़लाइन', 'app.syncing': 'सिंक हो रहा है', 'app.synced': 'सिंक हो गया',
   'app.pending': '{n} सिंक होने बाकी', 'app.loading': 'लोड हो रहा है',
+  'boot.failOffline': 'ऑफ़लाइन होने के कारण Cadence लोड नहीं हो सका। ऑनलाइन होते ही यह अपने-आप शुरू हो जाएगा।',
+  'boot.failBody': 'Cadence शुरू नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।',
 
   'common.add': 'जोड़ें', 'common.save': 'सहेजें', 'common.cancel': 'रद्द करें',
   'common.delete': 'हटाएँ', 'common.close': 'बंद करें', 'common.done': 'पूरा',

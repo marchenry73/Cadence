@@ -198,7 +198,7 @@ function paintAuth(mode, error = '') {
   host.innerHTML = `
     <div class="auth-logo">Cadence</div>
     <div class="auth-tag">${t('auth.tagline')}</div>
-    ${error ? `<div class="auth-error">${error}</div>` : ''}
+    ${error ? `<div class="auth-error" role="alert">${esc(error)}</div>` : ''}
     <form id="authForm">
       ${signup ? `<div class="field"><input class="input" name="name" placeholder="${t('auth.name')}" autocomplete="name"></div>
         <div class="field"><input class="input" name="username" placeholder="${t('auth.username')}" autocomplete="off" autocapitalize="none"></div>` : ''}
@@ -497,4 +497,30 @@ registerActions({
   quickAdd: () => { haptic('light'); openQuickAdd(); }
 });
 
-document.getElementById('app') ? boot() : addEventListener('DOMContentLoaded', boot);
+// A boot that throws used to be an unhandled rejection: nothing replaced the
+// splash, so the app looked frozen forever with no way out but a force-quit.
+// The common cause was a cold launch with no network and no cached copy of
+// supabase-js (initNet() throws), but anything in boot() can land here.
+function start() {
+  boot().catch(showBootError);
+}
+
+function showBootError(err) {
+  console.error('Boot failed', err);
+  const offline = !navigator.onLine;
+  const host = document.getElementById('app');
+  if (!host) return;
+  host.innerHTML = `<div class="screen-scroll"><div class="auth-wrap" role="alert">
+    <div class="auth-logo">Cadence</div>
+    <div class="auth-tag">${t(offline ? 'boot.failOffline' : 'boot.failBody')}</div>
+    <button type="button" class="btn primary" id="bootRetry" style="width:100%">${t('common.retry')}</button>
+  </div></div>`;
+  const retry = () => location.reload();
+  host.querySelector('#bootRetry').addEventListener('click', retry);
+  host.querySelector('#bootRetry').focus();
+  // Coming back online is the fix for the usual cause, so do not make the
+  // user notice and tap.
+  if (offline) addEventListener('online', retry, { once: true });
+}
+
+document.getElementById('app') ? start() : addEventListener('DOMContentLoaded', start);
