@@ -1512,3 +1512,65 @@ the one surface no pass had touched: what Cadence says outside the app.
     over-counted at HEAD too.
   - `tools/test-zz-tmp.js` is still tracked. `git rm` it.
 
+## Pass 25: every on/off control tells a screen reader whether it is on
+
+The top item is still UI clarity. The 320px harness needed approval an
+eleventh time (`node tools/phone-check.js`; redirecting its output to a log
+also needed approval). So I took the backlog's Settings-switch item and
+audited the whole app for the same gap.
+
+- **The bugs:**
+  - State lived only in the `.on` class in 21 controls across 10 files. A
+    screen reader read "Dark, button" whether Dark was the theme or not.
+    That covered every Settings switch, every segmented control (theme,
+    density, week start, reminder lead, calendar mode, goal horizon, task
+    filter, block scope, Ideal-week part, support kind), the Today day strip,
+    onboarding interests, category swatches and milestone rows.
+  - The task checklist tick was an empty `<button>`: no name and no state.
+    Its ✕ had no name. Every tick or remove repainted the list and dropped
+    keyboard focus to `<body>`.
+  - The bottom tabs and side links set `aria-current="page"` once, when the
+    shell was drawn. After that the first screen stayed "current page"
+    wherever the user went.
+  - `prefToggle` saved `!S.prefs[name]`. The leaderboard switch is opt-out
+    and shows on for anything but `false`, so a `null` saved `true` and the
+    first tap did nothing. Defaults make this unlikely today, but the switch
+    now flips what it shows.
+- **What changed:**
+  - `ui.js`: `switchRow()`/`setSwitch()` (a row with `role="switch"` and
+    `aria-checked`; the drawn switch is `aria-hidden`), and `setOn()`/
+    `pickOne()` (class plus `aria-pressed`, or `aria-checked` for a
+    `role="radio"`). State is in aria, never `data-*`, so focus restore is
+    unaffected.
+  - All in-place handlers (`scopePick`, `toggleProtect`, `catColor`,
+    `idealPart`, `supKindPick`, `toggleInterest`) use those helpers.
+  - `sheets.js`: checklist ticks are named after their step and pressed when
+    done; `repaintChecklist()` puts focus back on the same row, the nearest
+    one left, or the add field.
+  - `app.js`: `$$tabsSync()` moves `aria-current` with the highlight.
+- **Assumptions:**
+  - Segments use `aria-pressed`, not `role="radio"`. Radios promise arrow-key
+    movement, which these do not have; a pressed toggle button is honest. The
+    accent swatches already were a radiogroup and keep `aria-checked`.
+- **Tests:**
+  - New `tools/test-control-state.js`, 35 checks. It runs the helpers on
+    stand-in nodes, renders the real Settings screen, and runs the real
+    `prefToggle` and `toggleInterest` actions through `runAction`. A scan of
+    every view fails on a button whose class turns `on` with no aria state
+    (it considered 21), on a hand-drawn `.switch`, and on an attribute glued
+    to the one before it. That last one caught my own typo in four Settings
+    lines during the diff review.
+  - `tools/test-notify.js`: the shade-switch check now expects `switchRow()`.
+  - `npm test`: 16/16 files pass. `npm run check`: 41/41 parse, all nine packs
+    at 100% under `--strict`.
+  - **Not tried with a real screen reader, in a browser or on a phone.**
+- **Found (backlog):**
+  - The task sheet's "Steps" label and "Add a step" placeholder are English
+    in every language, and the add field has no label.
+  - Category swatches are named by hex code.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`, with and without a log redirect;
+  - running one test file directly with `node` (I ran it through `npm test`);
+  - a `python -` one-liner and a heredoc append to this report (I used Edit).
+  - `tools/test-zz-tmp.js` is still tracked. `git rm` it.
+

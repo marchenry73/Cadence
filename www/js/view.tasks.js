@@ -69,7 +69,7 @@ export default {
 
     return `<div class="pad">
       <div class="segmented">
-        ${['open', 'done'].map(f => `<button class="seg-item${S.taskFilter === f ? ' on' : ''}"
+        ${['open', 'done'].map(f => `<button class="seg-item${S.taskFilter === f ? ' on' : ''}" aria-pressed="${S.taskFilter === f}"
           data-act="taskFilter" data-f="${f}">${esc(t('task.' + f))}</button>`).join('')}
       </div>
       ${S.taskFilter === 'open' ? `

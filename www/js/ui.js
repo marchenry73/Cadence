@@ -518,8 +518,43 @@ export const textArea = (name, value = '', rows = 3) =>
 
 export const segmented = (name, options, value) =>
   `<div class="segmented" data-seg="${name}">${options.map(o =>
-    `<button type="button" class="seg-item${o.value === value ? ' on' : ''}"
+    `<button type="button" class="seg-item${o.value === value ? ' on' : ''}" aria-pressed="${o.value === value}"
       data-act="segPick" data-seg="${name}" data-value="${esc(o.value)}">${esc(o.label)}</button>`).join('')}</div>`;
+
+// ---------------------------------------------------------------- on/off state
+// A control's state used to live only in its `.on` class, which a screen
+// reader cannot see: "Light, button" read the same whether Light was the theme
+// or not. State goes in aria as well, and these keep the two together when a
+// handler flips one in place instead of re-rendering. Never in `data-*`: focus
+// restore identifies a control by its data attributes, so one that changed
+// with state would count as gone after a repaint.
+
+// A pressable chip/segment/swatch: aria-pressed, or aria-checked for a
+// role="radio" (the accent swatches) or role="switch".
+export function setOn(node, on) {
+  node.classList.toggle('on', !!on);
+  const role = node.getAttribute('role');
+  node.setAttribute(role === 'radio' || role === 'switch' ? 'aria-checked' : 'aria-pressed', String(!!on));
+}
+
+// One of a group is on: the one tapped.
+export function pickOne(node, selector) {
+  node.parentNode.querySelectorAll(selector).forEach(b => setOn(b, b === node));
+}
+
+// A labelled on/off row. The whole row is the control, so the row carries
+// role="switch"; the `.switch` inside is only the drawing of it. `label` and
+// `hint` are HTML: escape them first.
+export const switchRow = (label, on, attrs, hint = '') =>
+  `<button type="button" class="toggle-row tap" role="switch" aria-checked="${!!on}" ${attrs}>
+    <span>${label}${hint ? `<br><span class="dim small">${hint}</span>` : ''}</span>
+    <span class="switch${on ? ' on' : ''}" aria-hidden="true"></span>
+  </button>`;
+
+export function setSwitch(row, on) {
+  row.setAttribute('aria-checked', String(!!on));
+  row.querySelector('.switch')?.classList.toggle('on', !!on);
+}
 
 export const stepper = (name, value, { min = 0, max = 100, step = 1, unit = '' } = {}) =>
   `<div class="stepper">

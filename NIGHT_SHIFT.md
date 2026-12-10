@@ -54,7 +54,11 @@
   or adds a second time, a goal the user already has. Pass 24: approval a
   tenth time. Notifications and tone names now follow the user's language,
   and the task shade updates when tasks change. Settings no longer offers
-  notification controls that cannot work on Android.)
+  notification controls that cannot work on Android. Pass 25: approval an
+  eleventh time. Every on/off and pick-one control now tells a screen reader
+  its state (switches, segments, day strip, chips, swatches, milestones,
+  checklist), the tabs' "current page" follows navigation, and ticking a
+  task step no longer drops focus to `<body>`.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -312,10 +316,29 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   low-importance channel for the shade (id 9001). Otherwise each re-post
   after a tick-off may sound or vibrate.
   `startTaskShade()` and the Settings switch then work with no other change.
-- [ ] **Settings switches do not say whether they are on to a screen reader**
+- [x] **Settings switches do not say whether they are on to a screen reader**
   (found in pass 24). `toggleRow()` and the shade row are `<button>`s whose
   state is only the `.switch.on` class. Add `role="switch"` and
   `aria-checked`. Use aria, not `data-*` (see the focus-restore note below).
+  Fixed in pass 25, and widened: the same gap was in 21 controls across 10
+  files (every segmented control, the Today day strip, onboarding interests,
+  category swatches, milestone rows, the task checklist tick, which had no
+  name at all). One switch helper (`switchRow`/`setSwitch`) and one pick
+  helper (`setOn`/`pickOne`) in `ui.js` keep class and aria together.
+  The tabs' `aria-current` was set once at boot and never moved; it does now.
+  Settings toggles flip what the switch shows, not `!stored`, so an unset
+  opt-out pref no longer needs two taps. Ticking or removing a checklist step
+  keeps focus on the list. Test: `tools/test-control-state.js` (35 checks,
+  including a scan that fails on the next stateful button with no aria).
+- [ ] **Task sheet "Steps" and "Add a step" are English in every language**
+  (found in pass 25). `openTaskSheet()` in `sheets.js` hardcodes both, and
+  the add field has only a placeholder, no label. Add `task.steps` and
+  `task.addStep` to all nine packs, tie the label to `#chkInput`, and add
+  both literals to `tools/test-i18n-strings.js`.
+- [ ] **Category colour swatches are named by hex** (found in pass 25).
+  `openCategorySheet()` labels each swatch `#E8604A`; a screen reader spells
+  out the code. Settings' accent swatches use `ACCENT_NAMES`; the category
+  palette needs names too (translated).
 - [ ] **Goal ideas: a goal saved in a third language is offered again**
   (found in pass 23). Only the current language and English are compared. So
   an idea tapped in German shows as new again after switching to French or

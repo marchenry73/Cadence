@@ -226,7 +226,7 @@ const tick = (ms = 15) => new Promise(r => setTimeout(r, ms));
   check('Settings: no second, competing post on toggle', !/postTaskSummary/.test(settings));
   check('Settings: "Turn on notifications" only where a prompt exists',
     /notificationsAllowed\(\) \|\| !canNotify\(\) \? ''/.test(settings));
-  check('Settings: the shade switch only where the plugin is', /\$\{shadeSupported\(\) \? `<button[^`]*toggleShade/.test(settings)
+  check('Settings: the shade switch only where the plugin is', /\$\{shadeSupported\(\) \? switchRow\(.*toggleShade/.test(settings)
     && !/isNative\(\)/.test(settings));
   const auth = read('auth.js');
   const signOut = auth.slice(auth.indexOf('export async function signOut'), auth.indexOf('export async function deleteAccount'));

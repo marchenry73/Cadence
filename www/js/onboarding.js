@@ -6,7 +6,7 @@ import { S, save, savePrefs, mine } from './state.js';
 import { CATEGORY_COLORS } from './config.js';
 import { t, EN } from './i18n.js';
 import { esc, hasGoalTitled } from './util.js';
-import { openSheet, closeSheet, haptic, registerActions, toast, $ } from './ui.js';
+import { openSheet, closeSheet, haptic, registerActions, toast, $, setOn } from './ui.js';
 
 // Interest areas. The key is stored on each goal as `area`, so it must not be
 // translated or renamed; its label is `onb.i.<area>`, and its suggested goals
@@ -29,7 +29,7 @@ export function openInterestSheet(firstRun = false) {
     dismissable: !firstRun,
     body: `<p class="sheet-msg">${esc(t('onb.pick'))}</p>
       <div class="chip-row">${AREAS.map(k =>
-        `<button type="button" class="chip tap" data-act="toggleInterest" data-k="${k}">${esc(t('onb.i.' + k))}</button>`).join('')}</div>`,
+        `<button type="button" class="chip tap" aria-pressed="false" data-act="toggleInterest" data-k="${k}">${esc(t('onb.i.' + k))}</button>`).join('')}</div>`,
     footer: `<button class="btn ghost" data-act="skipOnboarding" data-first="${firstRun ? 1 : 0}">${esc(t(firstRun ? 'onb.skip' : 'common.cancel'))}</button>
              <button class="btn primary" data-act="showSuggestions" data-first="${firstRun ? 1 : 0}">${esc(t('onb.show'))}</button>`
   });
@@ -81,8 +81,8 @@ function finishFirstRun() {
 
 registerActions({
   toggleInterest: (d, node) => {
-    if (picked.has(d.k)) { picked.delete(d.k); node.classList.remove('on'); }
-    else { picked.add(d.k); node.classList.add('on'); }
+    if (picked.has(d.k)) picked.delete(d.k); else picked.add(d.k);
+    setOn(node, picked.has(d.k));
     haptic('light');
   },
   showSuggestions: d => showSuggestions(d.first === '1'),

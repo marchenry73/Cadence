@@ -13,15 +13,12 @@ import { googleConnected, syncGoogleCalendar, googleSyncBlockedReason, resetGoog
 import { downloadICS, pickICSFile, parseICS, importICSEvents } from './ics.js';
 import { TONES, toneLabel, playTone, requestNotifications, notificationsAllowed, canNotify, shadeEnabled, shadeSupported, setShade } from './notify.js';
 import { CONFIG } from './config.js';
-import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, segmented, guestBlocked } from './ui.js';
+import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, guestBlocked, switchRow, pickOne } from './ui.js';
 import { checkForUpdate } from './update.js';
 import { droppedWrites, ackDropped } from './net.js';
 
-function toggleRow(label, name, on) {
-  return `<button class="toggle-row tap" data-act="prefToggle" data-name="${name}">
-    <span>${esc(label)}</span><span class="switch${on ? ' on' : ''}"></span>
-  </button>`;
-}
+const toggleRow = (label, name, on) =>
+  switchRow(esc(label), on, `data-act="prefToggle" data-name="${name}"`);
 
 // Starter categories most people end up creating anyway — one tap each
 // beats typing them, and consistent names make the week view readable.
@@ -54,13 +51,13 @@ export default {
       <div class="card">
         <div class="row-label">${esc(t('set.theme'))}</div>
         <div class="segmented">
-          ${['system', 'light', 'dark'].map(th => `<button class="seg-item${S.prefs.theme === th ? ' on' : ''}" data-act="prefSeg" data-name="theme" data-value="${th}">${esc(t('set.' + th))}</button>`).join('')}
+          ${['system', 'light', 'dark'].map(th => `<button class="seg-item${S.prefs.theme === th ? ' on' : ''}" aria-pressed="${S.prefs.theme === th}" data-act="prefSeg" data-name="theme" data-value="${th}">${esc(t('set.' + th))}</button>`).join('')}
         </div>
         <div class="row-label">${esc(t('set.accent'))}</div>
         <div class="swatches" role="radiogroup" aria-label="${esc(t('set.accent'))}">${ACCENTS.map(c => `<button class="swatch${S.prefs.accent === c ? ' on' : ''}" style="background:${c}" data-act="prefColor" data-value="${c}" role="radio" aria-checked="${S.prefs.accent === c}" aria-label="${esc(ACCENT_NAMES[c] || c)}"></button>`).join('')}</div>
         <div class="row-label">${esc(t('set.density'))}</div>
         <div class="segmented">
-          ${['comfortable', 'compact'].map(d => `<button class="seg-item${S.prefs.density === d ? ' on' : ''}" data-act="prefSeg" data-name="density" data-value="${d}">${esc(t('set.' + d))}</button>`).join('')}
+          ${['comfortable', 'compact'].map(d => `<button class="seg-item${S.prefs.density === d ? ' on' : ''}" aria-pressed="${S.prefs.density === d}" data-act="prefSeg" data-name="density" data-value="${d}">${esc(t('set.' + d))}</button>`).join('')}
         </div>
         <div class="row-label">${esc(t('set.language'))}</div>
         <select class="input" onchange="window.cadenceSetLang(this.value)">
@@ -79,7 +76,7 @@ export default {
         </div>
         <div class="row-label">${esc(t('set.weekStart'))}</div>
         <div class="segmented">
-          ${[0, 1].map(v => `<button class="seg-item${S.prefs.week_starts === v ? ' on' : ''}" data-act="prefSeg" data-name="week_starts" data-value="${v}">${esc(dayNames(false)[v])}</button>`).join('')}
+          ${[0, 1].map(v => `<button class="seg-item${S.prefs.week_starts === v ? ' on' : ''}" aria-pressed="${S.prefs.week_starts === v}" data-act="prefSeg" data-name="week_starts" data-value="${v}">${esc(dayNames(false)[v])}</button>`).join('')}
         </div>
       </div>
 
@@ -103,17 +100,14 @@ export default {
         ${toggleRow(t('set.haptics'), 'haptics', S.prefs.haptics)}
         <div class="row-label">${esc(t('set.leadTime'))}</div>
         <div class="segmented">
-          ${[0, 5, 10, 15, 30].map(m => `<button class="seg-item${Number(S.prefs.remind_lead) === m ? ' on' : ''}" data-act="prefSeg" data-name="remind_lead" data-value="${m}">${esc(m ? t('set.leadMin', { n: m }) : t('set.onTime'))}</button>`).join('')}
+          ${[0, 5, 10, 15, 30].map(m => `<button class="seg-item${Number(S.prefs.remind_lead) === m ? ' on' : ''}" aria-pressed="${Number(S.prefs.remind_lead) === m}" data-act="prefSeg" data-name="remind_lead" data-value="${m}">${esc(m ? t('set.leadMin', { n: m }) : t('set.onTime'))}</button>`).join('')}
         </div>
         <div class="row-label">${esc(t('set.tone'))} <span class="dim">${esc(t('set.tonePreview'))}</span></div>
         <div class="chip-row">
           ${Object.keys(TONES).map(k => `<button class="chip tap${S.prefs.tone === k ? ' on' : ''}" aria-pressed="${S.prefs.tone === k}" data-act="pickTone" data-k="${k}">${esc(toneLabel(k))}</button>`).join('')}
         </div>
         ${notificationsAllowed() || !canNotify() ? '' : `<button class="btn ghost sm" data-act="enableNotifs">${esc(t('set.enableNotifs'))}</button>`}
-        ${shadeSupported() ? `<button class="toggle-row tap" data-act="toggleShade">
-          <span>${esc(t('set.shade'))}</span>
-          <span class="switch${shadeEnabled() ? ' on' : ''}"></span>
-        </button>` : ''}
+        ${shadeSupported() ? switchRow(esc(t('set.shade')), shadeEnabled(), 'data-act="toggleShade"') : ''}
       </div>
 
       <div class="section-head"><span class="eyebrow">${esc(t('set.calShare'))}</span></div>
@@ -134,10 +128,7 @@ export default {
         ${field(t('set.nickname'), `<input class="input" name="nickname" value="${esc(S.prefs.nickname || '')}"
           placeholder="e.g. sam_r" autocomplete="off" autocapitalize="none">`,
           t('set.nicknameHint'))}
-        <button class="toggle-row tap" data-act="prefToggle" data-name="leaderboard_opt_in">
-          <span>${esc(t('set.showOnBoard'))}</span>
-          <span class="switch${S.prefs.leaderboard_opt_in === false ? '' : ' on'}"></span>
-        </button>`}
+        ${toggleRow(t('set.showOnBoard'), 'leaderboard_opt_in', S.prefs.leaderboard_opt_in !== false)}`}
       </div>
 
       <div class="section-head"><span class="eyebrow">${esc(t('set.support'))}</span></div>
@@ -251,7 +242,14 @@ function inboxList(rows) {
 registerActions({
   prefSeg: d => { savePrefs({ [d.name]: /^\d+$/.test(d.value) ? Number(d.value) : d.value }); haptic('light'); window.cadenceRerender(); },
   prefColor: d => { savePrefs({ accent: d.value }); window.cadenceApplyAccent(d.value); window.cadenceRerender(); },
-  prefToggle: d => { savePrefs({ [d.name]: !S.prefs[d.name] }); haptic('light'); window.cadenceRerender(); },
+  // Flips what the switch SHOWS, not the stored value. The leaderboard switch
+  // is opt-out: it shows on for anything but false, so a null from a stored
+  // prefs row would have saved !null === true and the first tap did nothing.
+  prefToggle: (d, node) => {
+    savePrefs({ [d.name]: node.getAttribute('aria-checked') !== 'true' });
+    haptic('light');
+    window.cadenceRerender();
+  },
 
   // Clears the warning, not the loss: the rows are gone and only the user can
   // retype them. Saying so is the point of the card.
@@ -298,7 +296,7 @@ registerActions({
       title: t('sup.title'),
       body: `
         <div class="segmented" id="supKind">
-          ${['support', 'feedback', 'bug'].map(k => `<button type="button" class="seg-item${k === 'support' ? ' on' : ''}" data-act="supKindPick" data-value="${k}">${esc(t('sup.' + k))}</button>`).join('')}
+          ${['support', 'feedback', 'bug'].map(k => `<button type="button" class="seg-item${k === 'support' ? ' on' : ''}" aria-pressed="${k === 'support'}" data-act="supKindPick" data-value="${k}">${esc(t('sup.' + k))}</button>`).join('')}
         </div>
         ${field(t('sup.subject'), `<input class="input" name="subject" autocomplete="off">`)}
         ${field(t('sup.body'), `<textarea class="input" name="body" rows="4"></textarea>`)}
@@ -423,7 +421,7 @@ registerActions({
   supKindPick: (d, node) => {
     const sheet = node.closest('.sheet');
     sheet.dataset.kind = d.value;
-    node.parentNode.querySelectorAll('.seg-item').forEach(b => b.classList.toggle('on', b === node));
+    pickOne(node, '.seg-item');
     sheet.querySelector('#supDiagHint').style.display = d.value === 'bug' ? '' : 'none';
   },
   supSend: async (d, node) => {

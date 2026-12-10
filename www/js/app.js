@@ -345,7 +345,14 @@ function restoreFocus(host, key, neighbours) {
 }
 
 function $$tabsSync() {
-  document.querySelectorAll('.tab, .side-link').forEach(b => b.classList.toggle('on', b.dataset.route === S.route));
+  // aria-current moves with the highlight. It used to be set once when the
+  // shell was drawn, so a screen reader called the first screen "current
+  // page" wherever the user went afterwards.
+  document.querySelectorAll('.tab, .side-link').forEach(b => {
+    const on = b.dataset.route === S.route;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
+  });
 }
 
 function go(route) {

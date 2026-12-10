@@ -89,7 +89,7 @@ function installWeekDrag(root) {
 
 function modeTabs() {
   return `<div class="segmented cal-modes">
-    ${['week', 'month', 'agenda'].map(m => `<button class="seg-item${S.calMode === m ? ' on' : ''}"
+    ${['week', 'month', 'agenda'].map(m => `<button class="seg-item${S.calMode === m ? ' on' : ''}" aria-pressed="${S.calMode === m}"
       data-act="calMode" data-mode="${m}">${esc(t('cal.' + m))}</button>`).join('')}
   </div>`;
 }

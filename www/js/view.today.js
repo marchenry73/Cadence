@@ -43,7 +43,7 @@ function dayStrip() {
     const on = d === S.day;
     const isToday = d === today;
     const load = dayLoad(d);
-    return `<button class="daychip tap${on ? ' on' : ''}" data-act="pickDay" data-day="${d}">
+    return `<button class="daychip tap${on ? ' on' : ''}" aria-pressed="${on}" data-act="pickDay" data-day="${d}">
       <span class="dc-dow">${esc(dateLabel(d, { weekday: 'short' }))}</span>
       <span class="dc-num${isToday ? ' today' : ''}">${Number(d.slice(8))}</span>
       <span class="dc-dot" style="opacity:${load ? Math.min(1, load / 480) : 0}"></span>

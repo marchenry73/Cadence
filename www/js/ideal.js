@@ -5,7 +5,7 @@
 import { S, savePrefs, categories, catById, categoryTotals, occurrencesOn, isBlockDone, mine } from './state.js';
 import { esc, fmtDur, todayISO, localDay } from './util.js';
 import { t } from './i18n.js';
-import { openSheet, closeSheet, readForm, toast, haptic, field, $ } from './ui.js';
+import { openSheet, closeSheet, readForm, toast, haptic, field, $, pickOne } from './ui.js';
 
 // Labels come from t('ideal.part.' + key).
 export const PARTS = ['morning', 'afternoon', 'evening', 'any'];
@@ -137,7 +137,7 @@ function areaRow(cat, existing) {
       </span>
     </div>
     <div class="segmented sm">
-      ${PARTS.map(k => `<button type="button" class="seg-item${(a.part || 'any') === k ? ' on' : ''}"
+      ${PARTS.map(k => `<button type="button" class="seg-item${(a.part || 'any') === k ? ' on' : ''}" aria-pressed="${(a.part || 'any') === k}"
         data-act="idealPart" data-cat="${cat.id}" data-value="${k}">${esc(t('ideal.part.' + k))}</button>`).join('')}
     </div>
     <input type="hidden" name="p_${cat.id}" value="${a.part || 'any'}">
@@ -167,7 +167,7 @@ export function openIdealSheet() {
 
 export const idealActions = {
   idealPart: (d, node) => {
-    node.parentNode.querySelectorAll('.seg-item').forEach(b => b.classList.toggle('on', b === node));
+    pickOne(node, '.seg-item');
     const hidden = node.closest('.ideal-row')?.querySelector(`input[name="p_${d.cat}"]`);
     if (hidden) hidden.value = d.value;
   },

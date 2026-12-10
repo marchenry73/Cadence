@@ -28,8 +28,8 @@ function goalCard(g) {
     ${next ? `<button class="goal-next tap" data-act="toggleMilestone" data-id="${next.id}">
       <span class="ms-check"></span>${esc(t('goal.nextStep'))}: ${esc(next.title)}</button>` : ''}
     ${ms.length ? `<div class="ms-list">${ms.map(m => `
-      <button class="ms-row tap" data-act="toggleMilestone" data-id="${m.id}">
-        <span class="ms-check${m.done_at ? ' on' : ''}"></span>
+      <button class="ms-row tap" aria-pressed="${!!m.done_at}" data-act="toggleMilestone" data-id="${m.id}">
+        <span class="ms-check${m.done_at ? ' on' : ''}" aria-hidden="true"></span>
         <span class="${m.done_at ? 'strike' : ''}">${esc(m.title)}</span>
       </button>`).join('')}</div>` : ''}
     <div class="btn-row">
@@ -48,8 +48,8 @@ export default {
         <button class="btn ghost sm" data-act="openIdeas">💡 Ideas</button>
       </div>
       <div class="segmented">
-        <button class="seg-item${S.goalArea === 'all' ? ' on' : ''}" data-act="goalArea" data-a="all">${esc(t('common.all'))}</button>
-        ${HORIZONS.map(h => `<button class="seg-item${S.goalArea === h ? ' on' : ''}" data-act="goalArea" data-a="${h}">${h}</button>`).join('')}
+        <button class="seg-item${S.goalArea === 'all' ? ' on' : ''}" aria-pressed="${S.goalArea === 'all'}" data-act="goalArea" data-a="all">${esc(t('common.all'))}</button>
+        ${HORIZONS.map(h => `<button class="seg-item${S.goalArea === h ? ' on' : ''}" aria-pressed="${S.goalArea === h}" data-act="goalArea" data-a="${h}">${h}</button>`).join('')}
       </div>
       ${goals.filter(g => S.goalArea === 'all' || g.horizon === S.goalArea).length
         ? `<div class="goal-grid">${goals.filter(g => S.goalArea === 'all' || g.horizon === S.goalArea).map(goalCard).join('')}</div>`

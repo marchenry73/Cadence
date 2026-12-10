@@ -4,7 +4,7 @@ import { S, save, remove, catById, categories, freeGaps, overlapsOn, protectedCl
 import { CATEGORY_COLORS } from './config.js';
 import { t, dateLabel, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, todayISO, addDays, clamp } from './util.js';
-import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked } from './ui.js';
+import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked, switchRow, setSwitch, pickOne } from './ui.js';
 import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete, blockKeepsImage } from './images.js';
 import { startTimer } from './timer.js';
 import { suggestTimes } from './suggest.js';
@@ -72,8 +72,8 @@ export function openBlockSheet(opts = {}) {
       <div class="sheet-sub">${esc(dateLabel(day))}</div>
       ${isRoutine ? `
         <div class="scope-pick" data-seg="scope">
-          <button type="button" class="seg-item on" data-act="scopePick" data-value="once">${esc(t('block.editOnce'))}</button>
-          <button type="button" class="seg-item" data-act="scopePick" data-value="series">${esc(t('block.routine'))}</button>
+          <button type="button" class="seg-item on" aria-pressed="true" data-act="scopePick" data-value="once">${esc(t('block.editOnce'))}</button>
+          <button type="button" class="seg-item" aria-pressed="false" data-act="scopePick" data-value="series">${esc(t('block.routine'))}</button>
         </div>` : ''}
       ${field(t('block.title'), `<input class="input" name="title" value="${esc(draft.title)}" placeholder="${esc(t('block.title'))}" autocomplete="off">`)}
       <div class="field-row">
@@ -93,10 +93,8 @@ export function openBlockSheet(opts = {}) {
       </div>`, t('block.repeatsHint'))}
       ${field(t('block.category'), catOptions(draft.category_id))}
       ${field(t('block.goal'), goalOptions(draft.goal_id), t('block.goalHint'))}
-      <button type="button" class="toggle-row tap" data-act="toggleProtect">
-        <span>🔒 ${esc(t('block.protect'))}<br><span class="dim small">${esc(t('block.protectHint'))}</span></span>
-        <span class="switch${draft.protectedTime ? ' on' : ''}"></span>
-      </button>
+      ${switchRow(`<span aria-hidden="true">🔒 </span>${esc(t('block.protect'))}`, draft.protectedTime,
+        'data-act="toggleProtect"', esc(t('block.protectHint')))}
       ${field(t('block.notes'), `<textarea class="input" name="notes" rows="2">${esc(draft.notes)}</textarea>`)}
       <div class="field">
         <span class="field-label">${esc(t('block.image'))}</span>
@@ -177,10 +175,25 @@ function showClash(root) {
 
 const checklistHTML = items => items.map((c, i) => `
   <div class="ms-row" style="display:flex;align-items:center;gap:8px">
-    <button type="button" class="ms-check${c.done ? ' on' : ''}" data-act="chkToggle" data-i="${i}"></button>
+    <button type="button" class="ms-check${c.done ? ' on' : ''}" aria-pressed="${!!c.done}" aria-label="${esc(c.text)}" data-act="chkToggle" data-i="${i}"></button>
     <span style="flex:1;${c.done ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(c.text)}</span>
-    <button type="button" class="icon-btn" data-act="chkRemove" data-i="${i}">✕</button>
+    <button type="button" class="icon-btn" aria-label="${esc(t('common.delete'))}: ${esc(c.text)}" data-act="chkRemove" data-i="${i}">✕</button>
   </div>`).join('');
+
+// The list is repainted whole after every change, which dropped keyboard
+// focus to <body>. Put it back on the row the user was on (or the nearest
+// one left, or the add field when the list is empty).
+function repaintChecklist(focusIndex, act = 'chkToggle') {
+  const host = $('#checklistList');
+  if (!host) return;
+  host.innerHTML = checklistHTML(draft.checklist);
+  if (focusIndex == null) return;
+  const n = draft.checklist.length;
+  const target = n
+    ? host.querySelector(`[data-act="${act}"][data-i="${Math.min(focusIndex, n - 1)}"]`)
+    : $('#chkInput');
+  target?.focus({ preventScroll: true });
+}
 
 export function openTaskSheet(taskId = null) {
   const task = taskId ? S.tasks.find(x => x.id === taskId) : null;
@@ -273,7 +286,7 @@ export function openCategorySheet(catId = null) {
       ${field(t('block.title'), `<input class="input" name="name" value="${esc(c?.name || '')}" autocomplete="off">`)}
       <div class="field"><span class="field-label">${esc(t('set.accent'))}</span>
         <div class="swatches" data-seg="color">
-          ${palette.map(p => `<button type="button" class="swatch${p === draft.color ? ' on' : ''}"
+          ${palette.map(p => `<button type="button" class="swatch${p === draft.color ? ' on' : ''}" aria-pressed="${p === draft.color}"
             style="background:${p}" data-act="catColor" data-value="${p}" aria-label="${p}"></button>`).join('')}
         </div>
       </div>`,
@@ -427,13 +440,13 @@ export const sheetActions = {
 
   scopePick: (d, node) => {
     draft.scope = d.value;
-    node.parentNode.querySelectorAll('.seg-item').forEach(b => b.classList.toggle('on', b === node));
+    pickOne(node, '.seg-item');
     paintImage(draft);
   },
 
   toggleProtect: (d, node) => {
     draft.protectedTime = !draft.protectedTime;
-    node.querySelector('.switch').classList.toggle('on', draft.protectedTime);
+    setSwitch(node, draft.protectedTime);
     haptic('light');
   },
 
@@ -702,19 +715,20 @@ export const sheetActions = {
     if (!text) return;
     draft.checklist.push({ text, done: false });
     input.value = '';
-    $('#checklistList').innerHTML = checklistHTML(draft.checklist);
+    repaintChecklist();   // focus was on the add field or button, outside the list
     haptic('light');
   },
   chkToggle: d => {
     const i = Number(d.i);
     if (!draft.checklist[i]) return;
     draft.checklist[i].done = !draft.checklist[i].done;
-    $('#checklistList').innerHTML = checklistHTML(draft.checklist);
+    repaintChecklist(i);
     haptic('light');
   },
   chkRemove: d => {
-    draft.checklist.splice(Number(d.i), 1);
-    $('#checklistList').innerHTML = checklistHTML(draft.checklist);
+    const i = Number(d.i);
+    draft.checklist.splice(i, 1);
+    repaintChecklist(i, 'chkRemove');
   },
 
   taskDelete: async () => {
@@ -788,7 +802,7 @@ export const sheetActions = {
 
   catColor: (d, node) => {
     draft.color = d.value;
-    node.parentNode.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b === node));
+    pickOne(node, '.swatch');
   },
 
   catSave: () => {
