@@ -209,3 +209,50 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 5: a device with a slow clock no longer has its edits skipped by peers
+
+- **Why this item:** the queue's open item ("UI clarity, layout…") is broad
+  and still can't be checked visually on a headless shift. This backlog bug
+  loses data silently across devices, so I ranked it first, the same call
+  pass 4 made. The UI item stays open.
+- **The bug:** `updated_at` is stamped by the writing device's clock, and
+  `pull(since)` compared it against the reading device's clock at its last
+  pull. Nothing on the server resets `updated_at` (no trigger in any schema
+  file in the repo). If a phone runs 3 minutes slow, the rows it saves look
+  3 minutes old. A peer that pulled in that window treats them as already
+  seen, and they're skipped on every incremental pull after. Realtime only
+  delivers them if the peer is connected at that moment. Otherwise the edit
+  is missing on that device until a full sync (sign-in).
+- **Changed (`www/js/net.js`):**
+  - New `pullFrom(since)`: incremental pulls ask for `updated_at > since − 10 min`
+    (`OVERLAP_MS`).
+  - The stored `lastPull` is still "now". Only the query reaches back, so the
+    window doesn't grow pull after pull.
+  - If the stamp is empty or can't be read, it does a full pull. It never
+    sends `Invalid Date` as a filter.
+  - Rows that get pulled twice are harmless. `mergeRows()` matches on id and
+    keeps the newest, and a local edit still in the outbox has a newer stamp,
+    so it's kept. The cost is re-reading rows changed in the last 10 minutes
+    every 45 s, usually a handful.
+- **Tests:**
+  - `tools/test-pull-paging.js` now has 15 cases (4 new, 1 updated). They
+    cover:
+    - a row from a writer running 3 minutes slow is pulled;
+    - the window has a limit, so a row older than it is not pulled again;
+    - `pullFrom` handles the Postgres `+00:00` format, empty input and junk;
+    - the returned stamp isn't moved back.
+  - **Mutation check:** I put back the strict `since` filter, and 2 cases
+    failed (`the skewed row was skipped`). Then I restored the fix.
+  - `npm test`: 5/5 files pass.
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged at 91 per
+    pack.
+- **Assumptions / limits:**
+  - 10 minutes covers phones, which set their clocks from the network. It
+    won't cover a device set wrong by hours.
+  - The same client stamps also decide which edit wins in a conflict. The
+    real fix is a server trigger `updated_at = now()`, which needs a
+    migration against the live database. That's out of bounds tonight, so
+    it's in the backlog with a note to check the live DDL first, read-only.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+

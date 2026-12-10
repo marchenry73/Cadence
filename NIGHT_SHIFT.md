@@ -47,15 +47,19 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   `events`/`tasks` off silently. Because `lastPull` advances, the cut rows were
   never fetched again. Fixed in pass 4: all tables use keyset paging on `id`
   (`pullTable()` in `net.js`). Test: `tools/test-pull-paging.js`.
-- [ ] **Incremental sync trusts each device's clock.** `save()` stamps
-  `updated_at` with the client clock, and `pull(since)` compares it against
-  another device's client-clock `lastPull`. A device running a few minutes
-  slow writes rows that are already "older" than a peer's `lastPull`. The
-  peer then never pulls them (realtime still delivers them if it happens to
-  be connected). No `updated_at` trigger is visible in the local SQL, but the
-  live table DDL is not in the repo. Verify read-only. Then either set
-  `updated_at = now()` in a server trigger, or pull with a safety overlap
-  (`since` minus a few minutes; merge is idempotent by id).
+- [x] **Incremental sync trusts each device's clock.** `save()` stamps
+  `updated_at` with the client clock, and `pull(since)` compared it against
+  another device's client-clock `lastPull`, so a device running a few minutes
+  slow wrote rows its peers never pulled. Fixed in pass 5: every incremental
+  pull reaches back `OVERLAP_MS` (10 min) before `since` (`pullFrom()` in
+  `net.js`); merge is idempotent by id. Tests in `tools/test-pull-paging.js`.
+- [ ] **Skew beyond 10 minutes, and LWW by client clock.** The overlap covers
+  normal phone clocks, not a device set wrong by hours. The same client
+  stamps also decide last-writer-wins in `mergeRows()`, so a slow device's
+  edit loses to an older edit from a correct one. The durable fix is a
+  server trigger `updated_at = now()` on the synced tables (then the overlap
+  only has to cover transaction commit lag). The live DDL is not in the repo:
+  verify read-only first, and it needs a migration, so it is not a night-shift job.
 - [ ] **Activity ceiling now keeps arbitrary rows, not the newest.** Keyset paging
   orders by uuid, so past 25,000 activity rows the rows kept are random rather
   than the most recent. Nobody is near that, and it warns, but if it matters,

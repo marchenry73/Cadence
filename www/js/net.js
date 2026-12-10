@@ -76,12 +76,39 @@ async function pullTable(table, since) {
   return all;
 }
 
+// CLOCK SKEW. `updated_at` is stamped by the WRITING device's clock (save()
+// in state.js), but `since` is the READING device's clock at its last pull.
+// Nothing on the server overrides updated_at (no trigger in any schema file),
+// so the two clocks are compared directly. A writer running three minutes
+// slow saves a row stamped three minutes in the past. If a peer pulled in
+// between, the row is already older than that peer's lastPull, and the next
+// incremental pull skips it. Realtime delivers it only if the peer happened
+// to be connected at that moment; otherwise it is missing until a full pull.
+//
+// So every incremental pull reaches back OVERLAP_MS before `since`. Re-pulled
+// rows are harmless: mergeRows() is keyed by id and last-writer-wins, so a
+// row seen twice lands once and an unchanged row changes nothing. It costs
+// re-reading whatever changed in the last few minutes, a handful of rows.
+// It covers skew up to OVERLAP_MS in either direction (a reader running fast
+// stamps lastPull late, which is the same gap). Phones sync their clocks over
+// the network and are normally within seconds; ten minutes is generous.
+export const OVERLAP_MS = 10 * 60 * 1000;
+
+export function pullFrom(since) {
+  if (!since) return null;
+  const t = Date.parse(since);
+  // An unreadable stamp cannot be trusted to bound anything: pull everything.
+  if (!Number.isFinite(t)) return null;
+  return new Date(t - OVERLAP_MS).toISOString();
+}
+
 // Rows changed since `since` (ISO string, or null for everything).
 // RLS returns the user's own rows plus org-mates' rows for the Team view.
 export async function pull(since) {
   const out = {};
   const stamp = new Date().toISOString();
-  await Promise.all(TABLES.map(async table => { out[table] = await pullTable(table, since); }));
+  const from = pullFrom(since);
+  await Promise.all(TABLES.map(async table => { out[table] = await pullTable(table, from); }));
   return { rows: out, at: stamp };
 }
 

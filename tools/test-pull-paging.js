@@ -82,12 +82,54 @@ test('every table is paged, not only activity', async ({ pull, TABLES }) => {
   }
 });
 
-test('incremental pull pages too, and only returns rows newer than since', async ({ pull }) => {
+test('incremental pull pages too, and only returns rows newer than since minus the overlap', async ({ pull, OVERLAP_MS }) => {
+  // rows() spaces updated_at one minute apart, so the overlap reaches back
+  // exactly OVERLAP_MS / 60000 rows before since.
+  const back = OVERLAP_MS / 60000;
   reset({ events: rows(3000) });
-  const since = iso(499); // rows 500..2999 are newer
+  const since = iso(499 + back); // rows 500..2999 are inside the window
   const { rows: out } = await pull(since);
   if (out.events.length !== 2500) throw new Error(`got ${out.events.length}, wanted 2500`);
-  if (out.events.some(r => r.updated_at <= since)) throw new Error('a row older than since came back');
+  if (out.events.some(r => r.updated_at <= iso(499))) throw new Error('a row older than the window came back');
+});
+
+// ------------------------------------------------------------- clock skew
+// updated_at comes from the writer's clock, since from the reader's. These
+// are the rows a strict `> since` lost for good.
+
+test('a row saved by a device running 3 minutes slow is still pulled', async ({ pull }) => {
+  const lastPull = '2026-12-10T20:00:00.000Z';
+  // Saved at 20:01 real time, after the peer's pull, but the writer's clock
+  // said 19:58, so the row looks older than lastPull.
+  reset({ tasks: [{ id: id(1), updated_at: '2026-12-10T19:58:00.000Z' }] });
+  const { rows: out } = await pull(lastPull);
+  if (out.tasks.length !== 1) throw new Error('the skewed row was skipped');
+});
+
+test('the overlap is bounded: a row well before the window is not re-pulled', async ({ pull, OVERLAP_MS }) => {
+  const lastPull = '2026-12-10T20:00:00.000Z';
+  const old = new Date(Date.parse(lastPull) - OVERLAP_MS - 60000).toISOString();
+  reset({ tasks: [{ id: id(1), updated_at: old }] });
+  const { rows: out } = await pull(lastPull);
+  if (out.tasks.length) throw new Error('an old row came back; the overlap is not bounded');
+});
+
+test('pullFrom: Postgres offset format, empty, and junk', async ({ pullFrom, OVERLAP_MS }) => {
+  if (pullFrom(null) !== null || pullFrom('') !== null) throw new Error('no stamp must mean a full pull');
+  // An unreadable stamp must not turn into NaN or "Invalid Date" in a filter.
+  if (pullFrom('not a date') !== null) throw new Error('junk stamp must mean a full pull');
+  const got = pullFrom('2026-12-10 20:00:00+00:00');
+  const want = new Date(Date.UTC(2026, 11, 10, 20, 0, 0) - OVERLAP_MS).toISOString();
+  if (got !== want) throw new Error(`got ${got}, wanted ${want}`);
+});
+
+test('the stamp returned is "now", not moved back by the overlap', async ({ pull }) => {
+  // Storing the reached-back value as lastPull would make every pull reach
+  // back further than the one before it.
+  reset({ tasks: [] });
+  const before = Date.now();
+  const { at } = await pull('2026-12-10T20:00:00.000Z');
+  if (Date.parse(at) < before - 1000) throw new Error(`stamp ${at} was moved back`);
 });
 
 test('a row leaving the set mid-pull does not make another row skip (keyset, not offset)', async ({ pull }) => {
