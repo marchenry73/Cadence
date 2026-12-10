@@ -7,7 +7,7 @@ import { S, onChange, loadFromCache, syncNow, startRealtime, notify, savePrefs }
 import { setLang, currentLang, t, dateLabel } from './i18n.js';
 import { currentSession, onAuthChange, signIn, signUp, resetPassword, usernameAvailable, ensureProfile, signInWithProvider } from './auth.js';
 import { loadWorkspace } from './org.js';
-import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, readForm, $ , closeSheet} from './ui.js';
+import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, readForm, $ , closeSheet, refocusByKey } from './ui.js';
 import { installErrorCapture } from './support.js';
 import { logActivity } from './state.js';
 import { streakNow } from './gamify.js';
@@ -19,7 +19,7 @@ import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, goog
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
 import './search.js';
-import { debounce, esc, todayISO, localDay, announce, moveFocus } from './util.js';
+import { debounce, esc, todayISO, localDay, announce, moveFocus, focusKey } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -289,6 +289,12 @@ function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   const host = $('#routeHost');
   if (!sameRoute) currentView?.onUnmount?.();
   const html = view.render();
+  // A same-route repaint follows every save and rebuilds the screen with
+  // innerHTML, so the control a keyboard user was on became a detached node
+  // and focus fell to <body>: tick a task, and Tab started again from the top.
+  // Remember what was focused and find its rebuilt twin afterwards.
+  const active = sameRoute ? document.activeElement : null;
+  const refocus = active && host.contains(active) ? focusKey(active) : null;
   if (sameRoute) host.innerHTML = html;
   else swapScreen(host, html, dir);
   currentView = view;
@@ -308,6 +314,8 @@ function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   $$tabsSync();
   hydrateImages(host);
   view.onMount?.(host);
+  // After onMount, which may focus something itself; that wins.
+  if (refocus && !host.contains(document.activeElement)) refocusByKey(refocus, host);
 }
 
 function $$tabsSync() {

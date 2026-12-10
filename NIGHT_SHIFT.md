@@ -14,7 +14,8 @@
   (Pass 3: boot failure now shows a retry screen instead of a frozen splash, and
   the offline cold launch that caused it is fixed. Layout/responsiveness not yet
   touched, so left open. Pass 7: focus moves to the new screen's heading on
-  navigation, and day changes are spoken.)
+  navigation, and day changes are spoken. Pass 8: closing a sheet and the
+  repaint after a save no longer drop keyboard focus to `<body>`.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -110,9 +111,21 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen reader read its whole content - the noise pass 6 removed. The live
   region is used only if focus can't move (`moveFocus()` in `util.js`). Boot
   never takes focus. Test: `tools/test-announce.js`.
-- [ ] **Closing a sheet drops focus on the floor.** `openSheet()` in `ui.js`
-  focuses the first field, but `closeSheet()` never returns focus to the
-  control that opened it; the sheet is emptied, so focus falls to `<body>`
-  and a keyboard user starts again from the top. Remember
-  `document.activeElement` on open and restore it on close if it is still
-  connected, but not when a navigation already moved focus (search results).
+- [x] **Closing a sheet drops focus on the floor.** Fixed in pass 8:
+  `openSheet()` records the opener (before the layer below goes inert, which
+  would blur it) and `closeSheet()` hands focus back, unless focus already
+  moved elsewhere on purpose. The same pass fixed the bigger version of the
+  bug: every save's same-route repaint (`renderRoute(0, true)`) rebuilt the
+  screen and dropped focus too. Both find the rebuilt control through
+  `focusKey()`/`findByKey()` in `util.js`. Test: `tools/test-focus-return.js`.
+- [ ] **Deleting a row leaves focus nowhere.** After a delete there is no
+  rebuilt twin to return to, so focus still falls to `<body>`. The usual
+  pattern is to focus the next row (or previous, or the list heading). Needs
+  the list order at the time of the delete, so it belongs in the view, not in
+  the generic helper.
+- [ ] **No real-browser check of any of the focus work (passes 6 to 8).**
+  Everything is tested against fakes and source shape. (Pass 8 reads the
+  opener before setting `inert`, which is right whether or not the browser
+  blurs a node whose ancestor goes inert.) A Playwright smoke
+  test against `tools/serve.js` in guest mode would cover it, and needs no
+  network once Playwright is installed.

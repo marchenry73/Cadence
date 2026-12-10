@@ -366,3 +366,57 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 8: closing a sheet, or saving, no longer throws keyboard focus away
+
+- **Why this item:** the top open queue item is still "UI clarity … and
+  error handling". Pass 7 left one keyboard bug in the backlog, and it was
+  fully testable on a headless shift.
+- **The bugs:**
+  - `closeSheet()` emptied the sheet without handing focus back, so focus
+    fell to `<body>` and a keyboard user started again from the top.
+  - The same thing happened on every save, which turned out to be the bigger
+    case. A save triggers a same-route repaint (`renderRoute(0, true)`) that
+    rebuilds the screen with `innerHTML`, so the button you were on (a task's
+    tick, say) became a detached node. Fixing only the sheet would have done
+    little: you'd save in the editor, focus would go back to the row, and
+    40 ms later the repaint would throw it away again.
+- **Changed:**
+  - `www/js/util.js`: new `focusKey(el)` and `findByKey(key, candidates)`.
+    They identify a control the way the click delegation already does: by
+    its id, or by `data-act` plus its other `data-*`. The match must be
+    exact (a generic `addTask` can't take focus meant for a specific day's
+    one). Two equal candidates means no guess. Drag stamps
+    (`justDragged`, `dayHint`) are ignored.
+  - `www/js/ui.js`: `openSheet()` records the opener. It reads it before
+    the layer below goes inert, and before the markup is replaced. A
+    replaced sheet keeps the original opener. `closeSheet()` calls
+    `returnFocus()`, which runs only if focus is still in the closing sheet
+    or already lost, so a deliberate move (focus on a new screen's heading)
+    wins. If the opener is still connected it gets focus back; otherwise its
+    rebuilt twin does, through the new exported `refocusByKey()`. Inert
+    controls are skipped, and on touch so are text fields, so the keyboard
+    never pops up by itself.
+  - `www/js/app.js`: `renderRoute` remembers the focused control on a
+    same-route repaint and restores it afterwards. This runs after the
+    view's `onMount`, so if the view focused something itself, that wins.
+    Navigation is unchanged: it still focuses the heading (pass 7).
+- **Tests:**
+  - New `tools/test-focus-return.js`, 28 checks. They drive the key and
+    matcher, and check the ordering that matters in `ui.js`/`app.js`.
+  - **Mutation check:** I let `findByKey` guess between equal candidates
+    and removed the `returnFocus` call. 3 checks failed. Then I restored
+    both, and it was green.
+  - `npm test`: 7/7 files pass.
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged.
+  - **Not tried in a real browser.** To check: Tab to a task, press Enter,
+    press Escape, then press Tab again. Then edit a task and save.
+- **Assumption:** focusing a button on touch is invisible, so I left that
+  enabled. Only text fields are skipped on touch.
+- **New backlog items:** deleting a row still leaves focus nowhere, and none
+  of the focus work has had a real-browser check (a Playwright smoke test
+  suggested).
+- **Permissions:** a heredoc append, compound commands and inline `node -e`
+  edits needed approval, so I used the Edit tool. No effect on the result.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+

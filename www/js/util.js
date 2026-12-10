@@ -188,3 +188,52 @@ export function moveFocus(el, doc = typeof document === 'undefined' ? null : doc
   try { el.focus({ preventScroll: true }); } catch { return false; }
   return !doc || doc.activeElement === el;
 }
+
+// Finding a control again after its markup was rebuilt.
+//
+// Every save re-renders the screen with innerHTML, so the button a keyboard
+// user was on - or the one a closing sheet should hand focus back to - is a
+// detached node a moment later, and focus falls to <body>. Controls here are
+// identified by what the delegation layer already relies on: an id, or the
+// data-act plus the data-* that tell it which row. That is stable across a
+// re-render, because it is literally what the click means.
+//
+// Drag gestures stamp a few attributes on the live node; they are not in the
+// markup, so they must not stop the rebuilt node from matching.
+const TRANSIENT_DATA = new Set(['justDragged', 'dayHint']);
+
+function stableData(el) {
+  const out = {};
+  for (const k of Object.keys(el.dataset || {})) if (!TRANSIENT_DATA.has(k)) out[k] = el.dataset[k];
+  return out;
+}
+
+export function focusKey(el) {
+  if (!el || !el.tagName) return null;
+  if (el.id) return { id: el.id };
+  const data = stableData(el);
+  if (!data.act) return null;
+  return { tag: el.tagName, data };
+}
+
+// `candidates` is the caller's querySelectorAll('[id],[data-act]'), so this
+// stays pure. Returns the single match, or null - when two controls fit
+// equally well, guessing would put focus somewhere the user never was.
+export function findByKey(key, candidates) {
+  if (!key) return null;
+  let hit = null;
+  for (const el of candidates || []) {
+    let same;
+    if (key.id) same = el.id === key.id;
+    else {
+      if (el.id || el.tagName !== key.tag) continue;
+      const d = stableData(el);
+      const ks = Object.keys(d);
+      same = ks.length === Object.keys(key.data).length && ks.every(k => d[k] === key.data[k]);
+    }
+    if (!same) continue;
+    if (hit) return null;
+    hit = el;
+  }
+  return hit;
+}
