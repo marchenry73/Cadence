@@ -8,23 +8,12 @@ import { t } from './i18n.js';
 import { esc } from './util.js';
 import { openSheet, closeSheet, haptic, registerActions, toast, $ } from './ui.js';
 
-const INTERESTS = [
-  ['fitness', 'Fitness & health'], ['career', 'Career & work'], ['learning', 'Learning a skill'],
-  ['finance', 'Money & finance'], ['relationships', 'Relationships'], ['creativity', 'Creative projects'],
-  ['spirituality', 'Faith & mindfulness'], ['travel', 'Travel'], ['sideproject', 'Side project']
-];
-
-const SUGGESTIONS = {
-  fitness: ['Run a 5k without stopping', 'Strength train 3x a week for 8 weeks', 'Hit 8,000 steps a day for a month'],
-  career: ['Ask for feedback from your manager', 'Finish one certification this quarter', 'Update your resume or portfolio'],
-  learning: ['Finish one online course', 'Read 12 books this year', 'Practice a new language 15 min a day'],
-  finance: ['Build a 3-month emergency fund', 'Track every expense for 30 days', 'Pay off one debt fully'],
-  relationships: ['Call one friend or family member weekly', 'Plan a monthly date night', 'Write a letter to someone you appreciate'],
-  creativity: ['Finish one creative project', 'Write for 15 minutes daily', 'Share your work publicly once'],
-  spirituality: ['Meditate 10 minutes daily', 'Reflect for 15 minutes each morning', 'Keep a gratitude journal for 30 days'],
-  travel: ['Plan one trip this year', 'Visit somewhere new nearby monthly', 'Save toward a specific trip'],
-  sideproject: ['Ship a first version in 30 days', 'Talk to 10 potential users', 'Set a revenue goal for month one']
-};
+// Interest areas. The key is stored on each goal as `area`, so it must not be
+// translated or renamed; its label is `onb.i.<area>`, and its suggested goals
+// are `onb.g.<area>.0` to `.<GOALS_PER_AREA - 1>` (all in i18n.js).
+const AREAS = ['fitness', 'career', 'learning', 'finance', 'relationships',
+  'creativity', 'spirituality', 'travel', 'sideproject'];
+const GOALS_PER_AREA = 3;
 
 let picked = new Set();
 
@@ -39,8 +28,8 @@ export function openInterestSheet(firstRun = false) {
     title: t(firstRun ? 'onb.titleFirst' : 'onb.ideas'),
     dismissable: !firstRun,
     body: `<p class="sheet-msg">${esc(t('onb.pick'))}</p>
-      <div class="chip-row">${INTERESTS.map(([k, l]) =>
-        `<button type="button" class="chip tap" data-act="toggleInterest" data-k="${k}">${esc(l)}</button>`).join('')}</div>`,
+      <div class="chip-row">${AREAS.map(k =>
+        `<button type="button" class="chip tap" data-act="toggleInterest" data-k="${k}">${esc(t('onb.i.' + k))}</button>`).join('')}</div>`,
     footer: `<button class="btn ghost" data-act="skipOnboarding" data-first="${firstRun ? 1 : 0}">${esc(t(firstRun ? 'onb.skip' : 'common.cancel'))}</button>
              <button class="btn primary" data-act="showSuggestions" data-first="${firstRun ? 1 : 0}">${esc(t('onb.show'))}</button>`
   });
@@ -49,7 +38,8 @@ export function openInterestSheet(firstRun = false) {
 function showSuggestions(firstRun) {
   const areas = [...picked];
   if (!areas.length) { toast(t('onb.pickOne'), 'warn'); return; }
-  const items = areas.flatMap(k => SUGGESTIONS[k].map(title => ({ area: k, title })));
+  const items = areas.flatMap(k => Array.from({ length: GOALS_PER_AREA },
+    (_, i) => ({ area: k, title: t(`onb.g.${k}.${i}`) })));
   openSheet({
     title: t('onb.ideas'),
     body: `<p class="sheet-msg">${esc(t('onb.tapAny'))}</p>
@@ -62,17 +52,18 @@ function showSuggestions(firstRun) {
 }
 
 // Starter categories, offered at the end of first run so a brand-new account
-// has something to colour-code with instead of an empty picker.
+// has something to colour-code with instead of an empty picker. Names are
+// created in the language active at first run.
 const STARTER_CATS = [
-  { name: 'Deep work', color: CATEGORY_COLORS[0] },
-  { name: 'Meetings', color: CATEGORY_COLORS[3] },
-  { name: 'Health', color: CATEGORY_COLORS[1] },
-  { name: 'Family', color: CATEGORY_COLORS[5] }
+  { key: 'cat.deepWork', color: CATEGORY_COLORS[0] },
+  { key: 'cat.meetings', color: CATEGORY_COLORS[3] },
+  { key: 'cat.health', color: CATEGORY_COLORS[1] },
+  { key: 'cat.family', color: CATEGORY_COLORS[5] }
 ];
 
 function finishFirstRun() {
   if (!mine('categories').length) {
-    STARTER_CATS.forEach((c, i) => save('categories', { name: c.name, color: c.color, sort: i }));
+    STARTER_CATS.forEach((c, i) => save('categories', { name: t(c.key), color: c.color, sort: i }));
   }
   savePrefs({ onboarded: true });
   closeSheet();

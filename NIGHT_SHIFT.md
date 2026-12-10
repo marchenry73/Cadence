@@ -47,7 +47,10 @@
   Pass 21: approval a seventh time. An image removed offline is now deleted
   from Storage later instead of never, and fixing it exposed a bug in
   `idb.js`: a missing key read as an object, which broke cross-device images
-  and Google sync's push.)
+  and Google sync's push. Pass 22: approval an eighth time. The first-run
+  sheet (interests, 27 suggested goals, starter categories) and Settings'
+  suggested categories were English in every language; all nine packs now
+  carry them.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -259,13 +262,23 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 - [ ] **Did RLS ever let a customer close their own ticket?** Pass 13 removed
   the button, not the permission. Check `setTicketStatus` against the live
   policies (read-only) before relying on the UI to guard it.
-- [ ] **Onboarding content is English in every language.** The nine interest
+- [x] **Onboarding content is English in every language.** The nine interest
   names, the 27 suggested goals and the four starter categories in
   `onboarding.js` are content rather than chrome. Translating them means
   keying each one; starter category names are written to the database, so
   they would be created in the language active at first run (fine, but decide
   it deliberately).
-- [x] **(Split into the items above in pass 12.) About 35 more hardcoded English strings, found in pass 10.** This time
+  Fixed in pass 22: `onb.i.<area>`, `onb.g.<area>.<0-2>` and eight `cat.*`
+  keys (shared with Settings' suggested-category chips, which were English
+  too), in all nine packs. Decided: a tapped goal and a starter category are
+  saved in the language active at the time, as the user's own text. Settings
+  hides a suggestion whose English name already exists, so a user who
+  onboarded in English and then switched language is not offered a
+  duplicate. Test: `tools/test-i18n-strings.js`.
+- [ ] **Tapping a suggested goal twice adds it twice** (found in pass 22).
+  The button disables after a tap, but reopening Goals → Ideas offers the
+  same suggestions again with no sign that one is already a goal. Mark those
+  whose title matches an existing goal (in the current language) as added.- [x] **(Split into the items above in pass 12.) About 35 more hardcoded English strings, found in pass 10.** This time
   they are in screens, not just the shell: `ideal.js` (the Ideal-self editor
   and its toasts), `onboarding.js` ('Show ideas', 'Pick at least one', the
   finish toast), `sheets.js` ('Protect this time', 'No free slot…'),

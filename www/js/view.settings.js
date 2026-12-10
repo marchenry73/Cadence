@@ -1,7 +1,7 @@
 // Settings — appearance, calendar behaviour, categories, workspace, support,
 // data + the real self-service account deletion.
 import { S, savePrefs, categories, save, remove } from './state.js';
-import { t, LANGS, setLang, dayNames } from './i18n.js';
+import { t, EN, LANGS, setLang, dayNames } from './i18n.js';
 import { esc } from './util.js';
 import { ACCENTS, ACCENT_NAMES } from './config.js';
 import { signOut, deleteAccount, saveProfile, requestGoogleCalendarAccess } from './auth.js';
@@ -26,16 +26,26 @@ function toggleRow(label, name, on) {
 
 // Starter categories most people end up creating anyway — one tap each
 // beats typing them, and consistent names make the week view readable.
+// Names come from i18n (`cat.*`) and are saved in the language active at the
+// time, so a suggestion is hidden if a category already has its name in that
+// language or in English (the starter set an older build created).
 const SUGGESTED_CATS = [
-  { name: 'Deep work', color: '#E8604A' },
-  { name: 'Meetings', color: '#4F86C6' },
-  { name: 'Admin', color: '#8A7E70' },
-  { name: 'Health', color: '#3E8E7E' },
-  { name: 'Family', color: '#C15B7C' },
-  { name: 'Learning', color: '#8670B3' },
-  { name: 'Errands', color: '#C97A3A' },
-  { name: 'Rest', color: '#8FA84E' }
+  { key: 'cat.deepWork', color: '#E8604A' },
+  { key: 'cat.meetings', color: '#4F86C6' },
+  { key: 'cat.admin', color: '#8A7E70' },
+  { key: 'cat.health', color: '#3E8E7E' },
+  { key: 'cat.family', color: '#C15B7C' },
+  { key: 'cat.learning', color: '#8670B3' },
+  { key: 'cat.errands', color: '#C97A3A' },
+  { key: 'cat.rest', color: '#8FA84E' }
 ];
+
+function suggestedCats(existing) {
+  const have = new Set(existing.map(c => (c.name || '').trim().toLowerCase()));
+  return SUGGESTED_CATS
+    .filter(s => !have.has(t(s.key).toLowerCase()) && !have.has(EN[s.key].toLowerCase()))
+    .map(s => ({ name: t(s.key), color: s.color }));
+}
 
 export default {
   id: 'settings',
@@ -82,8 +92,7 @@ export default {
           </button>`).join('')}</div>
         <div class="row-label">${esc(t('set.suggestions'))}</div>
         <div class="chip-row">
-          ${SUGGESTED_CATS.filter(s => !categories().some(c => c.name.toLowerCase() === s.name.toLowerCase()))
-            .map(s => `<button class="chip tap" data-act="addSuggestedCat" data-name="${esc(s.name)}" data-color="${s.color}">
+          ${suggestedCats(categories()).map(s => `<button class="chip tap" data-act="addSuggestedCat" data-name="${esc(s.name)}" data-color="${s.color}">
               <i class="dot" style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')}
         </div>
         <button class="btn ghost sm" data-act="addCat">${esc(t('set.addCategory'))}</button>

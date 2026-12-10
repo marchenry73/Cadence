@@ -1296,3 +1296,65 @@ found a worse bug underneath it.
   - appending to this report with a shell heredoc (I used Edit).
   - `tools/test-zz-tmp.js` is still there and untracked. Please delete it.
 
+## Pass 22: the first-run sheet speaks the user's language
+
+The top item is still UI clarity. The 320px harness needed approval for the
+eighth night (`node tools/phone-check.js --shots …`). So I took the backlog
+item with the widest reach: the very first sheet a new user sees was English
+in all nine languages.
+
+- **The bug:** onboarding's chrome was translated in pass 12, but the content
+  was not. A Japanese user picked from nine English interest chips, was
+  offered 27 English goal ideas, and finished with four English starter
+  categories saved to their account. Settings' suggested-category chips
+  ("Deep work", "Admin", "Errands"…) were English too.
+- **What changed:**
+  - `onboarding.js`: the interest list is now just the area keys (`AREAS`).
+    Each goal stores its area key as `area`, so the keys themselves are
+    unchanged. Labels come from `onb.i.<area>`, and goals from
+    `onb.g.<area>.0-2`. Starter categories are named with `t('cat.*')`.
+  - `view.settings.js`: suggested categories use the same eight `cat.*` keys.
+    A suggestion is hidden if a category already has its name in the current
+    language **or in English**. Without that, someone who onboarded in English
+    and then switched to German would be offered "Konzentriertes Arbeiten"
+    beside their existing "Deep work".
+  - `i18n.js` and all nine packs: 44 new keys (9 interests, 27 goals,
+    8 categories), so now 461. I tightened a few English lines so they
+    translate cleanly ("3x a week" became "3 times a week", "Hit 8,000 steps"
+    became "Walk 8,000 steps"). The meaning is the same.
+- **Decision (the backlog asked for one):** a tapped goal and a starter
+  category are saved in the language active at the time, as the user's own
+  text. They do not change if the user switches language later. That matches
+  anything the user types. Storing keys instead would break as soon as the
+  user edited the title.
+- **Assumption:** the model wrote the translations, as in passes 16 to 20.
+  Each pack keeps its existing form of address (du, tú, vous, você, вы). The
+  goals follow each language's usual style for a to-do: an infinitive in the
+  European languages, the imperative in Arabic and Hindi. A native read
+  would still be worth it (already in the backlog).
+- **Tests:** `tools/test-i18n-strings.js` gained these checks:
+  - it reads `AREAS` and `GOALS_PER_AREA` from the source and requires every
+    computed key in EN. The existing static `t('…')` check cannot see
+    `t('onb.i.' + k)`, so a new area with no strings would otherwise render
+    raw keys;
+  - all 12 `cat.*` references exist in EN;
+  - in each of the nine packs, all 36 interests and goals differ from English
+    (they are saved to the database, so "present" is not enough), and every
+    goal with a number keeps it;
+  - the wiring goes through `t()`, Settings checks the English name, and the
+    old English literals are gone.
+- **Results:** `npm test` 13/13 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 461 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Checked and not a bug:** onboarding's starter colours
+  (`CATEGORY_COLORS[0/3/1/5]`) are the same hexes Settings uses for those
+  names.
+- **Found (backlog):** reopening Goals → Ideas offers suggestions that are
+  already goals, with nothing to show it, so tapping one again duplicates it.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - one compound `grep` command (I used the Grep tool instead);
+  - appending to this report with a heredoc (I used Edit).
+  - `tools/test-zz-tmp.js` is still there and untracked, and `npm test`
+    counts it as one of the 13 files. Please delete it.
+
