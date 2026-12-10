@@ -33,34 +33,46 @@ const isNetworkError = e => {
 
 // ---------------------------------------------------------------- pull
 
-// activity is the only table that grows without bound, and the only one
-// every score depends on: streaks, badges, points, focus minutes, whether a
-// past block was ticked, and every past-week Review. It used to be fetched
-// with a flat .limit(400), which on a FULL pull meant anything older than
-// the newest 400 rows was simply absent - and absent is indistinguishable
-// from never happened, so old ticks read as unticked and the totals were
-// quietly wrong. Paged, so the ceiling is a safeguard rather than a silent
-// truncation.
-const ACTIVITY_PAGE = 1000;
-const ACTIVITY_CEILING = 25000;
+// EVERY table is paged. PostgREST caps a response at the project's max_rows
+// (1000 by default on Supabase) and says nothing when it does: the client
+// just gets the first 1000 rows. Only activity used to be paged. events and
+// tasks, which RLS fills with org-mates' rows too, were one bare select, and
+// the cut was permanent, not cosmetic. syncNow() moves lastPull forward after
+// every pull, so a row dropped from one pull is older than `since` on the
+// next and is never asked for again. Absent reads as never existed.
+//
+// Keyset, not offset: `id > last id seen`, ordered by id. With .range()
+// offsets, a row that leaves the visible set mid-pull (a hard delete, or an
+// org membership ending under RLS) pulls every later row one place up, and
+// the row straddling the page boundary is never returned. lastPull then moves
+// past it and it is gone for good. A row joining mid-pull does the reverse and
+// repeats one. Keyset has nothing to shift: a row's position is its own id.
+//
+// PAGE must not exceed the server's max_rows. If it did, every page would come
+// back short and the loop would stop after the first one. 1000 is Supabase's
+// default.
+export const PAGE = 1000;
+export const CEILING = 25000;
 
-async function pullActivity(since) {
+async function pullTable(table, since) {
   const all = [];
-  for (let from = 0; from < ACTIVITY_CEILING; from += ACTIVITY_PAGE) {
-    let q = sb.from('activity').select('*')
-      .order('at', { ascending: false })
-      .range(from, from + ACTIVITY_PAGE - 1);
+  let after = null;
+  while (all.length < CEILING) {
+    let q = sb.from(table).select('*').order('id', { ascending: true }).limit(PAGE);
     if (since) q = q.gt('updated_at', since);
+    if (after !== null) q = q.gt('id', after);
     const { data, error } = await q;
     if (error) throw error;
-    all.push(...(data || []));
-    // A short page is the end of the table; anything else means keep going.
-    if (!data || data.length < ACTIVITY_PAGE) return all;
+    const rows = data || [];
+    all.push(...rows);
+    // A short page is the end of the table; a full one means keep going.
+    if (rows.length < PAGE) return all;
+    after = rows[rows.length - 1].id;
   }
-  // If this ever fires the history really is being cut off, so say so
-  // rather than let a cap masquerade as an empty past.
-  console.warn(`[sync] activity reached the ${ACTIVITY_CEILING}-row ceiling; ` +
-    'older history was not pulled and streaks, badges and past Reviews will undercount');
+  // If this ever fires, rows really are being left out. Say so rather than
+  // let the cap pass for an empty past: for activity that means streaks,
+  // badges and past Reviews undercount.
+  console.warn(`[sync] ${table} reached the ${CEILING}-row ceiling; the rest was not pulled`);
   return all;
 }
 
@@ -69,15 +81,7 @@ async function pullActivity(since) {
 export async function pull(since) {
   const out = {};
   const stamp = new Date().toISOString();
-  await Promise.all(TABLES.map(async table => {
-    // activity pages itself; see pullActivity above.
-    if (table === 'activity') { out[table] = await pullActivity(since); return; }
-    let q = sb.from(table).select('*');
-    if (since) q = q.gt('updated_at', since);
-    const { data, error } = await q;
-    if (error) throw error;
-    out[table] = data || [];
-  }));
+  await Promise.all(TABLES.map(async table => { out[table] = await pullTable(table, since); }));
   return { rows: out, at: stamp };
 }
 

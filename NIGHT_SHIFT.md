@@ -42,10 +42,24 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 - [x] **The service worker caches error responses.** `sw.js` fetch handler `put`s every
   response without checking `res.ok`. A 404 or 500 seen during a deploy gets
   stored and is served offline from then on. Fixed in pass 3 (only `res.ok` is stored).
-- [ ] **Possible silent truncation in `pull()`.** Every table except `activity` is
-  fetched with no paging. PostgREST's `max_rows` (default 1000) would cut
-  `events`/`tasks` off silently, the same bug class already fixed for `activity`.
-  Check the project's max_rows setting (read-only check) or page all tables.
+- [x] **Silent truncation in `pull()`.** Every table except `activity` was
+  fetched with no paging, so PostgREST's `max_rows` (default 1000) cut
+  `events`/`tasks` off silently. Because `lastPull` advances, the cut rows were
+  never fetched again. Fixed in pass 4: all tables use keyset paging on `id`
+  (`pullTable()` in `net.js`). Test: `tools/test-pull-paging.js`.
+- [ ] **Incremental sync trusts each device's clock.** `save()` stamps
+  `updated_at` with the client clock, and `pull(since)` compares it against
+  another device's client-clock `lastPull`. A device running a few minutes
+  slow writes rows that are already "older" than a peer's `lastPull`. The
+  peer then never pulls them (realtime still delivers them if it happens to
+  be connected). No `updated_at` trigger is visible in the local SQL, but the
+  live table DDL is not in the repo. Verify read-only. Then either set
+  `updated_at = now()` in a server trigger, or pull with a safety overlap
+  (`since` minus a few minutes; merge is idempotent by id).
+- [ ] **Activity ceiling now keeps arbitrary rows, not the newest.** Keyset paging
+  orders by uuid, so past 25,000 activity rows the rows kept are random rather
+  than the most recent. Nobody is near that, and it warns, but if it matters,
+  page activity by `(at desc, id)` instead.
 - [x] **Auth error injected unescaped.** `paintAuth()` in `app.js` interpolates
   `err.message` straight into `innerHTML`. Wrapped in `esc()` in pass 3.
 - [ ] **supabase-js is an unpinned third-party script with no integrity check.**

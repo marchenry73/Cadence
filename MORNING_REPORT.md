@@ -146,3 +146,66 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** `rm` still needs approval, so
   please delete it. It's untracked and was left out of this commit.
 
+## Pass 4: sync no longer drops rows past the first 1000 per table
+
+- **Why this item:** it was the worst open bug that loses data silently.
+  - PostgREST caps every response at `max_rows` (1000 by default on
+    Supabase) and doesn't say so. Only `activity` was paged. `events`,
+    `tasks` and the other tables were one bare `select`, and RLS adds
+    org-mates' rows to them too.
+  - It was permanent, not just a display glitch. `syncNow()` moves
+    `lastPull` forward after every pull, so a row cut from one pull is older
+    than `since` on the next one and is never requested again. On that
+    device the row is simply gone.
+  - The rest of the "UI/layout" queue item is still open. I ranked this
+    first because it loses data.
+- **Changed (`www/js/net.js`):**
+  - One `pullTable()` now pages every table, replacing the activity-only
+    pager and the bare selects.
+  - It uses keyset paging (`id > last id`, ordered by `id`, `limit 1000`)
+    instead of `.range()` offsets. With offsets, a row leaving the visible
+    set mid-pull (a hard delete, or leaving an org under RLS) shifts the
+    rest up one, and the row at the page boundary is skipped for good. A
+    row joining mid-pull gets repeated.
+  - The 25,000-row ceiling and its warning are kept, now per table.
+- **Tests:**
+  - New `tools/test-pull-paging.js`, 11 cases. It runs the real `net.js`
+    against a fake Supabase client that caps responses at 1000 rows the way
+    PostgREST does. Cases include:
+    - 2,500 rows come back on a full pull;
+    - every table pages, not only activity;
+    - incremental pulls page and respect `since`;
+    - a row leaving or joining mid-pull causes no skip and no duplicate;
+    - exactly 1,000 rows takes 2 requests, a small table takes 1;
+    - one failing table rejects the whole pull, so `lastPull` can't advance;
+    - the stamp is taken before the first query;
+    - the ceiling warns.
+  - **I checked the test catches the regression.** I swapped the keyset line
+    for offset paging. Both mid-pull cases failed (`skipped r001000`,
+    `duplicates`). Then I restored the keyset line. The first version of the
+    mid-pull test claimed an insert causes a skip. It actually causes a
+    duplicate, and the mutation run showed that, so the test and the code
+    comment now describe it correctly.
+  - `npm test`: 5/5 files pass (the 5th is still the empty scratch file).
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged at 91.
+- **Assumptions:**
+  - The project's `max_rows` is at least 1000 (the Supabase default). If it
+    were lower, every page would come back short and paging would stop after
+    page one. I didn't check the live setting, since this was a local-only
+    shift.
+  - Every synced table has a unique `id`. The outbox already upserts on
+    `id` for all of them.
+- **Behaviour change:** activity used to be fetched newest-first. Past the
+  25,000-row ceiling, the rows kept are now arbitrary, not the most recent.
+  Nobody is near that. It's in the backlog anyway.
+- **New backlog item, worth a look:** incremental sync compares
+  client-stamped `updated_at` values against another device's client-clock
+  `lastPull`. A device whose clock runs slow can write rows that its peers
+  never pull. The live DDL isn't in the repo, so I couldn't tell whether a
+  server trigger already overrides `updated_at`.
+- **Couldn't do:** commands that write outside the repo (`cp` to `/tmp`,
+  output redirection) needed approval. I ran the regression check by editing
+  the file in place and reverting it instead.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+
