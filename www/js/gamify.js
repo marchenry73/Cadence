@@ -38,7 +38,10 @@ export const weekPoints = days => days.reduce((a, d) => a + pointsOn(d), 0);
 
 export function totalPoints() {
   const seen = new Set();
-  acts('block-done').forEach(a => seen.add(dayOf(a.at)));
+  // A block scores on the day it was scheduled (the detail prefix), which is
+  // what pointsOn() reads. Collecting the day it was CONFIRMED instead lost
+  // every block ticked off the next morning.
+  acts('block-done').forEach(a => { const d = String(a.detail || '').split('|')[0]; if (d) seen.add(d); });
   mine('tasks').forEach(t => { if (t.done_at) seen.add(dayOf(t.done_at)); });
   ['focus', 'plan-ahead', 'review-done', 'goal-week', 'login'].forEach(k =>
     acts(k).forEach(a => seen.add(dayOf(a.at))));

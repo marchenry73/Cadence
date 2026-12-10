@@ -67,7 +67,7 @@ export function efficiency(days) {
       if (partOf(o.start) === want.part) inPlace += mins;
     }
     confirmed++;
-    const row = S.activity.find(a => a.kind === 'block-done'
+    const row = S.activity.find(a => a.user_id === S.user?.id && a.kind === 'block-done'
       && String(a.detail || '').startsWith(`${day}|${o.key}|`));
     if (row && localDay(row.at) === day) onDay++;
   }));

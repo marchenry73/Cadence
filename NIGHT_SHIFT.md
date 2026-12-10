@@ -108,10 +108,18 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   complete: review/points screens, Google-sync pause notices, guest mode, the
   focus timer, the coach lines). `npm run check:i18n` lists them. Translate them,
   then make `check` use `--strict` so the gap cannot reopen.
-- [ ] **No test covers the points/streak maths in `gamify.js` / `state.js`.**
-  Pass 1 changed how they bucket days and only `localDay()` itself is tested.
-  Import them the way `test-gcal-filter.js` imports `google.js` and assert a
-  streak across an evening completion.
+- [x] **No test covers the points/streak maths in `gamify.js` / `state.js`.**
+  Done in pass 11: `tools/test-gamify.js` (29 checks, TZ pinned to Toronto)
+  runs the real selectors. It found two bugs, both fixed: `totalPoints()`
+  dropped every block confirmed the morning after (it collected days by
+  confirmation time, `pointsOn()` scores by the block's day), and
+  `unmarkBlockDone()` (plus the on-time lookup in `ideal.js`) did not filter
+  by user, so unticking a shared routine could delete another member's row.
+- [ ] **Level can go backwards; badges cannot.** `level()` derives from
+  `totalPoints()`, so pass 11's fix raises some users' level silently (good),
+  but deleting a completed task or unticking a block lowers it, and a badge
+  already awarded stays. Decide whether points are a ledger or a view; today
+  they are a view and badges are a ledger, which disagree.
 - [ ] **README is a stale KingdomOS template.** It says to name the project `kingdomos`
   and to edit `YOUR_SUPABASE_URL` in `www/app.js`, which doesn't exist (config
   lives in `www/js/config.js`). Rewrite it around the real layout and DEPLOY.md.

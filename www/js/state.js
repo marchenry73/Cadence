@@ -337,7 +337,10 @@ export function markBlockDone(occ, day) {
 
 export function unmarkBlockDone(occ, day) {
   const prefix = `${day}|${occ.key}|`;
-  const row = S.activity.find(a => a.kind === 'block-done' && String(a.detail || '').startsWith(prefix));
+  // Mine only: S.activity holds the whole org's rows, and on a shared routine
+  // another member's confirmation carries the same key.
+  const row = S.activity.find(a => a.user_id === S.user?.id && a.kind === 'block-done'
+    && String(a.detail || '').startsWith(prefix));
   if (row) remove('activity', row.id);
 }
 

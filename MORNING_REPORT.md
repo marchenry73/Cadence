@@ -546,3 +546,41 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 11: points/streak maths now tested; two scoring bugs fixed
+
+- **Why this item:** the open queue item "UI clarity …" can't have its
+  layout checked headless. The backlog item "no test covers points/streak
+  maths" was the riskiest gap: pass 1 rewrote how every one of them buckets
+  days, and only `localDay()` was tested.
+- **New test `tools/test-gamify.js`** (29 checks, `TZ=America/Toronto`,
+  fixtures built from the real today at local hours). It calls `pointsOn`,
+  `totalPoints`, `weekPoints`, `streakNow`, `longestStreak`, `activeDays`,
+  `level`, `checkBadges`, `monthChallenge`, `state.streak()` and
+  `unmarkBlockDone` the way the app does. It runs in guest mode, so nothing
+  touches IndexedDB.
+- **Bugs it found (4 checks failed before the fix):**
+  - `totalPoints()` lost every block confirmed after its own day, such as
+    last night's block ticked off this morning. It collected days by the
+    confirmation timestamp, but `pointsOn()` credits the block's scheduled
+    day, so that day was never counted. Level and the `level-5` badge read
+    from it. Fixed in `www/js/gamify.js`.
+  - `unmarkBlockDone()` in `www/js/state.js` searched the whole org's
+    activity, not just the current user's. If another member's row had the
+    same routine key, unticking could delete THEIR confirmation and leave
+    yours. `isBlockDone()` already filtered by user, so the two disagreed.
+    The on-time lookup in `www/js/ideal.js` had the same missing filter.
+    Both fixed.
+- **Visible effect:** some users' total points and level go up on the next
+  launch, by 10 per late-confirmed block. That is the correct number, not a
+  bonus. No migration: points are derived, not stored.
+- **Tests:**
+  - `npm test`: 9/9 files pass, including 29/29 in the new file.
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged (91 keys).
+  - **Not tried in a real browser.**
+- **New backlog item:** points are a view (derived, so they can drop) while
+  badges are a ledger (they stay once awarded). Noted, not changed.
+- **Permissions:** running a single test file with `node` needed approval,
+  so everything went through `npm test`.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+
