@@ -256,3 +256,59 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 6: screen readers no longer re-read the whole screen after every tap
+
+- **Why this item:** the open queue item is "UI clarity … and error handling".
+  Layout can't be judged visually on a headless shift, but this accessibility
+  bug fits that item and can be fixed and tested completely. It hit every
+  screen-reader user on every save.
+- **The bug, in two halves:**
+  - `#routeHost` had `aria-live="polite"`, and it is re-rendered in full on
+    every save (`onChange` → `renderRoute(0, true)`). Each tap made a screen
+    reader read the whole screen back.
+  - The toast was not a live region at all, so no toast ("Offline", the
+    streak message, every confirmation) was ever spoken.
+- **Changed:**
+  - `www/index.html`: one `#srStatus` region (`role="status"`, polite,
+    atomic, visually hidden). It sits outside `#app` so `renderShell()` /
+    `renderAuth()` can't destroy it. A live region only speaks changes made
+    after it exists.
+  - `www/js/util.js`: `makeAnnouncer()` / `announce()`. It empties the region
+    and fills it on a later tick, so a repeated identical message ("Saved"
+    twice) is still spoken. A newer message cancels a pending one, so fast
+    tab hopping speaks only where you ended up. Empty input is ignored.
+  - `www/js/app.js`: removed `aria-live` from `#routeHost`. `renderRoute()`
+    announces the screen title on navigation only, never on a same-route
+    repaint. Both toast hosts are `aria-hidden` so a toast isn't read twice.
+    The skip link now targets `#scroller`, which is focusable
+    (`tabindex="-1"`), instead of `#routeHost`, which isn't.
+  - `www/js/ui.js`: `toast()` calls `announce(msg)`.
+  - `www/css/app.css`: an `.sr-only` utility (clip, not `display:none`, which
+    would silence the region).
+  - No new module, so the service worker's `SHELL` list needed no change.
+- **Tests:**
+  - New `tools/test-announce.js` with 18 checks. It drives `makeAnnouncer`
+    with a manual clock: clear-then-fill, repeats, newest wins, empty input,
+    no region. It also checks the markup: the region is outside `#app`,
+    `#routeHost` isn't live, toasts are hidden and spoken through
+    `announce()`, and only navigation announces.
+  - **Mutation check:** I put `aria-live` back on `#routeHost` and made
+    `renderRoute` announce on every repaint. 3 checks failed. Then I
+    restored the fix, and it was green again.
+  - `npm test`: 6/6 files pass (one is the empty scratch file).
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged at 91 per
+    pack.
+  - **Not tested with a real screen reader** (TalkBack/VoiceOver). That needs
+    a device or a desktop session. Worth a two-minute check: change tabs,
+    then complete a task.
+- **Assumptions:** the screen title is the right thing to say on
+  navigation. It is already localised, so no new i18n keys were needed.
+- **New backlog items:**
+  - changing day on the same screen (from search) is silent;
+  - after a tab change, focus stays in the tab bar.
+- **Permissions:** `sed -i` and running `node` on a test file directly
+  needed approval, so I used the Edit tool and `npm test` instead. No
+  effect on the result.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+

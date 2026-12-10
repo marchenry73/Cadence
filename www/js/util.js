@@ -150,3 +150,30 @@ export const by = (key, dir = 1) => (a, b) => {
   if (y == null) return -1;
   return x < y ? -dir : x > y ? dir : 0;
 };
+
+// Screen-reader announcements through ONE polite live region (#srStatus in
+// index.html, outside #app so a shell re-render never destroys it - a live
+// region only speaks changes made after it exists).
+//
+// This replaced aria-live on #routeHost, which is re-rendered in full on every
+// save: each tap had a screen reader read the whole screen back. Now only
+// what deserves speech is spoken - the screen name on navigation, and toasts.
+//
+// The region is emptied first and filled on a later tick, because writing the
+// same text twice is not a change and is not spoken: a second "Saved" would be
+// silent. A newer message cancels a pending older one, so rapid navigation
+// says where you ended up, not every screen you passed through.
+export function makeAnnouncer(find, defer = fn => setTimeout(fn, 60)) {
+  let latest = 0;
+  return function announce(text) {
+    const el = find();
+    const msg = String(text ?? '').trim();
+    if (!el || !msg) return;
+    const ticket = ++latest;
+    el.textContent = '';
+    defer(() => { if (ticket === latest) el.textContent = msg; });
+  };
+}
+
+export const announce = makeAnnouncer(() =>
+  typeof document === 'undefined' ? null : document.getElementById('srStatus'));

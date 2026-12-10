@@ -18,6 +18,9 @@
 </head>
 <body>
 <div id="app"><div class="boot"><span class="boot-row"><i class="boot-mark"></i>Cadence</span></div></div>
+<!-- The app's only live region. Outside #app so re-rendering the shell never
+     removes it; written through announce() in js/util.js. -->
+<div id="srStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <script type="module" src="./js/app.js"></script>
 <script>
   if ('serviceWorker' in navigator) {

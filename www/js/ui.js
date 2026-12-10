@@ -4,7 +4,7 @@
 // transitions, haptics, and a keyboard-safe viewport.
 import { S } from './state.js';
 import { t } from './i18n.js';
-import { esc } from './util.js';
+import { esc, announce } from './util.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -147,6 +147,10 @@ export function toast(msg, kind = 'info') {
   if (!host) return;
   host.className = 'toast on ' + kind;
   host.textContent = msg;
+  // The toast was never a live region, so no toast was ever spoken. Its host
+  // is now aria-hidden and the text goes through the shared region instead,
+  // which also repeats an identical message (a second "Saved").
+  announce(msg);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => host.classList.remove('on'), 2600);
 }

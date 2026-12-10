@@ -94,7 +94,17 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 - [ ] **README is a stale KingdomOS template.** It says to name the project `kingdomos`
   and to edit `YOUR_SUPABASE_URL` in `www/app.js`, which doesn't exist (config
   lives in `www/js/config.js`). Rewrite it around the real layout and DEPLOY.md.
-- [ ] **Screen-reader noise.** `#routeHost` has `aria-live="polite"` and is re-rendered
+- [x] **Screen-reader noise.** `#routeHost` has `aria-live="polite"` and is re-rendered
   in full on every save (`onChange` → `renderRoute(0, true)`), so assistive
-  tech re-announces the whole screen after each tap. Announce route changes
-  through a small dedicated live region instead.
+  tech re-announces the whole screen after each tap. Fixed in pass 6: one
+  polite `#srStatus` region in `index.html` (outside `#app`), written by
+  `announce()` in `util.js`. Navigation speaks the screen name; toasts, which
+  had never been spoken at all, now are too. Test: `tools/test-announce.js`.
+- [ ] **Changing day on the same screen is silent.** Tapping a search result
+  for another day while on Today repaints with `renderRoute(0, true)`, which
+  (correctly) announces nothing, so a screen-reader user isn't told the day
+  changed. `cadenceGoDay` should `announce()` the new day's label.
+- [ ] **Navigation leaves focus on the tab button.** After a tab change, focus
+  stays in the tab bar, so a keyboard/switch user must tab through the whole
+  bar again to reach the new screen. Consider focusing `#scroller` (already
+  `tabindex="-1"`) on `go()`, but not on initial boot.

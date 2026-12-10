@@ -19,7 +19,7 @@ import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, goog
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
 import './search.js';
-import { debounce, esc, todayISO, localDay } from './util.js';
+import { debounce, esc, todayISO, localDay, announce } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -187,7 +187,7 @@ function guestBoot() {
 
 function renderAuth() {
   document.getElementById('app').innerHTML = `<div class="screen-scroll"><div class="auth-wrap" id="authWrap"></div></div>
-    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast"></div>`;
+    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast" aria-hidden="true"></div>`;
   paintAuth('signin');
 }
 
@@ -248,7 +248,7 @@ function paintAuth(mode, error = '') {
 
 function renderShell() {
   document.getElementById('app').innerHTML = `
-    <a class="skip-link" href="#routeHost">Skip to content</a>
+    <a class="skip-link" href="#scroller">Skip to content</a>
     <div class="app-shell">
       <nav class="sidebar" id="sidebar">
         <div class="sidebar-logo">Cad<b>ence</b></div>
@@ -263,7 +263,7 @@ function renderShell() {
           <span class="sync-pill${S.guest ? ' guest' : ''}" id="syncPill"><i class="dot"></i><span id="syncLabel">${S.guest ? t('app.guest') : t('app.synced')}</span></span>
         </div>
         <div id="gsyncBanner"></div>
-        <main class="screen-scroll" id="scroller" tabindex="-1"><div class="screen" id="routeHost" aria-live="polite"></div></main>
+        <main class="screen-scroll" id="scroller" tabindex="-1"><div class="screen" id="routeHost"></div></main>
       </div>
     </div>
     <button class="fab tap" data-act="quickAdd" aria-label="${t('common.add')}">＋</button>
@@ -271,7 +271,7 @@ function renderShell() {
       ${navItems().map(([id, label, svg]) => `<button class="tab tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
     </nav>
     <div id="ptr"></div>
-    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast"></div>`;
+    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast" aria-hidden="true"></div>`;
 
   installPullToRefresh($('#scroller'), () => S.guest ? Promise.resolve() : syncNow().catch(() => {}));
 
@@ -292,7 +292,12 @@ function renderRoute(dir = 0, sameRoute = false) {
   if (sameRoute) host.innerHTML = html;
   else swapScreen(host, html, dir);
   currentView = view;
-  $('#routeTitle').textContent = navItems().find(n => n[0] === S.route)?.[1] || '';
+  const title = navItems().find(n => n[0] === S.route)?.[1] || '';
+  $('#routeTitle').textContent = title;
+  // Speak the destination on navigation only. A same-route repaint follows
+  // every save, and the old aria-live on #routeHost read the whole screen
+  // back after each one.
+  if (!sameRoute) announce(title);
   $$tabsSync();
   hydrateImages(host);
   view.onMount?.(host);
