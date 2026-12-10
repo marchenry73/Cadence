@@ -11,8 +11,7 @@ import { storageUsed } from './images.js';
 import { openIdealSheet, idealIsSet, ideal } from './ideal.js';
 import { googleConnected, syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock } from './google.js';
 import { downloadICS, pickICSFile, parseICS, importICSEvents } from './ics.js';
-import { TONES, playTone, requestNotifications, notificationsAllowed, shadeEnabled, setShade, postTaskSummary, isNative } from './notify.js';
-import { openTasks } from './state.js';
+import { TONES, toneLabel, playTone, requestNotifications, notificationsAllowed, canNotify, shadeEnabled, shadeSupported, setShade } from './notify.js';
 import { CONFIG } from './config.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, segmented, guestBlocked } from './ui.js';
 import { checkForUpdate } from './update.js';
@@ -108,10 +107,10 @@ export default {
         </div>
         <div class="row-label">${esc(t('set.tone'))} <span class="dim">${esc(t('set.tonePreview'))}</span></div>
         <div class="chip-row">
-          ${Object.entries(TONES).map(([k, v]) => `<button class="chip tap${S.prefs.tone === k ? ' on' : ''}" data-act="pickTone" data-k="${k}">${esc(v.label)}</button>`).join('')}
+          ${Object.keys(TONES).map(k => `<button class="chip tap${S.prefs.tone === k ? ' on' : ''}" aria-pressed="${S.prefs.tone === k}" data-act="pickTone" data-k="${k}">${esc(toneLabel(k))}</button>`).join('')}
         </div>
-        ${notificationsAllowed() ? '' : `<button class="btn ghost sm" data-act="enableNotifs">${esc(t('set.enableNotifs'))}</button>`}
-        ${isNative() ? `<button class="toggle-row tap" data-act="toggleShade">
+        ${notificationsAllowed() || !canNotify() ? '' : `<button class="btn ghost sm" data-act="enableNotifs">${esc(t('set.enableNotifs'))}</button>`}
+        ${shadeSupported() ? `<button class="toggle-row tap" data-act="toggleShade">
           <span>${esc(t('set.shade'))}</span>
           <span class="switch${shadeEnabled() ? ' on' : ''}"></span>
         </button>` : ''}
@@ -275,8 +274,7 @@ registerActions({
   toggleShade: async () => {
     const on = !shadeEnabled();
     if (on && !(await requestNotifications())) { toast(t('set.permDenied'), 'warn'); return; }
-    setShade(on);
-    if (on) postTaskSummary(openTasks());
+    setShade(on);   // posts today's list itself; startTaskShade() keeps it current
     haptic('light');
     window.cadenceRerender();
   },

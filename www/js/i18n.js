@@ -316,6 +316,18 @@ export const EN = {
   'set.tone': 'Alert tone', 'set.tonePreview': '(tap to preview)',
   'set.enableNotifs': 'Turn on notifications',
   'set.shade': 'Keep today’s tasks in the notification shade',
+  // Notifications (pass 24): shown outside the app, so they were the last
+  // English a user of another language still saw every day.
+  // {time} is already formatted for the user's 12/24-hour choice.
+  'remind.startsAt': 'Starts at {time}',
+  // The shade's title. Count after a label: t() has no plurals.
+  'shade.title': 'Tasks left: {n}', 'shade.empty': 'Nothing left today',
+  // Alert tone names, short enough for a chip. Emoji are added by the code.
+  'tone.chime': 'Chime', 'tone.ping': 'Ping', 'tone.rise': 'Rise', 'tone.soft': 'Soft',
+  'tone.arcade': 'Arcade', 'tone.coin': 'Coin', 'tone.levelup': 'Level up',
+  'tone.fanfare': 'Fanfare', 'tone.bloop': 'Bloop', 'tone.wobble': 'Wobble',
+  'tone.marimba': 'Marimba', 'tone.drumroll': 'Drum roll', 'tone.alert': 'Alert',
+  'tone.none': 'Silent',
   'set.notifsOn': 'Notifications on',
   'set.permDenied': 'Notifications are blocked — allow them in your device settings',
   'set.calShare': 'Import & share calendars',

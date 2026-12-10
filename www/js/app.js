@@ -12,7 +12,7 @@ import { installErrorCapture } from './support.js';
 import { logActivity } from './state.js';
 import { streakNow } from './gamify.js';
 import { maybeShowOnboarding } from './onboarding.js';
-import { startReminderWatch } from './notify.js';
+import { startReminderWatch, startTaskShade } from './notify.js';
 import { resetTimer } from './timer.js';
 import { hydrateImages, flushImageDeletes } from './images.js';
 import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, googleSyncInFlight, verifyGoogleRefreshToken } from './google.js';
@@ -164,6 +164,7 @@ async function afterSignIn(bootSession = null) {
   startGoogleAutoSync();
   installEdgeBack(() => { if (S.route !== 'today') go('today'); });
   startReminderWatch();
+  startTaskShade();   // no-op unless this device turned the shade on
   awardDailyLogin();
   setTimeout(() => maybeShowOnboarding(), 600);
 }

@@ -3,53 +3,62 @@
 // files — no downloads, no licensing, and they work offline. Reminders fire
 // for blocks starting soon while the app is open; true background alarms on
 // Android need the Capacitor LocalNotifications plugin (see notes below).
-import { S, savePrefs, occurrencesOn } from './state.js';
+import { S, occurrencesOn, openTasks, taskScore, onChange } from './state.js';
 import { todayISO, minutesNow, fmtTime } from './util.js';
+import { t } from './i18n.js';
 import { haptic, toast } from './ui.js';
 
 // Notes are [frequency, startSeconds, options]:
 //   w  wave shape (sine | square | triangle | sawtooth)
 //   d  duration in seconds     g  peak gain     s  slide to this frequency
+// A tone's name is t('tone.<key>'), through toneLabel(); the emoji sits
+// outside the translation so no pack can drop or change it.
 export const TONES = {
-  chime:   { label: 'Chime',      notes: [[660, 0], [880, .14]] },
-  ping:    { label: 'Ping',       notes: [[1320, 0]] },
-  rise:    { label: 'Rise',       notes: [[440, 0], [554, .1], [659, .2]] },
-  soft:    { label: 'Soft',       notes: [[392, 0], [392, .18]] },
+  chime:   { notes: [[660, 0], [880, .14]] },
+  ping:    { notes: [[1320, 0]] },
+  rise:    { notes: [[440, 0], [554, .1], [659, .2]] },
+  soft:    { notes: [[392, 0], [392, .18]] },
 
-  arcade:  { label: 'Arcade ⭐',   notes: [
+  arcade:  { emoji: '⭐', notes: [
     [523, 0, { w: 'square', d: .09 }], [659, .08, { w: 'square', d: .09 }],
     [784, .16, { w: 'square', d: .09 }], [1047, .24, { w: 'square', d: .22 }]] },
 
-  coin:    { label: 'Coin 🪙',     notes: [
+  coin:    { emoji: '🪙', notes: [
     [988, 0, { w: 'square', d: .07 }], [1319, .07, { w: 'square', d: .3 }]] },
 
-  levelup: { label: 'Level up 🎉', notes: [
+  levelup: { emoji: '🎉', notes: [
     [523, 0, { w: 'triangle', d: .1 }], [659, .09, { w: 'triangle', d: .1 }],
     [784, .18, { w: 'triangle', d: .1 }], [1047, .27, { w: 'triangle', d: .12 }],
     [1319, .36, { w: 'triangle', d: .35, g: .26 }]] },
 
-  fanfare: { label: 'Fanfare 🎺',  notes: [
+  fanfare: { emoji: '🎺', notes: [
     [392, 0, { w: 'sawtooth', d: .14, g: .16 }], [392, .16, { w: 'sawtooth', d: .12, g: .16 }],
     [523, .3, { w: 'sawtooth', d: .18, g: .18 }], [659, .5, { w: 'sawtooth', d: .45, g: .2 }]] },
 
-  bloop:   { label: 'Bloop 💧',    notes: [[300, 0, { w: 'sine', d: .28, s: 900, g: .3 }]] },
+  bloop:   { emoji: '💧', notes: [[300, 0, { w: 'sine', d: .28, s: 900, g: .3 }]] },
 
-  wobble:  { label: 'Wobble 🛸',   notes: [
+  wobble:  { emoji: '🛸', notes: [
     [220, 0, { w: 'sawtooth', d: .18, s: 660 }], [660, .16, { w: 'sawtooth', d: .18, s: 220 }],
     [220, .32, { w: 'sawtooth', d: .24, s: 880 }]] },
 
-  marimba: { label: 'Marimba 🪘',  notes: [
+  marimba: { emoji: '🪘', notes: [
     [523, 0, { w: 'triangle', d: .22 }], [784, .1, { w: 'triangle', d: .22 }],
     [1047, .2, { w: 'triangle', d: .4 }]] },
 
-  drumroll:{ label: 'Drum roll 🥁', notes: [
+  drumroll:{ emoji: '🥁', notes: [
     [160, 0, { w: 'square', d: .05, g: .18 }], [160, .07, { w: 'square', d: .05, g: .18 }],
     [160, .14, { w: 'square', d: .05, g: .2 }], [160, .21, { w: 'square', d: .05, g: .22 }],
     [220, .3, { w: 'square', d: .35, g: .26 }]] },
 
-  alert:   { label: 'Alert',      notes: [[880, 0], [660, .12], [880, .24]] },
-  none:    { label: 'Silent',     notes: [] }
+  alert:   { notes: [[880, 0], [660, .12], [880, .24]] },
+  none:    { notes: [] }
 };
+
+export function toneLabel(key) {
+  const tone = TONES[key];
+  if (!tone) return '';
+  return tone.emoji ? `${t('tone.' + key)} ${tone.emoji}` : t('tone.' + key);
+}
 
 let ctx = null;
 function audio() {
@@ -97,6 +106,17 @@ export async function requestNotifications() {
   return res === 'granted';
 }
 
+// What this device can do at all, as opposed to what it has been allowed.
+// The Android build does not ship @capacitor/local-notifications, and the
+// Android WebView has no web Notification API. So on the phone there was no
+// prompt to show: "Turn on notifications" always answered "blocked, allow
+// them in your device settings", where there was nothing to allow, and the
+// shade switch could never turn on. Settings offers only what these say yes to.
+const nativePlugin = () => window.Capacitor?.Plugins?.LocalNotifications;
+export const canNotify = () => !!nativePlugin() || 'Notification' in window;
+// The shade is an ongoing notification, which only the plugin can post.
+export const shadeSupported = () => !!nativePlugin();
+
 export function notificationsAllowed() {
   const cap = window.Capacitor?.Plugins?.LocalNotifications;
   if (cap) return true;
@@ -133,7 +153,7 @@ export function startReminderWatch() {
       if (fired.has(key)) return;
       if (now >= due && now < o.start + 1) {
         fired.add(key);
-        fireNotification(o.title, `Starts at ${fmtTime(o.start, S.prefs.clock24)}`);
+        fireNotification(o.title, t('remind.startsAt', { time: fmtTime(o.start, S.prefs.clock24) }));
       }
     });
   }, 30000);
@@ -154,32 +174,76 @@ export function setShade(on) {
   if (on) postTaskSummary(); else clearTaskSummary();
 }
 
-export function postTaskSummary(tasks = []) {
-  if (!shadeEnabled()) return;
+// What the shade says. Same order and length as Today's task list, so the
+// notification and the screen agree on what matters most. The count sits
+// after a label because t() has no plurals.
+export function shadeContent(tasks) {
+  const top = [...tasks].sort((a, b) => taskScore(b) - taskScore(a)).slice(0, 5);
+  return {
+    title: t('shade.title', { n: tasks.length }),
+    body: top.length ? top.map(x => '• ' + x.title).join('\n') : t('shade.empty')
+  };
+}
+
+// The last text posted, so a save that leaves the list as it was (an edit
+// to a block, a sync that changed nothing here) does not re-post it.
+let posted = null;
+let webShade = null;
+
+// Returns whether it posted, which is what the tests read.
+export function postTaskSummary(tasks = openTasks()) {
+  if (!shadeEnabled()) return false;
+  const { title, body } = shadeContent(tasks);
+  const text = title + '\n' + body;
+  if (text === posted) return false;
   const cap = window.Capacitor?.Plugins?.LocalNotifications;
-  const top = tasks.slice(0, 5);
-  const body = top.length ? top.map(t => '• ' + t.title).join('\n') : 'Nothing left today';
   if (cap) {
+    posted = text;
     cap.schedule({
       notifications: [{
         id: 9001,
-        title: `${tasks.length} task${tasks.length === 1 ? '' : 's'} today`,
+        title,
         body,
         ongoing: true,
         autoCancel: false,
         schedule: { at: new Date(Date.now() + 400) }
       }]
-    }).catch(() => {});
-    return;
+    }).catch(() => { posted = null; });
+    return true;
   }
   if ('Notification' in window && Notification.permission === 'granted') {
-    try { new Notification(`${tasks.length} tasks today`, { body, tag: 'cadence-tasks' }); } catch {}
+    // Silent: this is a status line kept current, not an alert, and it is
+    // replaced every time a task is ticked off.
+    try {
+      webShade = new Notification(title, { body, tag: 'cadence-tasks', silent: true });
+      posted = text;
+      return true;
+    } catch {}
   }
+  return false;
 }
 
 export function clearTaskSummary() {
+  posted = null;
+  try { webShade?.close(); } catch {}
+  webShade = null;
   const cap = window.Capacitor?.Plugins?.LocalNotifications;
   if (cap) cap.cancel({ notifications: [{ id: 9001 }] }).catch(() => {});
 }
 
-export const isNative = () => !!window.Capacitor?.isNativePlatform?.();
+// Keep the shade current. It used to be posted only when the Settings switch
+// was turned on, so it went stale with the first task ticked off and stayed
+// that way, across launches, until the switch was flipped again. Every
+// change to the store (a save, a sync, a language switch through prefs)
+// rebuilds the text, and postTaskSummary() skips it if nothing changed.
+let unwatchShade = null;
+export function startTaskShade(delay = 300) {
+  unwatchShade?.();
+  let timer = null;
+  unwatchShade = onChange(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => postTaskSummary(), delay);
+  });
+  postTaskSummary();
+  return () => { clearTimeout(timer); unwatchShade?.(); unwatchShade = null; };
+}

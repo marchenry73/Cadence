@@ -51,7 +51,10 @@
   sheet (interests, 27 suggested goals, starter categories) and Settings'
   suggested categories were English in every language; all nine packs now
   carry them. Pass 23: approval a ninth time. Goal ideas no longer offers,
-  or adds a second time, a goal the user already has.)
+  or adds a second time, a goal the user already has. Pass 24: approval a
+  tenth time. Notifications and tone names now follow the user's language,
+  and the task shade updates when tasks change. Settings no longer offers
+  notification controls that cannot work on Android.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -257,9 +260,10 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   email" and a "Mark handled" button that closed their own ticket. Their
   opening message also sat on the support side of the thread. Now gated on
   `admin = !d.mine`.
-- [ ] **Alert tone names are English everywhere** (`TONES[k].label` in
+- [x] **Alert tone names are English everywhere** (`TONES[k].label` in
   `notify.js`: Chime, Ping, Rise, Soft, Arcade, Coin…). They are names rather
   than sentences, so this is low priority. Keying them as `tone.<k>` would be quick.
+  Done in pass 24 (`toneLabel()`; the emoji stays outside the translation).
 - [ ] **Did RLS ever let a customer close their own ticket?** Pass 13 removed
   the button, not the permission. Check `setTicketStatus` against the live
   policies (read-only) before relying on the UI to guard it.
@@ -286,6 +290,32 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   `aria-disabled`. It is not `disabled`, so focus stays on it instead of
   falling to `<body>`. The tap re-checks before saving.
   Test: `tools/test-goal-ideas.js` (36 checks, runs the real action).
+- [x] **Notifications were English in every language, and the task shade never
+  updated** (found in pass 24). The reminder body ("Starts at 9:00"), the
+  shade's title ("3 tasks today", or "1 tasks today" on the web path) and its
+  empty line, plus all 13 tone names in Settings, were literals. The shade was
+  posted only when its switch was turned on, so ticking off one task made it
+  wrong until the switch was flipped again. Sign-out left it pinned with the
+  last account's task titles. Fixed in pass 24: 16 keys in all nine packs,
+  `startTaskShade()` re-posts on store changes only when the text changes,
+  and sign-out and account deletion clear it. Test: `tools/test-notify.js` (82 checks).
+- [ ] **Android cannot show notifications at all** (found in pass 24).
+  `@capacitor/local-notifications` is not in `package.json`, and the Android
+  WebView has no web `Notification` API. So on the phone, reminders are only
+  an in-app toast and tone while Cadence is open, and the task shade cannot
+  exist. Pass 24 made Settings stop offering the shade switch and the "Turn
+  on notifications" button there, because both could only fail (the button
+  said "blocked, allow them in device settings", with nothing there to allow).
+  The real fix is to `npm i @capacitor/local-notifications@6`, `npx cap sync`,
+  add `POST_NOTIFICATIONS` for Android 13+, and build. It needs network and a
+  device check, so it is not a night-shift job. When it lands, use a
+  low-importance channel for the shade (id 9001). Otherwise each re-post
+  after a tick-off may sound or vibrate.
+  `startTaskShade()` and the Settings switch then work with no other change.
+- [ ] **Settings switches do not say whether they are on to a screen reader**
+  (found in pass 24). `toggleRow()` and the shade row are `<button>`s whose
+  state is only the `.switch.on` class. Add `role="switch"` and
+  `aria-checked`. Use aria, not `data-*` (see the focus-restore note below).
 - [ ] **Goal ideas: a goal saved in a third language is offered again**
   (found in pass 23). Only the current language and English are compared. So
   an idea tapped in German shows as new again after switching to French or
@@ -395,7 +425,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below. (Passes 16 to 23: still needed approval,
+  real-browser item below. (Passes 16 to 24: still needed approval,
   for both `node tools/phone-check.js` and `npm run check:phone`.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the

@@ -6,6 +6,13 @@ import { S, notify } from './state.js';
 import { idb, metaSet } from './idb.js';
 import { flushImageDeletes } from './images.js';
 
+// Imported at the moment it is needed, not at the top: notify.js pulls in
+// the UI layer, which auth (and google.js through it) should not load. The
+// app has already loaded it by then, so this never touches the network.
+async function clearTaskSummary() {
+  try { (await import('./notify.js')).clearTaskSummary(); } catch { /* nothing to clear */ }
+}
+
 export async function currentSession() {
   const { data: { session } } = await sb.auth.getSession();
   return session || null;
@@ -92,6 +99,10 @@ export async function signOut() {
   try { await flush(); } catch {}
   // Queued image removals live in IndexedDB too, and wipe() below takes them.
   try { await flushImageDeletes(); } catch {}
+  // The task shade is an ongoing notification the user cannot swipe away,
+  // and it lists this account's task titles. Leaving it up would show them
+  // on the sign-in screen and to whoever signs in next.
+  await clearTaskSummary();
   await metaSet('lastPull', null);
   await idb.wipe();
   await sb.auth.signOut();
@@ -101,6 +112,7 @@ export async function signOut() {
 export async function deleteAccount() {
   try { await rpc('delete_my_account'); }
   finally {
+    await clearTaskSummary();
     await idb.wipe();
     try { await sb.auth.signOut(); } catch {}
     location.reload();

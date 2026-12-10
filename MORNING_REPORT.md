@@ -1415,3 +1415,100 @@ pass 22 found.
   - `tools/audit-a11y.js` was not tried, because running node directly had
     just been refused.
 
+## Pass 24: Notifications speak the user's language, and the task shade keeps up
+
+The top item is still UI clarity. The 320px harness needed approval a tenth
+time (`node tools/phone-check.js`, with and without a log file). So I audited
+the one surface no pass had touched: what Cadence says outside the app.
+
+- **The bugs:**
+  - Everything a notification said was English in all nine languages: the
+    reminder body ("Starts at 9:00"), the task shade's title ("3 tasks today",
+    and "1 tasks today" on the web path) and its empty line. The 13 alert tone
+    names in Settings were English too.
+  - The task shade ("keep today's tasks in the notification shade") was posted
+    only when its switch was turned on. Nothing refreshed it, so the first
+    task ticked off made it wrong, and it stayed wrong across launches.
+  - Sign-out left that notification pinned. It is `ongoing`, so it cannot be
+    swiped away, and it showed the last account's task titles on the sign-in
+    screen.
+  - **Found while checking the above:** the Android build does not include
+    `@capacitor/local-notifications`, and the Android WebView has no web
+    `Notification` API. So on the phone the shade switch could never turn on,
+    and "Turn on notifications" always said "blocked, allow them in your
+    device settings", with nothing there to allow.
+- **What changed:**
+  - `notify.js`:
+    - Tone names now come from `tone.<key>` through `toneLabel()`. The emoji
+      sits outside the translation.
+    - The reminder body uses `remind.startsAt`.
+    - New `shadeContent()`: count after a label (t() has no plurals), and the
+      top five in the same order as Today's list.
+    - `postTaskSummary()` defaults to the real open tasks, skips a re-post
+      when the text has not changed, and forgets the text if the plugin
+      refuses, so the next change retries. The web notification is silent
+      and closed on clear.
+    - New `startTaskShade()` re-posts, debounced, on every store change.
+      That includes a language switch, which goes through prefs.
+    - New `canNotify()` and `shadeSupported()`. The unused `isNative`
+      export is gone.
+  - `app.js`: a signed-in boot calls `startTaskShade()`. Guests never get a
+    shade.
+  - `auth.js`: sign-out and account deletion clear the shade first. It
+    imports `notify.js` when called, not at the top. A top-level import put
+    `ui.js` into `google.js`'s graph and broke `test-gcal-filter` on its
+    first run.
+  - `view.settings.js`:
+    - Tone chips use `toneLabel()` and carry `aria-pressed`.
+    - "Turn on notifications" shows only where a permission prompt exists.
+    - The shade switch shows only where the plugin is.
+    - The duplicate post on toggle is gone.
+  - `i18n.js` and all nine packs: 16 keys (`remind.startsAt`, `shade.title`,
+    `shade.empty`, and 13 `tone.*`).
+- **Assumptions:**
+  - The shade counts all open tasks, the same list Today shows. The old
+    title said "today", but the code never filtered by day, so the new title
+    is "Tasks left: {n}".
+  - Hiding a control that cannot work beats explaining it, until the plugin
+    ships.
+  - Tone names that read the same in a language stay the same (Ping, Arcade,
+    Marimba in de/es/fr). Translations are model-written, as before.
+- **What this does NOT fix (backlog):**
+  - On Android, reminders are still just a toast, tone and vibration while
+    the app is open, and the shade still cannot appear. The fix is to install
+    the plugin, `cap sync`, add `POST_NOTIFICATIONS` and build. That needs the
+    network and a device. When it lands, give the shade a low-importance
+    channel, or each re-post may make a sound.
+  - The shade-refresh work is in place for when that happens, but today it is
+    dormant on every platform: the switch now shows only where the plugin
+    exists.
+- **Tests:**
+  - New `tools/test-notify.js`, 82 checks. It runs the real `notify.js`
+    against the real store and packs, with a fake plugin and a fake web
+    `Notification`. It covers:
+    - order and count;
+    - re-post on tick-off, a new task and a language switch;
+    - no re-post on an unrelated change, and one post per burst;
+    - switched off, turned back on, guest, stop, and a refused post being
+      retried;
+    - the web path: silent, de-duplicated, closed on clear;
+    - which controls show on Android without the plugin, in a browser, and
+      with the plugin;
+    - every new key in every pack, keeping its slots;
+    - the wiring in Settings, app and auth.
+- **Results:** `npm test` passes all 15 files. `npm run check` parses 41/41
+  files, and all nine packs are at 100% under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):**
+  - Android has no notifications at all (above).
+  - Settings switches carry no `role="switch"`/`aria-checked`, so a screen
+    reader cannot tell whether one is on.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`, and the version with `> log`;
+  - a `python -` one-liner to rewrite the tone table (I used Edit);
+  - a `node -e` key count, and a heredoc append to this report (I used Edit).
+  - `check-i18n` reports 479 English keys where 478 are expected (462 + 16).
+    That is the known comment-regex miscount, already in the backlog. It
+    over-counted at HEAD too.
+  - `tools/test-zz-tmp.js` is still tracked. `git rm` it.
+
