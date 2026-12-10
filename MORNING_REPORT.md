@@ -1148,3 +1148,74 @@ bug in the same code: data loss.
   - redirecting test output to `/tmp`.
   - `tools/test-zz-tmp.js` is still there. Please `git rm` it.
 
+## Pass 20: the block editor stops offering images it would throw away
+
+The top item is still UI clarity. The 320px harness needed approval for the
+sixth night (`timeout 150 node tools/phone-check.js --shots …` was refused).
+So I took the routines-and-images bug that pass 19 logged. It is a quiet
+data loss, and it is fixable without a migration.
+
+- **The bug:** routines have no image column. Two cases offered an image
+  anyway, and `blockSave` then dropped it without a word:
+  - editing a routine with the **whole routine** scope;
+  - giving a block **repeat days**, which turns it into a routine.
+  The file was deleted (pass 19 stopped it being orphaned), but the user
+  thought the image was saved.
+- **What changed:**
+  - `images.js`: new pure `blockKeepsImage({ kind, scope, days })`. It
+    answers whether the save will write an event row (the only kind with
+    an image), following `blockSave`'s branches. A routine keeps one only
+    for "today only". An event keeps one only with no repeat days.
+  - `sheets.js`: the image field is drawn from the draft, and redrawn
+    whenever the scope or a repeat day changes, or after an upload or a
+    removal:
+    - **No image yet, block will repeat:** the add button becomes a note.
+      "Repeating blocks can't hold an image. To add one, edit a single day."
+    - **Image attached, block will repeat:** the image stays visible, with a
+      warning underneath. "Repeating blocks can't hold an image, so saving
+      will remove this one." The user can remove it, clear the days, or
+      switch back to today only.
+    - An upload that finishes after the days changed shows in the right
+      state, because the redraw reads the draft as it is now.
+    - The redraw is skipped when nothing visible changed, so tapping days
+      does not make the image flash. "Uploading…" clears that check, so a
+      failed upload cannot leave the placeholder stuck.
+  - **Accessibility, in the same field:**
+    - "Add image" was a `<div>` that a keyboard could not reach. It is now
+      a `<button>`.
+    - The ✕ had no name. It now uses the existing `block.removeImage`
+      ("Remove image").
+    - After removing an image, focus goes to the add button that replaced
+      the ✕.
+  - `app.css`: `.img-off` (the note) and `.img-warn`. The large "＋" is now
+    styled through `[aria-hidden]` rather than `:first-child`, so the note's
+    text does not get icon-sized.
+- **Strings:** `block.imageRepeats` and `block.imageDropped` in English and all
+  nine packs, using each pack's own word for a block (فترة, 时段). Like
+  passes 16 to 19, the model wrote them. Now 417 keys.
+- **Decision:** I warn rather than hide. Hiding an image already attached
+  would delete it silently on save, which is the same bug in a new place.
+  I did not add `image_path` to routines: that is a migration (logged).
+- **Tests:** `tools/test-images.js` went from 43 to 63 checks:
+  - a truth table for `blockKeepsImage`, one case per `blockSave` branch;
+  - that `blockSave` still keeps an image in exactly two branches, so the
+    two cannot drift apart unnoticed;
+  - the field's wiring, checked in the source (`sheets.js` imports `ui.js`,
+    which cannot load off-device): the note and the warning, the real
+    button, the ✕'s name, a redraw on scope and day changes, an upload
+    refused when the block cannot hold an image, the redraw after an
+    upload, and focus after removing an image.
+- **Results:** `npm test` 12/12 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 417 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):**
+  - images on routines done properly (a migration);
+  - removing an image from a repeating block leaves focus on `<body>`,
+    because there is no add button to hand it to.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - running a single test file directly (`node tools/test-images.js`);
+  - redirecting test output to a file, and piping it through `grep`.
+    I ran the full `npm test` instead.
+  - `tools/test-zz-tmp.js` is still there. Please `git rm` it.
+

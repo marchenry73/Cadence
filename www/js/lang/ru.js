@@ -29,6 +29,8 @@ export default {
   'block.removeImage': 'Убрать изображение', 'block.skipOnce': 'Пропустить только сегодня',
   'block.overlap': 'Пересекается с «{title}»', 'block.routine': 'Рутина',
   'block.editOnce': 'Правка только на сегодня', 'block.uploading': 'Загрузка',
+  'block.imageRepeats': 'У повторяющихся блоков не может быть изображения. Чтобы добавить его, измените один день.',
+  'block.imageDropped': 'У повторяющихся блоков не может быть изображения, поэтому при сохранении это изображение будет удалено.',
 
   'task.new': 'Новая задача', 'task.edit': 'Изменить задачу', 'task.title': 'Название',
   'task.due': 'Срок', 'task.importance': 'Важность', 'task.urgency': 'Срочность',

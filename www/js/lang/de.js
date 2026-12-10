@@ -29,6 +29,8 @@ export default {
   'block.removeImage': 'Bild entfernen', 'block.skipOnce': 'Nur heute überspringen',
   'block.overlap': 'Überschneidet {title}', 'block.routine': 'Routine',
   'block.editOnce': 'Nur heute bearbeiten', 'block.uploading': 'Wird geladen',
+  'block.imageRepeats': 'Wiederkehrende Blöcke können kein Bild haben. Um eines hinzuzufügen, bearbeite einen einzelnen Tag.',
+  'block.imageDropped': 'Wiederkehrende Blöcke können kein Bild haben, deshalb wird dieses beim Speichern entfernt.',
 
   'task.new': 'Neue Aufgabe', 'task.edit': 'Aufgabe bearbeiten', 'task.title': 'Titel',
   'task.due': 'Fällig', 'task.importance': 'Wichtigkeit', 'task.urgency': 'Dringlichkeit',

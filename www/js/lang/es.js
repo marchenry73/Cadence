@@ -29,6 +29,8 @@ export default {
   'block.removeImage': 'Quitar imagen', 'block.skipOnce': 'Omitir solo hoy',
   'block.overlap': 'Se solapa con {title}', 'block.routine': 'Rutina',
   'block.editOnce': 'Editando solo hoy', 'block.uploading': 'Subiendo',
+  'block.imageRepeats': 'Los bloques que se repiten no pueden tener imagen. Para añadir una, edita un solo día.',
+  'block.imageDropped': 'Los bloques que se repiten no pueden tener imagen, así que al guardar se quitará esta.',
 
   'task.new': 'Nueva tarea', 'task.edit': 'Editar tarea', 'task.title': 'Título',
   'task.due': 'Vence', 'task.importance': 'Importancia', 'task.urgency': 'Urgencia',

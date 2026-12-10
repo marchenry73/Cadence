@@ -5,7 +5,7 @@ import { CATEGORY_COLORS } from './config.js';
 import { t, dateLabel, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, todayISO, addDays, clamp } from './util.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked } from './ui.js';
-import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete } from './images.js';
+import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete, blockKeepsImage } from './images.js';
 import { startTimer } from './timer.js';
 import { suggestTimes } from './suggest.js';
 
@@ -100,7 +100,7 @@ export function openBlockSheet(opts = {}) {
       ${field(t('block.notes'), `<textarea class="input" name="notes" rows="2">${esc(draft.notes)}</textarea>`)}
       <div class="field">
         <span class="field-label">${esc(t('block.image'))}</span>
-        <div id="imgSlot">${imageSlot(draft.image_path)}</div>
+        <div id="imgSlot" data-shown="${esc(shownKey(draft))}">${imageSlot(draft)}</div>
       </div>
       <div id="clashWarn"></div>`,
     footer: `
@@ -130,11 +130,37 @@ const IMAGE_ERRORS = {
 };
 const imageErrorText = e => t(IMAGE_ERRORS[e?.message] || 'msg.somethingWrong');
 
-const imageSlot = path => path
-  ? `<div class="img-preview"><img data-img="${esc(path)}" alt="">
-       <button type="button" class="icon-btn img-x" data-act="blockImageRemove">✕</button></div>`
-  : `<div class="img-empty tap" data-act="blockImageAdd">
-       <span>＋</span><span class="img-empty-label">${esc(t('block.addImage'))}</span></div>`;
+// The image field for this draft as it stands. Routines have no image column,
+// so a block about to be saved as one says so instead of offering an image
+// that blockSave() would drop: no add button, and a warning on an image that
+// is already there (it can still be removed, or the repeat days cleared).
+const imageSlot = d => {
+  const keeps = blockKeepsImage(d);
+  if (!d.image_path) return keeps
+    ? `<button type="button" class="img-empty tap" data-act="blockImageAdd">
+         <span aria-hidden="true">＋</span><span class="img-empty-label">${esc(t('block.addImage'))}</span></button>`
+    : `<div class="img-empty img-off"><span class="img-empty-label">${esc(t('block.imageRepeats'))}</span></div>`;
+  return `<div class="img-preview"><img data-img="${esc(d.image_path)}" alt="">
+       <button type="button" class="icon-btn img-x" data-act="blockImageRemove" aria-label="${esc(t('block.removeImage'))}">✕</button></div>
+    ${keeps ? '' : `<div class="warnbar img-warn">${esc(t('block.imageDropped'))}</div>`}`;
+};
+
+// Everything the image field's markup depends on.
+const shownKey = d => `${d.image_path || ''}|${blockKeepsImage(d)}`;
+
+// Repaint the image field after anything that changes it: an upload, a
+// removal, or a scope/repeat-day change that decides whether it can be kept.
+// Left alone mid-upload; the upload repaints when it finishes.
+function paintImage(d) {
+  const slot = $('#imgSlot');
+  if (!slot || d.closed || d.uploading) return;
+  // Most repeat-day taps change nothing here; rebuilding would flash the image.
+  const key = shownKey(d);
+  if (slot.dataset.shown === key) return;
+  slot.dataset.shown = key;
+  slot.innerHTML = imageSlot(d);
+  hydrateImages(slot);
+}
 
 function showClash(root) {
   const f = readForm(root);
@@ -402,6 +428,7 @@ export const sheetActions = {
   scopePick: (d, node) => {
     draft.scope = d.value;
     node.parentNode.querySelectorAll('.seg-item').forEach(b => b.classList.toggle('on', b === node));
+    paintImage(draft);
   },
 
   toggleProtect: (d, node) => {
@@ -423,35 +450,39 @@ export const sheetActions = {
     // This sheet's own draft. The sheet can close while the picker is open
     // or the upload is in flight, and `draft` may belong to another by then.
     const d = draft;
-    if (d.uploading) return;
+    if (d.uploading || !blockKeepsImage(d)) return;
     const file = await pickFile();
     if (!file || d.closed) return;
-    const slot = $('#imgSlot');
     d.uploading = true;
+    const slot = $('#imgSlot');
     slot.innerHTML = `<div class="img-empty">${esc(t('block.uploading'))}…</div>`;
+    delete slot.dataset.shown; // so the repaint after the upload always lands
+    let ok = false;
     try {
       const path = await uploadImage(file);
       // Closed mid-upload: nothing will ever point at this file.
       if (d.closed) { deleteImage(path); return; }
       d.uploads.push(path);
       d.image_path = path;
-      slot.innerHTML = imageSlot(path);
-      hydrateImages(slot);
-      haptic('success');
+      ok = true;
     } catch (e) {
-      if (d.closed) return;
-      slot.innerHTML = imageSlot(null);
-      toast(imageErrorText(e), 'warn');
+      if (!d.closed) toast(imageErrorText(e), 'warn');
     } finally {
       d.uploading = false;
     }
+    // Painted from the draft as it is NOW: repeat days toggled during the
+    // upload decide whether this shows as kept or as about to be dropped.
+    paintImage(d);
+    if (ok) haptic('success');
   },
 
   // Only the draft changes. The file goes when the sheet closes, and only if
   // the edit was saved (or it was uploaded here and never kept).
   blockImageRemove: () => {
     draft.image_path = null;
-    $('#imgSlot').innerHTML = imageSlot(null);
+    paintImage(draft);
+    // The ✕ that had focus is gone; the add button took its place.
+    $('#imgSlot [data-act=blockImageAdd]')?.focus();
   },
 
   repeatDay: (d, node) => {
@@ -464,6 +495,7 @@ export const sheetActions = {
     const on = draft.days.includes(dow);
     node.classList.toggle('on', on);
     node.setAttribute('aria-pressed', String(on));
+    paintImage(draft);
     haptic('light');
   },
   blockSave: () => {

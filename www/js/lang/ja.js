@@ -29,6 +29,8 @@ export default {
   'block.removeImage': '画像を削除', 'block.skipOnce': '今日だけスキップ',
   'block.overlap': '「{title}」と重なります', 'block.routine': 'ルーティン',
   'block.editOnce': '今日のみ編集', 'block.uploading': 'アップロード中',
+  'block.imageRepeats': '繰り返しのブロックには画像を付けられません。画像を追加するには、1日だけを編集してください。',
+  'block.imageDropped': '繰り返しのブロックには画像を付けられないため、保存するとこの画像は削除されます。',
 
   'task.new': '新しいタスク', 'task.edit': 'タスクを編集', 'task.title': 'タイトル',
   'task.due': '期限', 'task.importance': '重要度', 'task.urgency': '緊急度',

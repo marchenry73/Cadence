@@ -545,9 +545,12 @@ textarea.input{ resize:vertical; min-height:60px; font-family:inherit; }
 .swatch{ width:30px; height:30px; border-radius:50%; border:2px solid transparent; }
 .swatch.on{ border-color:var(--text); }
 .warnbar{ background:color-mix(in oklab, var(--warn) 16%, transparent); color:color-mix(in oklab, var(--warn) 72%, var(--text)); border-radius:var(--r-sm); padding:8px 10px; font-size:0.75rem; margin-bottom:8px; }
-.img-empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; height:110px; border:1.5px dashed var(--border-2); border-radius:var(--r-md); color:var(--text-dim); }
-.img-empty span:first-child{ font-size:1.625rem; }
+.img-empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; height:110px; border:1.5px dashed var(--border-2); border-radius:var(--r-md); color:var(--text-dim); }
+.img-empty > [aria-hidden]{ font-size:1.625rem; }
 .img-empty-label{ font-size:0.75rem; }
+/* A repeating block cannot hold an image: a note, not a drop target. */
+.img-off{ height:auto; min-height:56px; padding:10px 14px; text-align:center; border-style:solid; color:var(--text-faint); }
+.img-warn{ margin:8px 0 0; }
 .img-preview{ position:relative; height:150px; border-radius:var(--r-md); overflow:hidden; }
 .img-preview img{ width:100%; height:100%; object-fit:cover; }
 .img-x{ position:absolute; top:8px; inset-inline-end:8px; background:rgba(0,0,0,.5); color:#fff; border-radius:50%; width:28px; height:28px; }

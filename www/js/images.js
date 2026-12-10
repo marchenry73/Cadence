@@ -129,6 +129,16 @@ export function imagesToDelete({ orig = null, uploads = [], kept = null, saved =
   return [...new Set(owned)].filter(p => p && p !== kept);
 }
 
+// Whether saving the block editor as it stands writes an event row, the only
+// kind of row with an image column. It mirrors blockSave()'s branches in
+// sheets.js: a routine's whole series, or any event given repeat days, is
+// saved as a `routines` row, and routines carry no image. The sheet uses this
+// to say so BEFORE save rather than drop the image without a word.
+export function blockKeepsImage({ kind, scope, days = [] }) {
+  if (kind === 'routine') return scope !== 'series';
+  return days.length === 0;
+}
+
 export async function storageUsed() {
   try {
     const { data, error } = await sb.rpc('my_storage_bytes');

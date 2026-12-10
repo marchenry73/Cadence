@@ -29,6 +29,8 @@ export default {
   'block.removeImage': '移除图片', 'block.skipOnce': '仅今天跳过',
   'block.overlap': '与「{title}」冲突', 'block.routine': '例行',
   'block.editOnce': '仅编辑今天', 'block.uploading': '上传中',
+  'block.imageRepeats': '重复的时段不能附带图片。要添加图片，请只编辑某一天。',
+  'block.imageDropped': '重复的时段不能附带图片，保存时会移除这张图片。',
 
   'task.new': '新建任务', 'task.edit': '编辑任务', 'task.title': '标题',
   'task.due': '截止', 'task.importance': '重要性', 'task.urgency': '紧急度',

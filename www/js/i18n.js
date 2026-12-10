@@ -65,6 +65,8 @@ export const EN = {
   'block.removeImage': 'Remove image', 'block.skipOnce': 'Skip just today',
   'block.overlap': 'Overlaps {title}', 'block.routine': 'Routine',
   'block.editOnce': 'Editing today only', 'block.uploading': 'Uploading',
+  'block.imageRepeats': 'Repeating blocks can’t hold an image. To add one, edit a single day.',
+  'block.imageDropped': 'Repeating blocks can’t hold an image, so saving will remove this one.',
 
   'task.new': 'New task', 'task.edit': 'Edit task', 'task.title': 'Title',
   'task.due': 'Due', 'task.importance': 'Importance', 'task.urgency': 'Urgency',

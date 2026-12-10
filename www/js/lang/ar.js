@@ -29,6 +29,8 @@ export default {
   'block.removeImage': 'إزالة الصورة', 'block.skipOnce': 'تجاهل اليوم فقط',
   'block.overlap': 'يتعارض مع {title}', 'block.routine': 'روتين',
   'block.editOnce': 'تعديل اليوم فقط', 'block.uploading': 'جارٍ الرفع',
+  'block.imageRepeats': 'لا يمكن للفترات المتكررة أن تحمل صورة. لإضافة صورة، عدّل يومًا واحدًا.',
+  'block.imageDropped': 'لا يمكن للفترات المتكررة أن تحمل صورة، لذا ستُزال هذه الصورة عند الحفظ.',
 
   'task.new': 'مهمة جديدة', 'task.edit': 'تعديل المهمة', 'task.title': 'العنوان',
   'task.due': 'الاستحقاق', 'task.importance': 'الأهمية', 'task.urgency': 'الإلحاح',

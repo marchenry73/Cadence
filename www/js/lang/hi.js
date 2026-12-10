@@ -29,6 +29,8 @@ export default {
   'block.removeImage': 'चित्र हटाएँ', 'block.skipOnce': 'सिर्फ़ आज छोड़ें',
   'block.overlap': '{title} से टकराव', 'block.routine': 'नियमित',
   'block.editOnce': 'सिर्फ़ आज के लिए', 'block.uploading': 'अपलोड हो रहा है',
+  'block.imageRepeats': 'दोहराए जाने वाले ब्लॉक में चित्र नहीं रखा जा सकता। चित्र जोड़ने के लिए एक ही दिन संपादित करें।',
+  'block.imageDropped': 'दोहराए जाने वाले ब्लॉक में चित्र नहीं रखा जा सकता, इसलिए सहेजने पर यह चित्र हटा दिया जाएगा।',
 
   'task.new': 'नया कार्य', 'task.edit': 'कार्य संपादित करें', 'task.title': 'शीर्षक',
   'task.due': 'नियत तिथि', 'task.importance': 'महत्व', 'task.urgency': 'अत्यावश्यकता',

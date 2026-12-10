@@ -29,6 +29,8 @@ export default {
   'block.removeImage': 'Retirer l’image', 'block.skipOnce': 'Ignorer aujourd’hui',
   'block.overlap': 'Chevauche {title}', 'block.routine': 'Routine',
   'block.editOnce': 'Modification pour aujourd’hui', 'block.uploading': 'Envoi',
+  'block.imageRepeats': 'Les blocs répétés ne peuvent pas avoir d’image. Pour en ajouter une, modifiez un seul jour.',
+  'block.imageDropped': 'Les blocs répétés ne peuvent pas avoir d’image : celle-ci sera retirée à l’enregistrement.',
 
   'task.new': 'Nouvelle tâche', 'task.edit': 'Modifier la tâche', 'task.title': 'Titre',
   'task.due': 'Échéance', 'task.importance': 'Importance', 'task.urgency': 'Urgence',

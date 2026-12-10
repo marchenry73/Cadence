@@ -40,7 +40,10 @@
   it fixed the offline-launch-in-English bug instead: a user's language pack
   now survives a deploy. Pass 19: approval a fifth time. Fixed image upload
   error handling instead: offline, HEIC and video each get their own message,
-  and removing an image then cancelling no longer deletes the file.)
+  and removing an image then cancelling no longer deletes the file. Pass 20:
+  approval a sixth time. The block editor no longer offers an image a
+  repeating block would silently drop; it says why instead, and warns on an
+  image that saving would remove. The add-image control is now a real button.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -162,13 +165,27 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   brands are refused by the sniff, Save waits for an upload in flight, and
   an upload that finishes after the sheet closed is deleted.
   Test: `tools/test-images.js` (43 checks).
-- [ ] **Routines cannot hold an image** (found in pass 19). `occurrencesOn()`
+- [x] **Routines cannot hold an image** (found in pass 19). `occurrencesOn()`
   gives routine occurrences `image_path: null` and `blockSave` never writes
   one to `routines`. The image field still shows for "whole routine" scope
   and on a block being made to repeat, and an image added there is dropped
   on save. Since pass 19 the file is deleted instead of orphaned, but the
   user still loses it without being told. Either hide the field in those
   cases or add `image_path` to routines (a migration).
+  Fixed in pass 20 the no-migration way: `blockKeepsImage()` in `images.js`
+  mirrors `blockSave`'s branches. The field is repainted on every scope or
+  repeat-day change. When the block will save as a routine it shows a note
+  in place of the add button, and a warning under an attached image.
+  Test: `tools/test-images.js` (63 checks).
+- [ ] **Routines with images, properly** (follow-on from pass 20). If people
+  want an image on a repeating block (a gym routine's plan, say), add
+  `image_path` to `routines` (a migration). `occurrencesOn()` would carry it,
+  and `blockKeepsImage()` would then always say yes. That function is the
+  only place the UI asks.
+- [ ] **Removing an image on a repeating block leaves focus on `<body>`**
+  (found in pass 20). Once the block repeats there is no add button for the ✕
+  to hand focus to. Minor: fall back to the image field's note or the
+  heading.
 - [ ] **Removing an image while offline leaves the file in Storage** (found in
   pass 19). `deleteImage()` clears the local cache and calls Storage only
   when `navigator.onLine`. A removal saved offline is never retried, so the
@@ -320,7 +337,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below. (Passes 16 to 19: still needed approval,
+  real-browser item below. (Passes 16 to 20: still needed approval,
   for both `node tools/phone-check.js` and `npm run check:phone`.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the
