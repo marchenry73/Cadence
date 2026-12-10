@@ -18,6 +18,7 @@ import { S, mine, catById, occurrencesOn } from './state.js';
 import { todayISO, addDays, fromISO, esc } from './util.js';
 import { openSheet, closeSheet, registerActions, $ } from './ui.js';
 import { openBlockSheet } from './sheets.js';
+import { t, currentLang, dateLabel, dayNames } from './i18n.js';
 
 
 // Case- and accent-insensitive, so "cafe" finds "Café".
@@ -38,20 +39,24 @@ function score(haystack, needle) {
   return 1;
 }
 
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 // "Tomorrow" reads faster than a date, and for anything further out the
 // date plus its weekday beats either alone.
+//
+// Dates and distances come from Intl in the app's language rather than from
+// strings: Intl knows each language's plural rules ("in 2 days" / "через 2
+// дня" / "через 5 дней"), which t() cannot express. The month is a word, not
+// a number, because "10/12" is October to one reader and December to another.
 export function whenLabel(day) {
   const today = todayISO();
-  if (day === today) return 'Today';
-  if (day === addDays(today, 1)) return 'Tomorrow';
-  if (day === addDays(today, -1)) return 'Yesterday';
+  if (day === today) return t('app.today');
+  if (day === addDays(today, 1)) return t('app.tomorrow');
+  if (day === addDays(today, -1)) return t('app.yesterday');
   const diff = Math.round((fromISO(day) - fromISO(today)) / 86400000);
-  const d = fromISO(day);
-  const label = `${DOW[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
-  if (diff > 0 && diff <= 7) return `${label} · in ${diff}d`;
-  if (diff < 0 && diff >= -7) return `${label} · ${-diff}d ago`;
+  const label = dateLabel(day, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (diff !== 0 && Math.abs(diff) <= 7) {
+    const rel = new Intl.RelativeTimeFormat(currentLang(), { numeric: 'always', style: 'long' });
+    return `${label} · ${rel.format(diff, 'day')}`;
+  }
   return label;
 }
 
@@ -79,7 +84,8 @@ export function searchAll(query, limit = 30) {
   for (const r of mine('routines')) {
     const s = score(r.title, q) * 2 + score(r.notes, q);
     if (!s) continue;
-    const days = (r.days || []).map(d => DOW[d]).join(' ');
+    const dow = dayNames(true);
+    const days = (r.days || []).map(d => dow[d]).join(' ');
     // Jump to the next day this routine actually runs, so tapping a result
     // lands somewhere it is visible rather than on an arbitrary date.
     let day = todayISO();
@@ -90,7 +96,7 @@ export function searchAll(query, limit = 30) {
     out.push({
       kind: 'routine', id: r.id, title: r.title, day,
       sub: catById(r.category_id)?.name || '', color: col(r.category_id),
-      when: days || 'Routine', key: 'r:' + r.id + ':' + day, sort: s
+      when: days || t('block.routine'), key: 'r:' + r.id + ':' + day, sort: s
     });
   }
 
@@ -100,9 +106,9 @@ export function searchAll(query, limit = 30) {
     if (!s) continue;
     out.push({
       kind: 'task', id: tk.id, title: tk.title, day: tk.due_date || null,
-      sub: tk.done_at ? 'Done' : (catById(tk.category_id)?.name || 'Task'),
+      sub: tk.done_at ? t('common.done') : (catById(tk.category_id)?.name || t('search.task')),
       color: col(tk.category_id), done: !!tk.done_at,
-      when: tk.due_date ? whenLabel(tk.due_date) : 'No due date',
+      when: tk.due_date ? whenLabel(tk.due_date) : t('search.noDue'),
       key: null, sort: s - (tk.done_at ? 1 : 0)   // finished tasks rank lower
     });
   }
@@ -113,8 +119,8 @@ export function searchAll(query, limit = 30) {
     if (!s) continue;
     out.push({
       kind: 'goal', id: g.id, title: g.title, day: g.target_date || null,
-      sub: g.area || 'Goal', color: null,
-      when: g.target_date ? whenLabel(g.target_date) : 'No target date',
+      sub: g.area || t('search.goal'), color: null,
+      when: g.target_date ? whenLabel(g.target_date) : t('search.noTarget'),
       key: null, sort: s
     });
   }
@@ -139,14 +145,14 @@ const ICONS = {
 function resultsHTML(q) {
   const rows = searchAll(q);
   if (q.trim().length < 2) {
-    return `<div class="sr-hint">Search events, routines, tasks and goals.</div>`;
+    return `<div class="sr-hint">${t('search.hint')}</div>`;
   }
   if (!rows.length) {
-    return `<div class="sr-hint">Nothing matches “${esc(q.trim())}”.</div>`;
+    return `<div class="sr-hint">${t('search.none', { q: esc(q.trim()) })}</div>`;
   }
   // A listbox of options, so the selection can move without focus leaving
   // the input the user is typing in.
-  return `<div class="sr-list" id="srList" role="listbox" aria-label="Search results">${rows.map((r, i) => `
+  return `<div class="sr-list" id="srList" role="listbox" aria-label="${t('search.results')}">${rows.map((r, i) => `
     <button class="sr-row tap${i === 0 ? ' is-active' : ''}" data-act="searchGo" role="option"
       id="sr-${i}" aria-selected="${i === 0 ? 'true' : 'false'}"
       data-kind="${r.kind}" data-id="${esc(r.id)}"
@@ -162,11 +168,11 @@ function resultsHTML(q) {
 
 export function openSearch() {
   openSheet({
-    title: 'Search',
+    title: t('common.search'),
     body: `
       <div class="field">
         <input class="input" id="searchInput" autocomplete="off" autocapitalize="none"
-               placeholder="Find anything…" aria-label="Search"
+               placeholder="${t('search.placeholder')}" aria-label="${t('common.search')}"
                role="combobox" aria-expanded="true" aria-controls="srList" aria-autocomplete="list">
       </div>
       <div id="searchResults">${resultsHTML('')}</div>`

@@ -94,5 +94,18 @@ export default {
   'msg.queued': 'حُفظ على هذا الجهاز، وستتم المزامنة عند عودة الاتصال.',
   'msg.imageTooBig': 'حجم الصورة يتجاوز 5 ميغابايت',
   'msg.badImage': 'صور JPEG أو PNG أو WebP أو HEIC فقط',
-  'msg.confirmDelete': 'حذف هذا؟', 'msg.somethingWrong': 'حدث خطأ ما'
+  'msg.confirmDelete': 'حذف هذا؟', 'msg.somethingWrong': 'حدث خطأ ما',
+
+  'app.yesterday': 'أمس', 'app.skip': 'انتقل إلى المحتوى',
+  'app.streakToast': 'أيام متتالية: {n} — حافظ عليها',
+  'auth.or': 'أو', 'auth.google': 'المتابعة باستخدام Google',
+  'auth.checkEmail': 'تحقق من بريدك الإلكتروني',
+  'auth.confirmEmail': 'أكّد عبر بريدك الإلكتروني، ثم سجّل الدخول',
+  'search.hint': 'ابحث في الأحداث والروتين والمهام والأهداف.',
+  'search.none': 'لا شيء يطابق «{q}».',
+  'search.placeholder': 'ابحث عن أي شيء…', 'search.results': 'نتائج البحث',
+  'search.task': 'مهمة', 'search.goal': 'هدف',
+  'search.noDue': 'بلا موعد نهائي', 'search.noTarget': 'بلا تاريخ مستهدف',
+  'sup.fromSupport': 'الدعم', 'sup.fromCustomer': 'العميل', 'sup.sent': 'تم الإرسال',
+  'cal.agendaEmpty': 'لا شيء مجدول في الأسابيع الثلاثة القادمة.'
 };

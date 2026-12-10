@@ -94,5 +94,18 @@ export default {
   'msg.queued': 'Сохранено на этом устройстве. Синхронизируется, когда появится сеть.',
   'msg.imageTooBig': 'Изображение больше 5 МБ',
   'msg.badImage': 'Только JPEG, PNG, WebP или HEIC',
-  'msg.confirmDelete': 'Удалить это?', 'msg.somethingWrong': 'Что-то пошло не так'
+  'msg.confirmDelete': 'Удалить это?', 'msg.somethingWrong': 'Что-то пошло не так',
+
+  'app.yesterday': 'Вчера', 'app.skip': 'Перейти к содержимому',
+  'app.streakToast': 'Серия дней: {n} — не прерывайте',
+  'auth.or': 'или', 'auth.google': 'Войти через Google',
+  'auth.checkEmail': 'Проверьте почту',
+  'auth.confirmEmail': 'Подтвердите адрес по письму, затем войдите',
+  'search.hint': 'Поиск по событиям, распорядку, задачам и целям.',
+  'search.none': 'Ничего не найдено по запросу «{q}».',
+  'search.placeholder': 'Найти что угодно…', 'search.results': 'Результаты поиска',
+  'search.task': 'Задача', 'search.goal': 'Цель',
+  'search.noDue': 'Без срока', 'search.noTarget': 'Без целевой даты',
+  'sup.fromSupport': 'Поддержка', 'sup.fromCustomer': 'Клиент', 'sup.sent': 'Отправлено',
+  'cal.agendaEmpty': 'На ближайшие три недели ничего не запланировано.'
 };

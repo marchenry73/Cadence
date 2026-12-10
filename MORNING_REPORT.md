@@ -475,3 +475,74 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 10: search, sign-in and other leftovers no longer stay English
+
+- **Why this item:** the top open queue item is still "UI clarity …". I took
+  the backlog item "Hardcoded English outside i18n" because it can be fully
+  checked headless. Anyone using one of the 9 other languages saw English on
+  the sign-in screen (including the Google button), in every search result,
+  on the skip link, in the streak toast and in the support thread.
+- **What I found:** `search.js` never imported `t()` at all, so the whole
+  search sheet was English. That covers the hint, "Nothing matches", the
+  placeholder, the result labels, the weekday names and "in 3d / 3d ago".
+  The agenda view shows the same date labels (`whenLabel`) and had its own
+  English empty-state line.
+- **Changed:**
+  - `www/js/i18n.js`: 19 new English keys.
+    - `t()` now uses a function replacement. Before, a search for `a$&b`
+      showed "a{q}b": in a replacement string, `$&` and `$'` are
+      patterns. The search query is the first user text to go through
+      `t()`.
+  - `www/js/lang/*.js`: all 19 keys translated in all 9 packs. Quotes are
+    native to each language (« », „ “, 「 」).
+    - Hindi "yesterday" is "बीता कल", because "कल" alone is already used
+      for "tomorrow" and search shows both.
+  - `www/js/search.js`: every string goes through `t()`.
+    - `whenLabel()` builds the date with `dateLabel()` and the distance with
+      `Intl.RelativeTimeFormat` (long style). Intl has each language's
+      plural rules, which `t()` does not (Russian "2 дня" vs "5 дней"; the
+      short style abbreviates both to "дн.", which is why it's long).
+    - Weekdays come from `dayNames()`.
+  - `www/js/app.js`, `view.settings.js`, `view.calendar.js`: the listed
+    literals now go through `t()`. The search button's aria-label reuses
+    `common.search`.
+- **Design calls (assumptions):**
+  - Search dates now spell the month: "Sat, Dec 12 · in 2 days" instead of
+    "Sat 12/12 · in 2d". "10/12" is October to some readers and December to
+    others.
+  - The label is wider. `.sr-main` already truncates the title, so nothing
+    overflows, but on a narrow phone in German the title gets less room.
+    Worth a look on a device.
+  - The streak toast is "Day streak: {n} — keep it alive". The number comes
+    after a label, so no language needs a plural form.
+- **Tests:**
+  - New `tools/test-i18n-strings.js`, 43 checks:
+    - `t()` with `$&` and `$'`.
+    - `whenLabel` in English (today, tomorrow, yesterday, ±3 days, the
+      7- and 8-day edges, spelled month).
+    - `whenLabel` after `setLang` in fr, ru and hi, called the way the app
+      calls it.
+    - Every `t('key')` in `www/js` exists in EN. A missing key renders
+      as the raw key.
+    - Every pack has the new keys and kept the `{q}`/`{n}` slots.
+    - The old literals are gone.
+  - **Mutation check:** I put back the string replacement in `t()`. 2 checks
+    failed. Restored, it was green.
+  - `npm test`: 8/8 files pass.
+  - `npm run check`: 41/41 files parse.
+    - i18n gap unchanged: 91 keys, each pack 69%. English grew from 270 to
+      289 keys and every new key is translated.
+  - **Not tried in a real browser.**
+- **New backlog item:** about 35 more hardcoded English strings, in the
+  screens rather than the shell (Ideal-self editor, onboarding, settings
+  notifications and Google sync, empty states, quick-add). There is a grep
+  for them in NIGHT_SHIFT.md. They were too many for one focused pass.
+- **Translations are mine,** not a native speaker's. They're short UI
+  labels, but please have a native speaker review ar/hi/ja/zh before
+  calling them final.
+- **Permissions:** inline `node -e`, redirecting test output to a file, and
+  `git` with `cd`/`-C` needed approval. I used `npm test` directly, the Edit
+  tool, and plain `git` from inside the repo.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+

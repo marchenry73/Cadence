@@ -16,7 +16,9 @@
   touched, so left open. Pass 7: focus moves to the new screen's heading on
   navigation, and day changes are spoken. Pass 8: closing a sheet and the
   repaint after a save no longer drop keyboard focus to `<body>`. Pass 9:
-  deleting a row hands focus to the next row, not `<body>`.)
+  deleting a row hands focus to the next row, not `<body>`. Pass 10: the
+  search sheet, sign-in screen, skip link, streak toast, support thread and
+  agenda empty state no longer stay English in other languages.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -77,11 +79,27 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 - [ ] **`www/book.html` loads a different SDK URL** (`supabase-js@2`, no path), which
   the service worker does not cache, so the booking page cannot open offline.
   Point it at the same URL as `index.html`.
-- [ ] **Hardcoded English outside i18n.** In `app.js`: 'Check your email', 'Check
+- [x] **Hardcoded English outside i18n.** In `app.js`: 'Check your email', 'Check
   your email to confirm…', 'Continue with Google', 'or', 'Skip to content', the
   'Search' aria-label, and the streak toast. In `search.js`: 'Done'/'Task'. In
-  `view.settings.js`: 'Support'/'Customer'/'Sent'. Add keys to EN and run
-  `tools/check-i18n.js`.
+  `view.settings.js`: 'Support'/'Customer'/'Sent'. Fixed in pass 10, together
+  with the rest of the search sheet (it never imported `t()`), the agenda's
+  empty line, and `whenLabel()` (now Intl dates and relative days, so plurals
+  are right). 19 keys, translated in all 9 packs. `t()` also stopped treating
+  `$&` in user text as a replacement pattern. Test: `tools/test-i18n-strings.js`,
+  which also fails if code calls `t()` with a key English does not define.
+- [ ] **About 35 more hardcoded English strings, found in pass 10.** This time
+  they are in screens, not just the shell: `ideal.js` (the Ideal-self editor
+  and its toasts), `onboarding.js` ('Show ideas', 'Pick at least one', the
+  finish toast), `sheets.js` ('Protect this time', 'No free slot…'),
+  `view.calendar.js` (Previous/Next month aria-labels, though `cal.prevMonth`
+  and `cal.nextMonth` already exist), `view.goals.js`/`view.tasks.js` (empty
+  states), `view.review.js` (ideal-self buttons, review toast),
+  `view.settings.js` (notifications, Google sync, board toggle, messages,
+  ticket sheet), and `view.today.js` (quick-add aria-label and hint toast).
+  `grep -nE ">[A-Z][a-z']+( [a-zA-Z'’,]+)+[.…!?]?<|toast\('[A-Z]|aria-label=\"[A-Z][a-z]" www/js/*.js`
+  lists them. Same recipe as pass 10. Add each file's literals to the
+  "old literals" list in `tools/test-i18n-strings.js`.
 - [x] **No `npm test`.** `tools/test-*.js` are run by nobody. Added `npm test`
   (`tools/run-tests.js`, discovers `tools/test-*.js`, fails on zero files) and
   `npm run check` (`tools/check-syntax.js` parses every file under `www/js` plus

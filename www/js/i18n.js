@@ -21,7 +21,11 @@ export const EN = {
   'nav.goals': 'Goals', 'nav.team': 'Team', 'nav.settings': 'Settings',
   'nav.review': 'Review',
 
-  'app.today': 'Today', 'app.tomorrow': 'Tomorrow', 'app.now': 'Now',
+  'app.today': 'Today', 'app.tomorrow': 'Tomorrow', 'app.yesterday': 'Yesterday', 'app.now': 'Now',
+  'app.skip': 'Skip to content',
+  // n is always 2 or more, but plural forms differ past that (Russian 2-4
+  // vs 5+), so the number sits after a label instead of before "days".
+  'app.streakToast': 'Day streak: {n} — keep it alive',
   'app.offline': 'Offline', 'app.syncing': 'Syncing', 'app.synced': 'Synced',
   'app.pending': '{n} waiting to sync', 'app.loading': 'Loading',
   'app.dropped': '{n} not saved', 'app.syncError': 'Sync failed',
@@ -74,6 +78,7 @@ export const EN = {
 
   'cal.week': 'Week', 'cal.month': 'Month', 'cal.agenda': 'Agenda',
   'cal.today': 'Today', 'cal.empty': 'Nothing scheduled',
+  'cal.agendaEmpty': 'Nothing scheduled in the next three weeks.',
   'cal.prevWeek': 'Previous week', 'cal.nextWeek': 'Next week',
   'today.markDone': 'Mark done', 'today.markNotDone': 'Mark not done',
   'task.markDone': 'Mark done', 'task.markNotDone': 'Mark not done',
@@ -122,6 +127,19 @@ export const EN = {
   'auth.noAccount': 'Create an account', 'auth.tagline': 'Plan your day, see your week.',
   'auth.checking': 'Checking', 'auth.taken': 'Taken', 'auth.free': 'Available',
   'auth.continueGuest': 'Continue as guest',
+  'auth.or': 'or', 'auth.google': 'Continue with Google',
+  'auth.checkEmail': 'Check your email',
+  'auth.confirmEmail': 'Check your email to confirm, then sign in',
+
+  // The search sheet. It had no t() at all, so it was English in every pack.
+  'search.hint': 'Search events, routines, tasks and goals.',
+  'search.none': 'Nothing matches “{q}”.',
+  'search.placeholder': 'Find anything…', 'search.results': 'Search results',
+  'search.task': 'Task', 'search.goal': 'Goal',
+  'search.noDue': 'No due date', 'search.noTarget': 'No target date',
+
+  // Ticket thread labels: who wrote each message.
+  'sup.fromSupport': 'Support', 'sup.fromCustomer': 'Customer', 'sup.sent': 'Sent',
 
   'sug.when': 'When should I do this?', 'sug.find': 'Find me a time',
   'sug.none': 'No open slot big enough in the next week — try a shorter estimate.',
@@ -215,7 +233,10 @@ export async function setLang(code) {
 
 export function t(key, vars) {
   let s = dicts[current]?.[key] ?? EN[key] ?? key;
-  if (vars) for (const k in vars) s = s.replace(new RegExp(`\\{${k}\\}`, 'g'), vars[k]);
+  // A function replacement, not a string: values can be user text (a search
+  // query), and in a replacement string "$&" or "$'" are patterns, so typing
+  // "$&" would echo the placeholder back instead of what was typed.
+  if (vars) for (const k in vars) s = s.replace(new RegExp(`\\{${k}\\}`, 'g'), () => String(vars[k]));
   return s;
 }
 

@@ -94,5 +94,18 @@ export default {
   'msg.queued': 'Enregistré sur cet appareil. La synchronisation se fera au retour du réseau.',
   'msg.imageTooBig': 'Cette image dépasse 5 Mo',
   'msg.badImage': 'Uniquement des images JPEG, PNG, WebP ou HEIC',
-  'msg.confirmDelete': 'Supprimer ceci ?', 'msg.somethingWrong': 'Une erreur est survenue'
+  'msg.confirmDelete': 'Supprimer ceci ?', 'msg.somethingWrong': 'Une erreur est survenue',
+
+  'app.yesterday': 'Hier', 'app.skip': 'Aller au contenu',
+  'app.streakToast': 'Série : {n} jours — continuez',
+  'auth.or': 'ou', 'auth.google': 'Continuer avec Google',
+  'auth.checkEmail': 'Vérifiez vos e-mails',
+  'auth.confirmEmail': 'Confirmez via l’e-mail reçu, puis connectez-vous',
+  'search.hint': 'Recherchez parmi les événements, routines, tâches et objectifs.',
+  'search.none': 'Aucun résultat pour « {q} ».',
+  'search.placeholder': 'Rechercher…', 'search.results': 'Résultats de recherche',
+  'search.task': 'Tâche', 'search.goal': 'Objectif',
+  'search.noDue': 'Sans échéance', 'search.noTarget': 'Sans date cible',
+  'sup.fromSupport': 'Assistance', 'sup.fromCustomer': 'Client', 'sup.sent': 'Envoyé',
+  'cal.agendaEmpty': 'Rien de prévu pour les trois prochaines semaines.'
 };

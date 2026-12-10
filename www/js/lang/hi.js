@@ -94,5 +94,20 @@ export default {
   'msg.queued': 'इस डिवाइस पर सहेजा गया। ऑनलाइन होने पर सिंक हो जाएगा।',
   'msg.imageTooBig': 'यह चित्र 5 MB से बड़ा है',
   'msg.badImage': 'केवल JPEG, PNG, WebP या HEIC चित्र',
-  'msg.confirmDelete': 'इसे हटाएँ?', 'msg.somethingWrong': 'कुछ गड़बड़ हो गई'
+  'msg.confirmDelete': 'इसे हटाएँ?', 'msg.somethingWrong': 'कुछ गड़बड़ हो गई',
+
+  // 'कल' is both yesterday and tomorrow (app.tomorrow uses it); search
+  // shows past and future dates together, so yesterday says "gone".
+  'app.yesterday': 'बीता कल','app.skip': 'सामग्री पर जाएँ',
+  'app.streakToast': 'लगातार दिन: {n} — इसे जारी रखें',
+  'auth.or': 'या', 'auth.google': 'Google के साथ जारी रखें',
+  'auth.checkEmail': 'अपना ईमेल देखें',
+  'auth.confirmEmail': 'ईमेल से पुष्टि करें, फिर साइन इन करें',
+  'search.hint': 'इवेंट, रूटीन, कार्य और लक्ष्य खोजें।',
+  'search.none': '“{q}” से कुछ मेल नहीं खाता।',
+  'search.placeholder': 'कुछ भी खोजें…', 'search.results': 'खोज परिणाम',
+  'search.task': 'कार्य', 'search.goal': 'लक्ष्य',
+  'search.noDue': 'कोई नियत तिथि नहीं', 'search.noTarget': 'कोई लक्ष्य तिथि नहीं',
+  'sup.fromSupport': 'सहायता', 'sup.fromCustomer': 'ग्राहक', 'sup.sent': 'भेज दिया',
+  'cal.agendaEmpty': 'अगले तीन हफ़्तों में कुछ भी तय नहीं है।'
 };

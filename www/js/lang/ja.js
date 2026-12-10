@@ -94,5 +94,18 @@ export default {
   'msg.queued': 'この端末に保存しました。オンラインになると同期します。',
   'msg.imageTooBig': '画像が 5 MB を超えています',
   'msg.badImage': 'JPEG・PNG・WebP・HEIC の画像のみ',
-  'msg.confirmDelete': '削除しますか？', 'msg.somethingWrong': '問題が発生しました'
+  'msg.confirmDelete': '削除しますか？', 'msg.somethingWrong': '問題が発生しました',
+
+  'app.yesterday': '昨日', 'app.skip': 'コンテンツへ移動',
+  'app.streakToast': '連続記録：{n}日 — この調子で',
+  'auth.or': 'または', 'auth.google': 'Google で続ける',
+  'auth.checkEmail': 'メールをご確認ください',
+  'auth.confirmEmail': 'メールで確認してから、ログインしてください',
+  'search.hint': '予定・ルーティン・タスク・目標を検索できます。',
+  'search.none': '「{q}」に一致するものはありません。',
+  'search.placeholder': '何でも検索…', 'search.results': '検索結果',
+  'search.task': 'タスク', 'search.goal': '目標',
+  'search.noDue': '期限なし', 'search.noTarget': '目標日なし',
+  'sup.fromSupport': 'サポート', 'sup.fromCustomer': 'お客様', 'sup.sent': '送信しました',
+  'cal.agendaEmpty': '今後3週間の予定はありません。'
 };

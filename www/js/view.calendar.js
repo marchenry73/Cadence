@@ -362,7 +362,7 @@ function agendaView() {
   if (!withStuff.length) {
     return `<div class="empty-state">
       <div class="es-title">${esc(t('cal.empty'))}</div>
-      <div class="es-body">Nothing scheduled in the next three weeks.</div>
+      <div class="es-body">${esc(t('cal.agendaEmpty'))}</div>
     </div>`;
   }
 

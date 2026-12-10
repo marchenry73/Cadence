@@ -209,7 +209,7 @@ async function loadThread(root, ticket, viewingAsAdmin) {
     const mineSide = viewingAsAdmin ? m.from_admin : !m.from_admin;
     return `<div class="msg ${mineSide ? 'me' : 'them'}">
       <p>${esc(m.body)}</p>
-      <span class="msg-at dim">${m.from_admin ? 'Support' : 'Customer'} · ${esc(new Date(m.created_at).toLocaleString())}</span>
+      <span class="msg-at dim">${m.from_admin ? t('sup.fromSupport') : t('sup.fromCustomer')} · ${esc(new Date(m.created_at).toLocaleString())}</span>
     </div>`;
   }).join('') || '');
 }
@@ -392,7 +392,7 @@ registerActions({
       haptic('success');
       const r = inboxRows.find(x => x.id === d.id);
       await loadThread(sheet, r, d.admin === '1');
-      toast('Sent', 'good');
+      toast(t('sup.sent'), 'good');
     } catch { toast(t('msg.somethingWrong'), 'warn'); }
     finally { node.removeAttribute('disabled'); }
   },

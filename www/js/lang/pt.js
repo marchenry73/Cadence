@@ -94,5 +94,18 @@ export default {
   'msg.queued': 'Salvo neste dispositivo. Vai sincronizar quando você voltar a ficar online.',
   'msg.imageTooBig': 'Essa imagem passa de 5 MB',
   'msg.badImage': 'Somente imagens JPEG, PNG, WebP ou HEIC',
-  'msg.confirmDelete': 'Excluir isto?', 'msg.somethingWrong': 'Algo deu errado'
+  'msg.confirmDelete': 'Excluir isto?', 'msg.somethingWrong': 'Algo deu errado',
+
+  'app.yesterday': 'Ontem', 'app.skip': 'Ir para o conteúdo',
+  'app.streakToast': 'Sequência: {n} dias — não pare agora',
+  'auth.or': 'ou', 'auth.google': 'Continuar com o Google',
+  'auth.checkEmail': 'Verifique seu e-mail',
+  'auth.confirmEmail': 'Confirme pelo e-mail e depois entre',
+  'search.hint': 'Pesquise eventos, rotinas, tarefas e metas.',
+  'search.none': 'Nada corresponde a “{q}”.',
+  'search.placeholder': 'Encontre qualquer coisa…', 'search.results': 'Resultados da pesquisa',
+  'search.task': 'Tarefa', 'search.goal': 'Meta',
+  'search.noDue': 'Sem prazo', 'search.noTarget': 'Sem data-alvo',
+  'sup.fromSupport': 'Suporte', 'sup.fromCustomer': 'Cliente', 'sup.sent': 'Enviado',
+  'cal.agendaEmpty': 'Nada agendado nas próximas três semanas.'
 };

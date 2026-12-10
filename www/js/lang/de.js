@@ -94,5 +94,18 @@ export default {
   'msg.queued': 'Auf diesem Gerät gespeichert. Wird synchronisiert, sobald du online bist.',
   'msg.imageTooBig': 'Das Bild ist größer als 5 MB',
   'msg.badImage': 'Nur JPEG-, PNG-, WebP- oder HEIC-Bilder',
-  'msg.confirmDelete': 'Das löschen?', 'msg.somethingWrong': 'Etwas ist schiefgelaufen'
+  'msg.confirmDelete': 'Das löschen?', 'msg.somethingWrong': 'Etwas ist schiefgelaufen',
+
+  'app.yesterday': 'Gestern', 'app.skip': 'Zum Inhalt springen',
+  'app.streakToast': 'Serie: {n} Tage — bleib dran',
+  'auth.or': 'oder', 'auth.google': 'Weiter mit Google',
+  'auth.checkEmail': 'Sieh in deinem Postfach nach',
+  'auth.confirmEmail': 'Bestätige die E-Mail, dann melde dich an',
+  'search.hint': 'Termine, Routinen, Aufgaben und Ziele durchsuchen.',
+  'search.none': 'Keine Treffer für „{q}“.',
+  'search.placeholder': 'Alles finden…', 'search.results': 'Suchergebnisse',
+  'search.task': 'Aufgabe', 'search.goal': 'Ziel',
+  'search.noDue': 'Kein Fälligkeitsdatum', 'search.noTarget': 'Kein Zieldatum',
+  'sup.fromSupport': 'Support', 'sup.fromCustomer': 'Kunde', 'sup.sent': 'Gesendet',
+  'cal.agendaEmpty': 'In den nächsten drei Wochen ist nichts geplant.'
 };

@@ -94,5 +94,18 @@ export default {
   'msg.queued': '已保存在本设备，联网后会自动同步。',
   'msg.imageTooBig': '图片超过 5 MB',
   'msg.badImage': '仅支持 JPEG、PNG、WebP 或 HEIC 图片',
-  'msg.confirmDelete': '要删除吗？', 'msg.somethingWrong': '出错了'
+  'msg.confirmDelete': '要删除吗？', 'msg.somethingWrong': '出错了',
+
+  'app.yesterday': '昨天', 'app.skip': '跳到内容',
+  'app.streakToast': '连续天数：{n} — 继续保持',
+  'auth.or': '或', 'auth.google': '使用 Google 继续',
+  'auth.checkEmail': '请查收邮件',
+  'auth.confirmEmail': '请在邮件中确认，然后登录',
+  'search.hint': '搜索日程、例行安排、任务和目标。',
+  'search.none': '没有与“{q}”匹配的内容。',
+  'search.placeholder': '搜索任何内容…', 'search.results': '搜索结果',
+  'search.task': '任务', 'search.goal': '目标',
+  'search.noDue': '无截止日期', 'search.noTarget': '无目标日期',
+  'sup.fromSupport': '客服', 'sup.fromCustomer': '用户', 'sup.sent': '已发送',
+  'cal.agendaEmpty': '未来三周没有安排。'
 };

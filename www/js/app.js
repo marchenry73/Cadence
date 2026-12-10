@@ -206,10 +206,10 @@ function paintAuth(mode, error = '') {
       ${!forgot ? `<div class="field"><input class="input" name="password" type="password" placeholder="${t('auth.password')}" autocomplete="${signup ? 'new-password' : 'current-password'}"></div>` : ''}
       <button class="btn primary" type="submit" style="width:100%">${forgot ? t('auth.reset') : signup ? t('auth.signUp') : t('auth.signIn')}</button>
     </form>
-    ${!forgot ? `<div class="auth-or"><span>or</span></div>
+    ${!forgot ? `<div class="auth-or"><span>${t('auth.or')}</span></div>
       <button type="button" class="btn google" id="authGoogle">
         <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6 0-1.2-.2-1.7H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.6z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8l3-2.3z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>
-        Continue with Google
+        ${t('auth.google')}
       </button>
       <div class="auth-switch"><a href="#" id="authForgot">${t('auth.forgot')}</a></div>` : ''}
     <div class="auth-switch"><a href="#" id="authFlip">${signup ? t('auth.haveAccount') : t('auth.noAccount')}</a></div>
@@ -228,10 +228,10 @@ function paintAuth(mode, error = '') {
     const btn = e.target.querySelector('button');
     btn.disabled = true;
     try {
-      if (forgot) { await resetPassword(f.email); toast('Check your email', 'good'); paintAuth('signin'); return; }
+      if (forgot) { await resetPassword(f.email); toast(t('auth.checkEmail'), 'good'); paintAuth('signin'); return; }
       if (signup) {
         await signUp({ email: f.email, password: f.password, username: f.username, name: f.name });
-        toast('Check your email to confirm, then sign in', 'good');
+        toast(t('auth.confirmEmail'), 'good');
         paintAuth('signin');
         return;
       }
@@ -248,7 +248,7 @@ function paintAuth(mode, error = '') {
 
 function renderShell() {
   document.getElementById('app').innerHTML = `
-    <a class="skip-link" href="#scroller">Skip to content</a>
+    <a class="skip-link" href="#scroller">${t('app.skip')}</a>
     <div class="app-shell">
       <nav class="sidebar" id="sidebar">
         <div class="sidebar-logo">Cad<b>ence</b></div>
@@ -259,7 +259,7 @@ function renderShell() {
       <div class="main-col">
         <div class="topbar">
           <h1 id="routeTitle" tabindex="-1"></h1>
-          <button class="icon-btn topbar-search" data-act="openSearch" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+          <button class="icon-btn topbar-search" data-act="openSearch" aria-label="${t('common.search')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
           <span class="sync-pill${S.guest ? ' guest' : ''}" id="syncPill"><i class="dot"></i><span id="syncLabel">${S.guest ? t('app.guest') : t('app.synced')}</span></span>
         </div>
         <div id="gsyncBanner"></div>
@@ -494,7 +494,7 @@ function awardDailyLogin() {
   if (already) return;
   logActivity('login', today);
   const n = streakNow();
-  if (n >= 2) setTimeout(() => toast(`${n} day streak — keep it alive`, 'good'), 1200);
+  if (n >= 2) setTimeout(() => toast(t('app.streakToast', { n }), 'good'), 1200);
 }
 
 // ------------------------------------------------------------------ globals used by views
