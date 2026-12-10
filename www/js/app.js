@@ -19,7 +19,7 @@ import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, goog
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
 import './search.js';
-import { debounce, esc } from './util.js';
+import { debounce, esc, todayISO, localDay } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -448,9 +448,12 @@ function updateSyncPill({ state, pending, dropped }) {
 // Showing up counts, but only once a day and only two points — the score
 // has to stay something you earn by doing, not by opening the app.
 function awardDailyLogin() {
-  const today = new Date().toISOString().slice(0, 10);
+  // Local day on both sides. Comparing UTC to UTC was self-consistent but
+  // meant the "day" rolled over at 7pm in Toronto, and pointsOn() files the
+  // row by its local day.
+  const today = todayISO();
   const already = S.activity.some(a => a.user_id === S.user?.id && a.kind === 'login'
-    && String(a.at || '').slice(0, 10) === today);
+    && localDay(a.at) === today);
   if (already) return;
   logActivity('login', today);
   const n = streakNow();

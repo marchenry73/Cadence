@@ -2,7 +2,7 @@
 // selectors the views read. Mutations are optimistic: local state changes and
 // the UI repaints in the same frame, then the write goes out. Nothing in the
 // interface ever waits for the network.
-import { uid, todayISO, iso, fromISO, addDays, startOfWeek, DAY_MINUTES, by } from './util.js';
+import { uid, todayISO, iso, fromISO, addDays, startOfWeek, DAY_MINUTES, by, localDay } from './util.js';
 import { TABLES, pull, pullPrefs, enqueue, flush, watch, sb } from './net.js';
 import { cacheGet, cacheSet, metaGet, metaSet } from './idb.js';
 
@@ -282,9 +282,9 @@ export function goalStale(g, days = 14) {
 // Completion streak: a day counts if anything was finished on it.
 export function streak(days = 14) {
   const done = new Set();
-  mine('tasks').forEach(t => { if (t.done_at) done.add(t.done_at.slice(0, 10)); });
+  mine('tasks').forEach(t => { if (t.done_at) done.add(localDay(t.done_at)); });
   S.activity.filter(a => a.user_id === S.user?.id && a.kind === 'focus')
-    .forEach(a => done.add((a.at || '').slice(0, 10)));
+    .forEach(a => done.add(localDay(a.at)));
   const out = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = addDays(todayISO(), -i);

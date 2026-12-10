@@ -3,7 +3,7 @@
 // activity the user already confirmed (blocks ticked off, tasks completed,
 // focus sessions finished), so the score can never drift from reality.
 import { S, mine, logActivity } from './state.js';
-import { todayISO, addDays } from './util.js';
+import { todayISO, addDays, localDay } from './util.js';
 import { sb } from './net.js';
 
 export const POINTS = {
@@ -17,7 +17,8 @@ export const POINTS = {
 };
 
 const acts = kind => S.activity.filter(a => a.user_id === S.user?.id && a.kind === kind);
-const dayOf = s => String(s || '').slice(0, 10);
+// Local day, not the UTC date - see localDay() in util.js.
+const dayOf = localDay;
 
 // ------------------------------------------------------------------ points
 
@@ -144,7 +145,7 @@ export function monthChallenge(goalHoursThisMonth = 0) {
   const now = new Date();
   const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const spec = CHALLENGES[(now.getFullYear() * 12 + now.getMonth()) % CHALLENGES.length];
-  const inMonth = d => String(d || '').startsWith(prefix);
+  const inMonth = d => localDay(d).startsWith(prefix);
   const m = {
     blocks: acts('block-done').filter(a => inMonth(String(a.detail || '').split('|')[0])).length,
     focus: acts('focus').filter(a => inMonth(a.at)).length,

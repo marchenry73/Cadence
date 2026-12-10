@@ -16,6 +16,33 @@ export function uid() {
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const todayISO = () => iso(new Date());
 
+// The LOCAL calendar day a stored timestamp falls on. `at` and `done_at` are
+// written as toISOString() and come back from Postgres as UTC, so slicing the
+// first ten characters gives the UTC date - which, compared against
+// todayISO(), filed everything done after 7pm in Toronto under tomorrow. An
+// evening's work broke the streak, scored on the wrong day and dropped out of
+// the week being reviewed. A bare "YYYY-MM-DD" is already a calendar day and
+// is returned untouched: new Date() would read it as UTC midnight and shift
+// it back a day west of Greenwich.
+//
+// Memoised: totalPoints() walks every activity row once per active day, so
+// the same few thousand timestamps are asked about millions of times, and a
+// Date parse each time is far dearer than the slice it replaced.
+const localDayMemo = new Map();
+export function localDay(ts) {
+  if (!ts) return '';
+  const s = String(ts);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  let day = localDayMemo.get(s);
+  if (day === undefined) {
+    const d = new Date(s);
+    day = isNaN(d) ? s.slice(0, 10) : iso(d);
+    if (localDayMemo.size > 50000) localDayMemo.clear();
+    localDayMemo.set(s, day);
+  }
+  return day;
+}
+
 export function fromISO(s) {
   const [y, m, d] = String(s).split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);

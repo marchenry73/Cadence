@@ -3,7 +3,7 @@
 // each area deserves, and when in the day it belongs. Everything after that
 // is measured against it — the app never guesses what "better" means for you.
 import { S, savePrefs, categories, catById, categoryTotals, occurrencesOn, isBlockDone, mine } from './state.js';
-import { esc, fmtDur, todayISO } from './util.js';
+import { esc, fmtDur, todayISO, localDay } from './util.js';
 import { t } from './i18n.js';
 import { openSheet, closeSheet, readForm, toast, haptic, field, $ } from './ui.js';
 
@@ -69,11 +69,11 @@ export function efficiency(days) {
     confirmed++;
     const row = S.activity.find(a => a.kind === 'block-done'
       && String(a.detail || '').startsWith(`${day}|${o.key}|`));
-    if (row && String(row.at || '').slice(0, 10) === day) onDay++;
+    if (row && localDay(row.at) === day) onDay++;
   }));
 
   const focusMin = S.activity
-    .filter(a => a.user_id === S.user?.id && a.kind === 'focus' && days.includes(String(a.at || '').slice(0, 10)))
+    .filter(a => a.user_id === S.user?.id && a.kind === 'focus' && days.includes(localDay(a.at)))
     .reduce((a, b) => a + (b.minutes || 0), 0);
 
   const targetWeek = ideal().areas.reduce((a, b) => a + (Number(b.hours) || 0), 0) * 60;
