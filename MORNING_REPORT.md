@@ -312,3 +312,57 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 7: navigation moves focus to the new screen; day changes are spoken
+
+- **Why this item:** the top open queue item is still "UI clarity … and
+  error handling". Pass 6 left two follow-ups in the backlog, both fully
+  testable on a headless shift. They finish the screen-reader and keyboard
+  navigation work.
+- **The bugs:**
+  - After a tab change, focus stayed on the tab button. A keyboard or switch
+    user had to Tab through the whole tab bar again to reach the screen.
+  - Picking another day (a day-strip chip, or a search result for another
+    day while on Today) repainted silently. The repaint is a same-route
+    render, which pass 6 deliberately keeps quiet.
+- **Changed:**
+  - `www/js/app.js`: `go()` now calls `renderRoute(dir, false, true)`. That
+    moves focus to the heading `#routeTitle`, which is now `tabindex="-1"`.
+    The live region is only a fallback for when focus can't move, because
+    a screen reader already speaks a focused heading, and doing both would
+    say the title twice. Boot's `renderRoute(0)` never takes focus, so the
+    skip link still comes first. The back gesture goes through `go()`, so it
+    moves focus too.
+  - `cadenceGoDay` announces the new day as a long date, e.g. "Friday,
+    December 18", localised through `dateLabel`. It only does this when the
+    day actually changed.
+  - `www/js/util.js`: new `moveFocus(el)`. It calls `focus({preventScroll:
+    true})` and returns whether focus really landed there.
+  - `www/css/app.css`: `#routeTitle:focus-visible{outline:none}`. The
+    heading isn't a control, so a keyboard user shouldn't see a ring on it.
+- **Design call:** I focused the heading, not `#scroller` as the backlog
+  suggested. `#scroller` is a large unnamed container, and some screen
+  readers read the whole of a focused container. That is the noise pass 6
+  removed. The heading is short, and the next Tab lands on the top-bar
+  search button and then in the screen.
+- **Tests:**
+  - `tools/test-announce.js` now has 30 checks (12 new). They cover:
+    - `moveFocus`: success, `preventScroll`, an element that refuses focus,
+      a missing element, a throwing `focus()`;
+    - `go()` takes focus and boot's renders don't;
+    - the heading is focusable and has no ring;
+    - renderRoute announces only when focus didn't move;
+    - cadenceGoDay speaks only on a real day change.
+  - **Mutation check:** I reverted `go()` and disabled the day
+    announcement. 2 checks failed. Then I restored both, and it was green.
+  - `npm test`: 6/6 files pass.
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged.
+  - **Not tried with a real screen reader or keyboard in a browser.** Worth
+    a minute: Tab to a tab, press Enter, then press Tab once more.
+- **New backlog item:** `closeSheet()` never gives focus back to the
+  control that opened the sheet. Focus drops to `<body>`.
+- **Permissions:** `sed -i`, inline `python`, compound shell commands and
+  shell redirection into repo files needed approval, so I used the Edit
+  tool and plain `npm test` / `npm run check`. No effect on the result.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
+  the commit. Please delete it.
+

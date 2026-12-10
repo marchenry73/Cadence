@@ -177,3 +177,14 @@ export function makeAnnouncer(find, defer = fn => setTimeout(fn, 60)) {
 
 export const announce = makeAnnouncer(() =>
   typeof document === 'undefined' ? null : document.getElementById('srStatus'));
+
+// Move focus to `el` (the new screen's heading) and report whether it took.
+// A screen reader speaks a focused heading itself, so the caller announces
+// only when focus could NOT be moved - doing both says the title twice.
+// preventScroll: the heading is in the fixed top bar, and a focus-driven
+// scroll would fight the screen transition.
+export function moveFocus(el, doc = typeof document === 'undefined' ? null : document) {
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: true }); } catch { return false; }
+  return !doc || doc.activeElement === el;
+}

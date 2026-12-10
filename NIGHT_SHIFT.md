@@ -13,7 +13,8 @@
 - [ ] Improve UI clarity, layout, mobile responsiveness, and error handling.
   (Pass 3: boot failure now shows a retry screen instead of a frozen splash, and
   the offline cold launch that caused it is fixed. Layout/responsiveness not yet
-  touched, so left open.)
+  touched, so left open. Pass 7: focus moves to the new screen's heading on
+  navigation, and day changes are spoken.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -100,11 +101,18 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   polite `#srStatus` region in `index.html` (outside `#app`), written by
   `announce()` in `util.js`. Navigation speaks the screen name; toasts, which
   had never been spoken at all, now are too. Test: `tools/test-announce.js`.
-- [ ] **Changing day on the same screen is silent.** Tapping a search result
-  for another day while on Today repaints with `renderRoute(0, true)`, which
-  (correctly) announces nothing, so a screen-reader user isn't told the day
-  changed. `cadenceGoDay` should `announce()` the new day's label.
-- [ ] **Navigation leaves focus on the tab button.** After a tab change, focus
-  stays in the tab bar, so a keyboard/switch user must tab through the whole
-  bar again to reach the new screen. Consider focusing `#scroller` (already
-  `tabindex="-1"`) on `go()`, but not on initial boot.
+- [x] **Changing day on the same screen is silent.** Fixed in pass 7:
+  `cadenceGoDay` announces the new day's long date (day-strip chips and
+  search results), only when the day actually changed.
+- [x] **Navigation leaves focus on the tab button.** Fixed in pass 7: `go()`
+  moves focus to the screen heading `#routeTitle` (`tabindex="-1"`, no ring)
+  rather than `#scroller`, because a focused unnamed container can make a
+  screen reader read its whole content - the noise pass 6 removed. The live
+  region is used only if focus can't move (`moveFocus()` in `util.js`). Boot
+  never takes focus. Test: `tools/test-announce.js`.
+- [ ] **Closing a sheet drops focus on the floor.** `openSheet()` in `ui.js`
+  focuses the first field, but `closeSheet()` never returns focus to the
+  control that opened it; the sheet is emptied, so focus falls to `<body>`
+  and a keyboard user starts again from the top. Remember
+  `document.activeElement` on open and restore it on close if it is still
+  connected, but not when a navigation already moved focus (search results).

@@ -909,6 +909,9 @@ body.sheet-open{ overflow:hidden; }
    way to tell where they were. :focus-visible means pointer users still
    never see a ring, so nothing is lost visually. */
 :focus{ outline:none; }
+/* The screen heading takes focus on navigation (go() in app.js) so the next
+   Tab lands in the new screen. It is not a control, so no ring. */
+#routeTitle:focus-visible{ outline:none; }
 :focus-visible{
   outline:2px solid var(--accent);
   outline-offset:2px;

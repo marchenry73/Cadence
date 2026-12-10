@@ -114,7 +114,43 @@ const check = (name, ok, detail = '') => {
 
   const route = app.slice(app.indexOf('function renderRoute'), app.indexOf('function $$tabsSync'));
   check('renderRoute announces only on navigation, never on a same-route repaint',
-    /if \(!sameRoute\) announce\(/.test(route) && (route.match(/announce\(/g) || []).length === 1);
+    /if \(!sameRoute && /.test(route) && (route.match(/announce\(/g) || []).length === 1);
+  check('renderRoute announces only when it did not move focus to the heading',
+    /!\(takeFocus && moveFocus\(\$\('#routeTitle'\)\)\)\) announce\(title\)/.test(route));
+
+  // ---- focus on navigation
+  const goFn = app.slice(app.indexOf('function go('), app.indexOf('function applyTheme'));
+  check('go() asks renderRoute to take focus', /renderRoute\(dir, false, true\)/.test(goFn), goFn);
+  const bootFn = app.slice(app.indexOf('async function boot'), app.indexOf('function renderShell'));
+  // go() inside the edge-back handler is a user navigation and may take
+  // focus; the initial renders must not.
+  const bootRenders = bootFn.match(/renderRoute\([^)]*\)/g) || [];
+  check('boot renders the first screen without taking focus (it would skip the skip link)',
+    bootRenders.length > 0 && bootRenders.every(c => c === 'renderRoute(0)'), bootRenders.join(' '));
+  const h1 = app.match(/<h1 id="routeTitle"[^>]*>/);
+  check('the heading is programmatically focusable', !!h1 && /tabindex="-1"/.test(h1[0]), h1 && h1[0]);
+  check('the focused heading draws no ring', /#routeTitle:focus-visible\{\s*outline:none/.test(css));
+
+  const { moveFocus } = await import(pathToFileURL(path.join(root, 'js', 'util.js')).href);
+  {
+    const doc = { activeElement: null };
+    let opts = null;
+    const el = { focus(o) { opts = o; doc.activeElement = el; } };
+    check('moveFocus focuses and reports success', moveFocus(el, doc) === true && doc.activeElement === el);
+    check('moveFocus never scrolls', !!opts && opts.preventScroll === true, JSON.stringify(opts));
+    // A hidden or inert element refuses focus silently; the caller must
+    // then fall back to the live region, so this has to say false.
+    const refuses = { focus() {} };
+    check('an element that refuses focus reports false', moveFocus(refuses, doc) === false);
+    check('a missing element reports false', moveFocus(null, doc) === false);
+    check('a throwing focus() reports false', moveFocus({ focus() { throw new Error('x'); } }, doc) === false);
+  }
+
+  // ---- changing day on the same screen
+  const goDay = app.slice(app.indexOf('window.cadenceGoDay'), app.indexOf('window.cadenceRerender'));
+  check('cadenceGoDay speaks the new day', /if \(changed\) announce\(dateLabel\(day/.test(goDay), goDay);
+  check('...only when the day actually changed', /const changed = day !== S\.day;/.test(goDay)
+    && goDay.indexOf('const changed') < goDay.indexOf('S.day = day'));
 
   // Nothing else in the shell markup may be a live region wrapped around
   // content that is re-rendered on save.

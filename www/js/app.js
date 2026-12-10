@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { initNet, sb, onSyncState, outboxCount, droppedWrites, ackDropped, flush } from './net.js';
 import { S, onChange, loadFromCache, syncNow, startRealtime, notify, savePrefs } from './state.js';
-import { setLang, currentLang, t } from './i18n.js';
+import { setLang, currentLang, t, dateLabel } from './i18n.js';
 import { currentSession, onAuthChange, signIn, signUp, resetPassword, usernameAvailable, ensureProfile, signInWithProvider } from './auth.js';
 import { loadWorkspace } from './org.js';
 import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, readForm, $ , closeSheet} from './ui.js';
@@ -19,7 +19,7 @@ import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, goog
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
 import './search.js';
-import { debounce, esc, todayISO, localDay, announce } from './util.js';
+import { debounce, esc, todayISO, localDay, announce, moveFocus } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -258,7 +258,7 @@ function renderShell() {
       </nav>
       <div class="main-col">
         <div class="topbar">
-          <h1 id="routeTitle"></h1>
+          <h1 id="routeTitle" tabindex="-1"></h1>
           <button class="icon-btn topbar-search" data-act="openSearch" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
           <span class="sync-pill${S.guest ? ' guest' : ''}" id="syncPill"><i class="dot"></i><span id="syncLabel">${S.guest ? t('app.guest') : t('app.synced')}</span></span>
         </div>
@@ -283,7 +283,7 @@ function renderShell() {
 
 let currentView = null;
 
-function renderRoute(dir = 0, sameRoute = false) {
+function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   const view = VIEWS[S.route];
   if (!view) return;
   const host = $('#routeHost');
@@ -297,7 +297,14 @@ function renderRoute(dir = 0, sameRoute = false) {
   // Speak the destination on navigation only. A same-route repaint follows
   // every save, and the old aria-live on #routeHost read the whole screen
   // back after each one.
-  if (!sameRoute) announce(title);
+  //
+  // A user-driven navigation (go(), takeFocus) also moves focus to the new
+  // heading. Focus used to stay on the tab button, so a keyboard or switch
+  // user had to walk the whole tab bar again to reach the screen. A focused
+  // heading is spoken by the screen reader, so the live region is the
+  // fallback, not an addition. Boot passes takeFocus=false: grabbing focus on
+  // launch would skip the skip link.
+  if (!sameRoute && !(takeFocus && moveFocus($('#routeTitle')))) announce(title);
   $$tabsSync();
   hydrateImages(host);
   view.onMount?.(host);
@@ -311,7 +318,7 @@ function go(route) {
   if (route === S.route) return;
   const dir = NAV.findIndex(n => n[0] === route) > NAV.findIndex(n => n[0] === S.route) ? 1 : -1;
   S.route = route;
-  renderRoute(dir);
+  renderRoute(dir, false, true);
 }
 
 function applyTheme() {
@@ -472,10 +479,16 @@ window.cadenceGoRoute = go;
 // you are already on used to set S.day and then never repaint — tapping a
 // search result for another day while already on Today changed nothing on
 // screen. Only delegate to go() for an actual route change.
+// The repaint for a new day is a same-route render, which (rightly) says
+// nothing, so the day change itself is spoken: picking a day-strip chip or a
+// search result on another day was otherwise silent to a screen reader. On a
+// route change this lands after the heading, as "Today ... Friday, December 18".
 window.cadenceGoDay = (day, route) => {
+  const changed = day !== S.day;
   S.day = day;
   if (route && route !== S.route) go(route);
   else renderRoute(0, true);
+  if (changed) announce(dateLabel(day, { weekday: 'long', month: 'long', day: 'numeric' }));
 };
 window.cadenceRerender = () => renderRoute(0, true);
 // A language change has to re-render the SHELL too. The tab bar, the sidebar
