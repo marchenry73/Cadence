@@ -94,6 +94,8 @@ export default {
   'msg.queued': 'Auf diesem Gerät gespeichert. Wird synchronisiert, sobald du online bist.',
   'msg.imageTooBig': 'Das Bild ist größer als 5 MB',
   'msg.badImage': 'Nur JPEG-, PNG-, WebP- oder HEIC-Bilder',
+  'msg.imageHeic': 'Dieses Gerät kann keine HEIC-Fotos öffnen. Wähle stattdessen ein JPEG oder PNG.',
+  'msg.imageOffline': 'Zum Hinzufügen eines Bildes brauchst du eine Verbindung. Versuch es wieder, wenn du online bist.',
   'msg.confirmDelete': 'Das löschen?', 'msg.somethingWrong': 'Etwas ist schiefgelaufen',
 
   'app.yesterday': 'Gestern', 'app.skip': 'Zum Inhalt springen',

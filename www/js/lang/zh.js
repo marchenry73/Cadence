@@ -94,6 +94,8 @@ export default {
   'msg.queued': '已保存在本设备，联网后会自动同步。',
   'msg.imageTooBig': '图片超过 5 MB',
   'msg.badImage': '仅支持 JPEG、PNG、WebP 或 HEIC 图片',
+  'msg.imageHeic': '此设备无法打开 HEIC 照片。请改选 JPEG 或 PNG。',
+  'msg.imageOffline': '添加图片需要网络连接。请在恢复联网后重试。',
   'msg.confirmDelete': '要删除吗？', 'msg.somethingWrong': '出错了',
 
   'app.yesterday': '昨天', 'app.skip': '跳到内容',

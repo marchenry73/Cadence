@@ -94,6 +94,8 @@ export default {
   'msg.queued': 'Salvo neste dispositivo. Vai sincronizar quando você voltar a ficar online.',
   'msg.imageTooBig': 'Essa imagem passa de 5 MB',
   'msg.badImage': 'Somente imagens JPEG, PNG, WebP ou HEIC',
+  'msg.imageHeic': 'Este dispositivo não abre fotos HEIC. Escolha uma JPEG ou PNG.',
+  'msg.imageOffline': 'Adicionar uma imagem precisa de conexão. Tente de novo quando estiver online.',
   'msg.confirmDelete': 'Excluir isto?', 'msg.somethingWrong': 'Algo deu errado',
 
   'app.yesterday': 'Ontem', 'app.skip': 'Ir para o conteúdo',

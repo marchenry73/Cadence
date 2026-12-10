@@ -94,6 +94,8 @@ export default {
   'msg.queued': 'حُفظ على هذا الجهاز، وستتم المزامنة عند عودة الاتصال.',
   'msg.imageTooBig': 'حجم الصورة يتجاوز 5 ميغابايت',
   'msg.badImage': 'صور JPEG أو PNG أو WebP أو HEIC فقط',
+  'msg.imageHeic': 'لا يستطيع هذا الجهاز فتح صور HEIC. اختر صورة JPEG أو PNG بدلًا منها.',
+  'msg.imageOffline': 'إضافة صورة تحتاج إلى اتصال. حاول مجددًا عند عودة الاتصال.',
   'msg.confirmDelete': 'حذف هذا؟', 'msg.somethingWrong': 'حدث خطأ ما',
 
   'app.yesterday': 'أمس', 'app.skip': 'انتقل إلى المحتوى',

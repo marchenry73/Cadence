@@ -94,6 +94,8 @@ export default {
   'msg.queued': 'この端末に保存しました。オンラインになると同期します。',
   'msg.imageTooBig': '画像が 5 MB を超えています',
   'msg.badImage': 'JPEG・PNG・WebP・HEIC の画像のみ',
+  'msg.imageHeic': 'この端末では HEIC 写真を開けません。JPEG か PNG を選んでください。',
+  'msg.imageOffline': '画像の追加には接続が必要です。オンラインに戻ってからもう一度お試しください。',
   'msg.confirmDelete': '削除しますか？', 'msg.somethingWrong': '問題が発生しました',
 
   'app.yesterday': '昨日', 'app.skip': 'コンテンツへ移動',

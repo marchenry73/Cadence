@@ -94,6 +94,8 @@ export default {
   'msg.queued': 'Сохранено на этом устройстве. Синхронизируется, когда появится сеть.',
   'msg.imageTooBig': 'Изображение больше 5 МБ',
   'msg.badImage': 'Только JPEG, PNG, WebP или HEIC',
+  'msg.imageHeic': 'Это устройство не открывает фото HEIC. Выберите JPEG или PNG.',
+  'msg.imageOffline': 'Чтобы добавить изображение, нужно подключение. Попробуйте снова, когда будете в сети.',
   'msg.confirmDelete': 'Удалить это?', 'msg.somethingWrong': 'Что-то пошло не так',
 
   'app.yesterday': 'Вчера', 'app.skip': 'Перейти к содержимому',

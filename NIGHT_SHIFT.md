@@ -38,7 +38,9 @@
   screen strangers see, was English-only; it now speaks the visitor's
   language from the app's own packs. Pass 18: approval a fourth time, so
   it fixed the offline-launch-in-English bug instead: a user's language pack
-  now survives a deploy.)
+  now survives a deploy. Pass 19: approval a fifth time. Fixed image upload
+  error handling instead: offline, HEIC and video each get their own message,
+  and removing an image then cancelling no longer deletes the file.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -143,7 +145,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   It works offline only if it was opened online under the current build. It is
   a page strangers open from a link, usually once and online, so this is low
   priority; it would also need the booking RPCs, which are network anyway.
-- [ ] **Image upload: offline and HEIC give "Something went wrong"** (found in
+- [x] **Image upload: offline and HEIC give "Something went wrong"** (found in
   pass 18). `blockImageAdd` in `sheets.js` maps only too-big/bad-type; an
   offline upload gets the generic line instead of "needs a connection".
   `sniff()` accepts HEIC (and anything with `ftyp` at byte 4, which includes
@@ -151,6 +153,27 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   Android WebView, so those fail generically too. Also, `$('#imgSlot')` is
   read after the await, so closing the sheet mid-upload throws, and an upload
   whose sheet is then cancelled leaves an orphaned file in Storage.
+  Fixed in pass 19, with a worse bug found beside it: the ✕ on an image
+  deleted the file from Storage at once, so removing it and then
+  cancelling left the block pointing at a file that no longer existed. Now
+  nothing is deleted until the sheet closes; `imagesToDelete()` in
+  `images.js` decides what goes from what was saved. Offline, HEIC that
+  cannot be decoded, and dropped connections have their own messages. Video
+  brands are refused by the sniff, Save waits for an upload in flight, and
+  an upload that finishes after the sheet closed is deleted.
+  Test: `tools/test-images.js` (43 checks).
+- [ ] **Routines cannot hold an image** (found in pass 19). `occurrencesOn()`
+  gives routine occurrences `image_path: null` and `blockSave` never writes
+  one to `routines`. The image field still shows for "whole routine" scope
+  and on a block being made to repeat, and an image added there is dropped
+  on save. Since pass 19 the file is deleted instead of orphaned, but the
+  user still loses it without being told. Either hide the field in those
+  cases or add `image_path` to routines (a migration).
+- [ ] **Removing an image while offline leaves the file in Storage** (found in
+  pass 19). `deleteImage()` clears the local cache and calls Storage only
+  when `navigator.onLine`. A removal saved offline is never retried, so the
+  file stays in Storage and counts against the user's storage forever. It
+  needs a deletion queue that the outbox flushes.
 - [ ] **Booking page day counts and the confirmation email.** The openings
   count under each day stays in Latin digits while the date beside it uses
   the locale's (Arabic-Indic in ar). The confirmation email the RPC sends,
@@ -297,7 +320,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below. (Passes 16, 17 and 18: still needed approval,
+  real-browser item below. (Passes 16 to 19: still needed approval,
   for both `node tools/phone-check.js` and `npm run check:phone`.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the

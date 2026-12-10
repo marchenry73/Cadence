@@ -25,7 +25,7 @@ export function initNet() {
   return sb;
 }
 
-const isNetworkError = e => {
+export const isNetworkError = e => {
   const m = String(e?.message || e || '').toLowerCase();
   return !navigator.onLine || m.includes('failed to fetch') || m.includes('network')
     || m.includes('timeout') || m.includes('load failed');

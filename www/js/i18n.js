@@ -176,6 +176,8 @@ export const EN = {
   'msg.queued': 'Saved on this device. It will sync when you are back online.',
   'msg.imageTooBig': 'That image is over 5 MB',
   'msg.badImage': 'Only JPEG, PNG, WebP or HEIC images',
+  'msg.imageHeic': 'This device can’t open HEIC photos. Choose a JPEG or PNG instead.',
+  'msg.imageOffline': 'Adding an image needs a connection. Try again when you’re back online.',
   'msg.confirmDelete': 'Delete this?', 'msg.somethingWrong': 'Something went wrong',
   'msg.confirmDeleteSeries': 'Delete this and every other time it repeats?',
   'board.failed': 'Could not load the board just now.',

@@ -1068,3 +1068,83 @@ offline came up in English for anyone not reading English.
   - `node tools/phone-check.js` / `npm run check:phone`.
   - appending to this report with a shell heredoc (I used Edit).
 
+## Pass 19: image upload says what went wrong, and Cancel stops deleting images
+
+The top item is still UI clarity. The 320px harness needed approval for the
+fifth night: `timeout 120 node tools/phone-check.js` was refused. So I took
+the image upload bug that pass 18 logged. While fixing it I found a worse
+bug in the same code: data loss.
+
+- **The data-loss bug:** the ✕ on a block's image deleted the file from
+  Storage straight away. Remove the image, change your mind, tap Cancel,
+  and the block still pointed at the file, which no longer existed. The
+  image was gone from every device.
+- **What changed (`sheets.js`):**
+  - Nothing is deleted from Storage while the editor is open. The block
+    sheet keeps track of the image it opened with and every file it
+    uploaded. When it closes, `onDismiss` asks `imagesToDelete()` (a pure
+    function in `images.js`) what to delete:
+    - **Cancel** deletes only the files uploaded in this session.
+    - **Save** also deletes the original if the row no longer points at it.
+    - **Delete** removes them all.
+  - Save, Delete, Skip, ✕, a tap on the backdrop and Escape all go through
+    `onDismiss`. The three places in `blockSave`/`blockDelete` that deleted
+    images themselves are gone.
+  - Closing the sheet while the picker or upload is open no longer throws.
+    An upload that finishes after the sheet closed is deleted, because
+    nothing will ever point at it.
+  - Save during an upload shows "Uploading…" and waits. Before, it saved
+    without the image and left the file orphaned.
+- **What changed (`images.js`):** each failure has its own message instead of
+  "Something went wrong":
+  - **Offline**, or the connection drops mid-upload: "Adding an image needs
+    a connection…". The type is checked before the connection, so a wrong
+    file is still reported as the wrong file when offline.
+  - **HEIC that this browser cannot decode** (Chrome and the Android WebView;
+    Safari can): "This device can't open HEIC photos. Choose a JPEG or PNG
+    instead."
+  - **Phone videos:** the old sniff took any `ftyp` file as HEIC, which
+    includes MP4 and MOV. It now checks the brand, and a video gets the
+    existing "Only JPEG, PNG, WebP or HEIC images".
+  - A file that will not decode, or a canvas that will not encode, gives
+    the same line.
+  - Once the upload has succeeded, a failed local cache write (private mode,
+    full disk) no longer counts as a failed upload. Before, it threw and
+    the caller dropped a file that was already in Storage.
+  - `net.js` now exports `isNetworkError` so images.js uses the same test.
+- **Strings:** added `msg.imageHeic` and `msg.imageOffline` in English and all
+  nine packs (model-written, like passes 16 and 17). Now 415 keys.
+- **Decisions and assumptions:**
+  - I kept an AVIF-style `mif1` file on the HEIC path. It is decoded first,
+    so it goes through wherever the browser can read it.
+  - A removal saved while offline still leaves the file in Storage. That
+    was already true and is logged.
+  - Routines have no image column, so an image added under "whole routine"
+    is dropped on save. It is now deleted rather than orphaned, but the user
+    is still not told. Logged.
+- **Tests:** new `tools/test-images.js`, 43 checks. It runs the real
+  `images.js` with stubs for `navigator.onLine`, `createImageBitmap`, a canvas
+  and the Supabase client that `initNet()` builds. It covers:
+  - the sniff: JPEG, PNG, WebP, WAV, five HEIF brands, five video brands;
+  - every upload error code, and that nothing is sent when it fails early;
+  - a server refusal is passed through rather than called "offline";
+  - a good upload survives a failed cache write;
+  - eight cases of what a session deletes (cancel, remove then cancel,
+    replace, upload twice, delete);
+  - the `sheets.js` wiring, checked in the source (it imports `ui.js`, which
+    cannot load off-device), and that every error code has an English message.
+  The sniff and cleanup tests run against new functions, so they could not
+  have run against the old code. The old code fails the video, offline and
+  cache-write cases.
+- **Results:** `npm test` 12/12 files pass. `npm run check` 41/41 files
+  parse, and all nine packs are at 100% of 415 keys under `--strict`.
+  **Not tried in a real browser or on a phone**, including a real HEIC
+  photo on Android.
+- **Found (backlog):** routines cannot hold an image. A removal saved offline
+  leaves the file in Storage for good.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - `python` for batch edits (I used Edit);
+  - redirecting test output to `/tmp`.
+  - `tools/test-zz-tmp.js` is still there. Please `git rm` it.
+

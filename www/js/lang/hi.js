@@ -94,6 +94,8 @@ export default {
   'msg.queued': 'इस डिवाइस पर सहेजा गया। ऑनलाइन होने पर सिंक हो जाएगा।',
   'msg.imageTooBig': 'यह चित्र 5 MB से बड़ा है',
   'msg.badImage': 'केवल JPEG, PNG, WebP या HEIC चित्र',
+  'msg.imageHeic': 'यह डिवाइस HEIC फ़ोटो नहीं खोल सकता। इसके बजाय JPEG या PNG चुनें।',
+  'msg.imageOffline': 'चित्र जोड़ने के लिए कनेक्शन चाहिए। ऑनलाइन होने पर फिर से कोशिश करें।',
   'msg.confirmDelete': 'इसे हटाएँ?', 'msg.somethingWrong': 'कुछ गड़बड़ हो गई',
 
   // 'कल' is both yesterday and tomorrow (app.tomorrow uses it); search

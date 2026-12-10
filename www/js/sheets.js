@@ -5,7 +5,7 @@ import { CATEGORY_COLORS } from './config.js';
 import { t, dateLabel, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, todayISO, addDays, clamp } from './util.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked } from './ui.js';
-import { uploadImage, deleteImage, pickFile, hydrateImages } from './images.js';
+import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete } from './images.js';
 import { startTimer } from './timer.js';
 import { suggestTimes } from './suggest.js';
 
@@ -50,6 +50,11 @@ export function openBlockSheet(opts = {}) {
       ? (S.routines.find(r => r.id === occ.routine_id)?.days || [])
       : []).slice(),
     image_path: occ?.image_path || null,
+    // Image bookkeeping for this session; see imagesToDelete() in images.js.
+    // Nothing is deleted from Storage until the sheet closes and it is known
+    // whether the edit was saved.
+    origImage: occ?.image_path || null,
+    uploads: [],
     start: occ ? occ.start : (opts.start ?? 540),
     end: occ ? occ.end : (opts.end ?? (opts.start ?? 540) + 60),
     title: occ?.title || opts.title || '',
@@ -60,6 +65,7 @@ export function openBlockSheet(opts = {}) {
   };
 
   const isRoutine = draft.kind === 'routine';
+  const session = draft;
   openSheet({
     title: occ ? t('block.edit') : t('block.new'),
     body: `
@@ -106,9 +112,23 @@ export function openBlockSheet(opts = {}) {
       const check = () => showClash(root);
       root.querySelectorAll('input[name=start],input[name=end]').forEach(n => n.addEventListener('change', check));
       check();
+    },
+    // Every close, saved or not: Save, Delete, Skip, the close button, a
+    // scrim tap and Escape all come through here.
+    onDismiss: () => {
+      session.closed = true;
+      imagesToDelete({
+        orig: session.origImage, uploads: session.uploads, kept: session.kept, saved: session.saved
+      }).forEach(p => deleteImage(p));
     }
   });
 }
+
+const IMAGE_ERRORS = {
+  'too-big': 'msg.imageTooBig', 'bad-type': 'msg.badImage',
+  heic: 'msg.imageHeic', offline: 'msg.imageOffline'
+};
+const imageErrorText = e => t(IMAGE_ERRORS[e?.message] || 'msg.somethingWrong');
 
 const imageSlot = path => path
   ? `<div class="img-preview"><img data-img="${esc(path)}" alt="">
@@ -400,28 +420,38 @@ export const sheetActions = {
 
   blockImageAdd: async () => {
     if (guestBlocked()) return;
+    // This sheet's own draft. The sheet can close while the picker is open
+    // or the upload is in flight, and `draft` may belong to another by then.
+    const d = draft;
+    if (d.uploading) return;
     const file = await pickFile();
-    if (!file) return;
+    if (!file || d.closed) return;
     const slot = $('#imgSlot');
+    d.uploading = true;
     slot.innerHTML = `<div class="img-empty">${esc(t('block.uploading'))}…</div>`;
     try {
-      draft.image_path = await uploadImage(file);
-      slot.innerHTML = imageSlot(draft.image_path);
+      const path = await uploadImage(file);
+      // Closed mid-upload: nothing will ever point at this file.
+      if (d.closed) { deleteImage(path); return; }
+      d.uploads.push(path);
+      d.image_path = path;
+      slot.innerHTML = imageSlot(path);
       hydrateImages(slot);
       haptic('success');
     } catch (e) {
+      if (d.closed) return;
       slot.innerHTML = imageSlot(null);
-      toast(e.message === 'too-big' ? t('msg.imageTooBig')
-        : e.message === 'bad-type' ? t('msg.badImage')
-        : t('msg.somethingWrong'), 'warn');
+      toast(imageErrorText(e), 'warn');
+    } finally {
+      d.uploading = false;
     }
   },
 
-  blockImageRemove: async () => {
-    const path = draft.image_path;
+  // Only the draft changes. The file goes when the sheet closes, and only if
+  // the edit was saved (or it was uploaded here and never kept).
+  blockImageRemove: () => {
     draft.image_path = null;
     $('#imgSlot').innerHTML = imageSlot(null);
-    if (path) deleteImage(path);
   },
 
   repeatDay: (d, node) => {
@@ -437,6 +467,8 @@ export const sheetActions = {
     haptic('light');
   },
   blockSave: () => {
+    // Saving now would drop the image being uploaded, silently.
+    if (draft.uploading) { toast(t('block.uploading') + '…'); return; }
     const f = readForm();
     const title = (f.title || '').trim();
     if (!title) { toast(t('block.title'), 'warn'); return; }
@@ -462,6 +494,9 @@ export const sheetActions = {
     };
 
     const repeats = draft.days.length > 0;
+    // The image the saved row ends up pointing at. Routines carry no image,
+    // so every branch that saves a routine or removes the event keeps none.
+    let kept = null;
 
     if (draft.kind === 'routine' && draft.scope === 'series') {
       // Clearing every day would orphan the routine - it would exist and
@@ -474,6 +509,7 @@ export const sheetActions = {
       save('events', {
         ...patch, day: draft.day, routine_id: draft.routine_id, image_path: draft.image_path || null
       });
+      kept = draft.image_path;
     } else if (repeats && draft.routine_id) {
       // This event exists to override a routine on one day, so it is part
       // of that series. Converting it into a SECOND routine deletes the
@@ -488,7 +524,6 @@ export const sheetActions = {
       // two overlapping copies behind.
       save('routines', { id: draft.routine_id, ...patch, days: draft.days.slice() });
       remove('events', draft.id);
-      if (draft.image_path) deleteImage(draft.image_path);
     } else if (repeats) {
       // Days chosen on a one-off: this becomes a routine. An event being
       // converted gives up its row, because leaving it behind would draw the
@@ -496,16 +531,16 @@ export const sheetActions = {
       // occurrence, which occurrencesOn() only suppresses when the event
       // points at the routine it is overriding.
       save('routines', { ...patch, days: draft.days.slice(), skip_dates: [] });
-      if (draft.id) {
-        remove('events', draft.id);
-        if (draft.image_path) deleteImage(draft.image_path);
-      }
+      if (draft.id) remove('events', draft.id);
     } else {
       save('events', {
         id: draft.id, ...patch, day: draft.day,
         routine_id: draft.routine_id || null, image_path: draft.image_path || null
       });
+      kept = draft.image_path;
     }
+    draft.saved = true;
+    draft.kept = kept || null;
     awardPlanAhead(draft.day);
     haptic('success');
     closeSheet();
@@ -526,6 +561,10 @@ export const sheetActions = {
       message: series ? t('msg.confirmDeleteSeries') : t('msg.confirmDelete')
     });
     if (!ok) return;
+    // No branch below leaves a row pointing at an image from this editor
+    // (a routine's own occurrence never has one), so closing deletes them.
+    draft.saved = true;
+    draft.kept = null;
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
@@ -537,7 +576,6 @@ export const sheetActions = {
       if (r) save('routines', { id: r.id, skip_dates: [...(r.skip_dates || []), draft.day] });
     } else if (draft.id) {
       remove('events', draft.id);
-      if (draft.image_path) deleteImage(draft.image_path);
     }
     toast(t('msg.deleted'));
   },
