@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Cadence - plan your day, see your week",
   "scripts": {
+    "test": "node tools/run-tests.js",
+    "check": "node tools/check-syntax.js && node tools/check-i18n.js",
+    "check:i18n": "node tools/check-i18n.js --strict",
     "sync": "npx cap sync",
     "open:ios": "npx cap open ios",
     "open:android": "npx cap open android"

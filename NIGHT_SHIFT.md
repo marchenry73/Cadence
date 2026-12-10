@@ -7,7 +7,9 @@
 
 ## Priority Queue
 - [x] Scan the entire project (README, TODOs, open bugs, UI/UX, tests, build config) and populate Discovered Backlog with the top 10 highest-impact fixes/improvements.
-- [ ] Fix any failing builds, lint warnings, broken links, or failing tests.
+- [x] Fix any failing builds, lint warnings, broken links, or failing tests.
+  (Pass 2: there was no way to run any of them. Added `npm test` / `npm run check`;
+  both tests and all 41 shipped scripts pass. Untranslated strings remain, below.)
 - [ ] Improve UI clarity, layout, mobile responsiveness, and error handling.
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
@@ -45,9 +47,18 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   'Search' aria-label, and the streak toast. In `search.js`: 'Done'/'Task'. In
   `view.settings.js`: 'Support'/'Customer'/'Sent'. Add keys to EN and run
   `tools/check-i18n.js`.
-- [ ] **No `npm test`.** `tools/test-*.js` are run by nobody. Add a `test` script that
-  discovers `tools/test-*.js` (not a fixed list), plus a `check` script that
-  runs `node --check` on `www/js/*.js` and `check-i18n.js --strict`.
+- [x] **No `npm test`.** `tools/test-*.js` are run by nobody. Added `npm test`
+  (`tools/run-tests.js`, discovers `tools/test-*.js`, fails on zero files) and
+  `npm run check` (`tools/check-syntax.js` parses every file under `www/js` plus
+  `sw.js`, then reports i18n gaps). `npm run check:i18n` is the strict gate.
+- [ ] **91 UI strings are English in all 9 language packs** (each pack is 66%
+  complete: review/points screens, Google-sync pause notices, guest mode, the
+  focus timer, the coach lines). `npm run check:i18n` lists them. Translate them,
+  then make `check` use `--strict` so the gap cannot reopen.
+- [ ] **No test covers the points/streak maths in `gamify.js` / `state.js`.**
+  Pass 1 changed how they bucket days and only `localDay()` itself is tested.
+  Import them the way `test-gcal-filter.js` imports `google.js` and assert a
+  streak across an evening completion.
 - [ ] **README is a stale KingdomOS template.** It says to name the project `kingdomos`
   and to edit `YOUR_SUPABASE_URL` in `www/app.js`, which doesn't exist (config
   lives in `www/js/config.js`). Rewrite it around the real layout and DEPLOY.md.
