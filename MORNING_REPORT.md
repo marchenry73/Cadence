@@ -728,3 +728,74 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and not committed.
   Please delete it.
 
+## Pass 14: the public booking page stops failing silently
+
+`www/book.html` is the one page strangers see: someone's booking link. It had
+never been touched, and every failure on it was either silent or wrong.
+
+- **What was broken, and is now fixed:**
+  - **SDK blocked or offline:** `supabase.createClient` threw at the top of
+    the script, so the page sat on "Loading…" forever. It now shows "Couldn't
+    load this page" with Try again, which reloads the page.
+  - **Network error fetching the link:** it said "Link not found", which
+    tells the visitor the link is dead. Now a network error is "Couldn't load
+    this page · Nothing has been booked" with Try again (no reload needed).
+    "Link not found" is kept for an actually empty result, with no pointless
+    retry button.
+  - **Booked-times call failed:** the error was ignored, so already-booked
+    times showed as open. The visitor found out only when the booking was
+    refused. Now a failure of either call is a failed load. The two calls also
+    run in parallel, one round trip instead of two.
+  - **"That slot was just taken" / "That time is too soon":** these were shown
+    raw under the form, with the dead slot still selected. Now the booked times
+    are re-fetched, the selection clears, and a plain notice above the times
+    says what happened. The taken time is gone from the list.
+  - **Network failure while booking:** it showed "TypeError: Failed to fetch".
+    Now it says "Couldn't reach the server…", what the visitor typed is kept,
+    and the button works again. A thrown rejection is handled the same way, so
+    the button can no longer get stuck disabled.
+  - **SDK URL:** the page now loads the same URL as `index.html`, so the
+    service worker's SDK cache covers it (backlog item).
+- **Keyboard and screen reader:**
+  - Time slots were `<div onclick>`, unreachable by keyboard. They are now
+    buttons with `aria-pressed`. Day buttons also have `aria-pressed` and say
+    "Monday, December 14: 5 openings".
+  - Every repaint used to drop focus on `<body>`. Focus now returns to the
+    pressed day or slot. Error cards and the confirmation focus their heading.
+    Validation focuses the bad field and sets `aria-invalid`.
+  - Labels are tied to their fields. Name and email have `autocomplete`. The
+    form is a real `<form>`, so Enter submits.
+- **Phone layout:** at 520px and below, fields are 16px (iOS no longer zooms
+  in on focus) and the padding is smaller. Picking a slot scrolls the form
+  into view. Buttons get a visible focus ring.
+- **Smaller calls:**
+  - Email validation now needs `x@y.z`. It used to accept anything containing an @.
+  - The blurb line no longer starts with a stray " · " when there is no blurb.
+  - The new notice uses #A63D1C, not `--warn`. By hand I make it about 6:1
+    against its tint, where `--warn` is about 3.4:1. The node one-liner to
+    confirm that needed approval, so it was not run. The existing `.msg.err`
+    under the form still uses `--warn`, which was out of scope.
+- **Found, not fixable tonight (backlog):**
+  - **Slots ignore the host's time zone.** They are computed in the visitor's
+    zone from the host's local routine times, so a visitor in another zone is
+    offered times shifted by the difference. Fixing it needs a `tz` column, which
+    is a migration.
+  - **The booking page is English-only.**
+- **Tests:**
+  - New `tools/test-book.js` (45 checks). It runs the page's real inline
+    script in a vm, against a fake DOM and a scripted supabase client whose
+    `rpc()` returns a thenable with no `.catch()`, like postgrest-js. It covers
+    each failure above, keyboard focus, validation and the success path.
+  - **Mutation check:** I dropped the booked-times error check. Exactly
+    "does not render times it cannot vouch for" failed. With the check restored,
+    everything passed.
+  - `npm test`: 10/10 files pass.
+  - `npm run check`: 41/41 files parse. The i18n gap is unchanged at 90 keys.
+  - **Not tried in a real browser or on a phone,** and no live booking was
+    made (that would write to the live Supabase project).
+- **Permissions:** running `node tools/test-book.js` on its own, writing a
+  log file and a `sed -i` all needed approval. I used `npm test` and the Edit
+  tool instead.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked, not committed, and
+  still needs deleting.
+

@@ -22,7 +22,11 @@
   for the Ideal-self editor, Review's ideal card, onboarding chrome, the block
   sheet's goal/protect rows, the Goals/Tasks empty states and quick-add.
   Pass 13: Settings and the nav landmarks, so every screen's chrome is now
-  translated; the customer's own ticket no longer shows operator tools.)
+  translated; the customer's own ticket no longer shows operator tools.
+  Pass 14: the public booking page `book.html`, which strangers see, had no
+  error handling at all. It now handles a missing SDK, network failure versus
+  "not found", stale slots, keyboard use, focus and phone layout. The app's
+  own screens are still not checked on a narrow phone.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -80,9 +84,28 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   `integrity=` attribute. Pin an exact version, add SRI, and update `SDK_URL` in
   `sw.js` in the same change (`tools/test-sw.js` fails if the two drift). Better
   still, vendor it under `www/vendor/` and drop the CDN; needs network to fetch once.
-- [ ] **`www/book.html` loads a different SDK URL** (`supabase-js@2`, no path), which
+- [x] **`www/book.html` loads a different SDK URL** (`supabase-js@2`, no path), which
   the service worker does not cache, so the booking page cannot open offline.
-  Point it at the same URL as `index.html`.
+  Fixed in pass 14, with the rest of that page's error handling (below).
+- [x] **The booking page failed silently or wrongly (pass 14).** If the SDK
+  was blocked, the page stayed on "Loading…" forever. A network error was
+  reported as "Link not found". A failed booked-times call was ignored, so
+  taken times showed as open. "That slot was just taken" was shown raw, with
+  the dead slot still selected. Slots were `<div onclick>`, and labels were
+  not tied to their fields. Every one of these is fixed. Test: `tools/test-book.js`.
+- [ ] **Booking slots ignore the host's time zone.** `book.html` computes
+  slots in the VISITOR's local time from the host's local routine times
+  (`busyOn()` uses `new Date()`/`getDay()` of the visitor). A visitor in
+  Vancouver booking a Toronto host sees the host's 9am as their own 9am. The
+  booking is then stored three hours off from the free time it was computed
+  against. `public_booking_link` returns no time zone. The fix needs a `tz`
+  column on `booking_links` (or the host's profile), filled by the app, and the
+  page converting with `Intl`. That is a migration, so it is not a night-shift job.
+  Same-zone visitors (most of them, today) are unaffected.
+- [ ] **The booking page is English-only.** It has its own inline script and
+  does not load `i18n.js`. Visitors are strangers whose language is unknown,
+  so `navigator.language` should drive it. That means sharing the packs
+  with a page that is not the app.
 - [x] **Hardcoded English outside i18n.** In `app.js`: 'Check your email', 'Check
   your email to confirm…', 'Continue with Google', 'or', 'Skip to content', the
   'Search' aria-label, and the streak toast. In `search.js`: 'Done'/'Task'. In
