@@ -223,17 +223,46 @@ export function findByKey(key, candidates) {
   if (!key) return null;
   let hit = null;
   for (const el of candidates || []) {
-    let same;
-    if (key.id) same = el.id === key.id;
-    else {
-      if (el.id || el.tagName !== key.tag) continue;
-      const d = stableData(el);
-      const ks = Object.keys(d);
-      same = ks.length === Object.keys(key.data).length && ks.every(k => d[k] === key.data[k]);
-    }
-    if (!same) continue;
+    if (!matchesKey(key, el)) continue;
     if (hit) return null;
     hit = el;
   }
   return hit;
+}
+
+export function matchesKey(key, el) {
+  if (!key || !el) return false;
+  if (key.id) return el.id === key.id;
+  if (el.id || el.tagName !== key.tag) return false;
+  const d = stableData(el);
+  const ks = Object.keys(d);
+  return ks.length === Object.keys(key.data).length && ks.every(k => d[k] === key.data[k]);
+}
+
+// Where focus should go if the focused row disappears: the next row of the
+// same kind, then the previous one. Read BEFORE the repaint, while the list
+// order still includes the row being deleted - afterwards there is no way to
+// tell where it was. "Same kind" is the same tag and data-act, so a deleted
+// task's open button hands over to the next task's open button, never to a
+// tick or a tab. Controls with an id are one-offs, not rows: no siblings.
+export function siblingKeys(el, candidates) {
+  const own = focusKey(el);
+  if (!own || own.id) return [];
+  const rows = [...(candidates || [])].filter(c =>
+    !c.id && c.tagName === own.tag && stableData(c).act === own.data.act);
+  const i = rows.indexOf(el);
+  if (i < 0) return [];
+  const pick = list => {
+    const c = list.find(r => !matchesKey(own, r));
+    return c ? focusKey(c) : null;
+  };
+  return [pick(rows.slice(i + 1)), pick(rows.slice(0, i).reverse())].filter(Boolean);
+}
+
+// True when nothing meaningful holds focus: it fell to <body> because the
+// focused node was rebuilt or removed. Anything else was put there on purpose
+// and must be left alone.
+export function focusLost(doc = typeof document === 'undefined' ? null : document) {
+  const a = doc?.activeElement;
+  return !a || a === doc.body || a.isConnected === false;
 }

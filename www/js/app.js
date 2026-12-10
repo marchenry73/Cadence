@@ -19,7 +19,7 @@ import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, goog
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
 import './search.js';
-import { debounce, esc, todayISO, localDay, announce, moveFocus, focusKey } from './util.js';
+import { debounce, esc, todayISO, localDay, announce, moveFocus, focusKey, matchesKey, siblingKeys, focusLost } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -295,6 +295,9 @@ function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   // Remember what was focused and find its rebuilt twin afterwards.
   const active = sameRoute ? document.activeElement : null;
   const refocus = active && host.contains(active) ? focusKey(active) : null;
+  // If the save deleted that row there is no twin to find, so note now -
+  // while the deleted row is still in the list - who its neighbours are.
+  const neighbours = refocus ? siblingKeys(active, host.querySelectorAll('[id],[data-act]')) : [];
   if (sameRoute) host.innerHTML = html;
   else swapScreen(host, html, dir);
   currentView = view;
@@ -314,8 +317,22 @@ function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   $$tabsSync();
   hydrateImages(host);
   view.onMount?.(host);
-  // After onMount, which may focus something itself; that wins.
-  if (refocus && !host.contains(document.activeElement)) refocusByKey(refocus, host);
+  // After onMount, which may focus something itself; that wins. So does a
+  // sheet that opened in the meantime: only focus that was lost is restored.
+  if (refocus && focusLost()) restoreFocus(host, refocus, neighbours);
+}
+
+// The rebuilt twin if there is one. If the row is GONE (deleted, or moved out
+// of this list), the next row, then the previous, then the screen heading -
+// anything but <body>, where a keyboard user starts again from the top. A row
+// that still exists but cannot take focus (ambiguous, inert, a text field on
+// touch) is left alone rather than swapped for a neighbour.
+function restoreFocus(host, key, neighbours) {
+  if (refocusByKey(key, host)) return;
+  const all = [...host.querySelectorAll('[id],[data-act]')];
+  if (all.some(el => matchesKey(key, el))) return;
+  if (neighbours.some(k => refocusByKey(k, host))) return;
+  moveFocus($('#routeTitle'));
 }
 
 function $$tabsSync() {

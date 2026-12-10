@@ -15,7 +15,8 @@
   the offline cold launch that caused it is fixed. Layout/responsiveness not yet
   touched, so left open. Pass 7: focus moves to the new screen's heading on
   navigation, and day changes are spoken. Pass 8: closing a sheet and the
-  repaint after a save no longer drop keyboard focus to `<body>`.)
+  repaint after a save no longer drop keyboard focus to `<body>`. Pass 9:
+  deleting a row hands focus to the next row, not `<body>`.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -118,11 +119,21 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   bug: every save's same-route repaint (`renderRoute(0, true)`) rebuilt the
   screen and dropped focus too. Both find the rebuilt control through
   `focusKey()`/`findByKey()` in `util.js`. Test: `tools/test-focus-return.js`.
-- [ ] **Deleting a row leaves focus nowhere.** After a delete there is no
-  rebuilt twin to return to, so focus still falls to `<body>`. The usual
-  pattern is to focus the next row (or previous, or the list heading). Needs
-  the list order at the time of the delete, so it belongs in the view, not in
-  the generic helper.
+- [x] **Deleting a row leaves focus nowhere.** Fixed in pass 9, generically
+  rather than per view: before a same-route repaint `renderRoute` records the
+  focused row's neighbours of the same kind (`siblingKeys()` in `util.js`, same
+  tag and `data-act`). If the row is gone afterwards, focus goes to the next
+  row, then the previous, then the screen heading. A row that still exists but
+  can't take focus is left alone. Restoring now also requires focus to be
+  actually lost (`focusLost()`), so a sheet that opened meanwhile keeps it.
+  Test: `tools/test-focus-return.js`.
+- [ ] **Watch: controls whose `data-*` changes with state.** Focus restore
+  identifies a control by `data-act` plus its `data-*`. A control that put
+  its state in a data attribute (say `data-on="1"` flipping to `"0"`) would
+  now count as "gone" and hand focus to a neighbour. None exists today
+  (pass 9 searched for conditional `data-*` on `data-act` controls; only
+  onboarding and support have them, and they're outside route lists). Put
+  state in `aria-pressed`/`class`, not in `data-*`.
 - [ ] **No real-browser check of any of the focus work (passes 6 to 8).**
   Everything is tested against fakes and source shape. (Pass 8 reads the
   opener before setting `inert`, which is right whether or not the browser

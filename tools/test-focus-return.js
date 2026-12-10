@@ -104,9 +104,69 @@ const el = (tag, data = {}, id = '') => ({ tagName: tag, id, dataset: { ...data 
   check('a same-route repaint remembers the focused control', /const refocus = active && host\.contains\(active\) \? focusKey\(active\)/.test(route));
   check('...read before the markup is replaced', route.indexOf('focusKey(active)') < route.indexOf('host.innerHTML = html'));
   check('...restored after onMount, unless onMount focused something',
-    route.indexOf('refocusByKey(refocus, host)') > route.indexOf('view.onMount')
-    && /if \(refocus && !host\.contains\(document\.activeElement\)\)/.test(route));
+    route.indexOf('restoreFocus(host, refocus, neighbours)') > route.indexOf('view.onMount')
+    && /if \(refocus && focusLost\(\)\)/.test(route));
   check('only a same-route repaint does this (navigation focuses the heading)', /const active = sameRoute \?/.test(route));
+  check('neighbours are read before the markup is replaced (the deleted row is still in the list)',
+    route.indexOf('siblingKeys(active') > -1 && route.indexOf('siblingKeys(active') < route.indexOf('host.innerHTML = html'));
+  const restore = app.slice(app.indexOf('function restoreFocus'), app.indexOf('function $$tabsSync'));
+  const at = s => restore.indexOf(s);
+  check('restoreFocus tries the twin, then checks the row is gone, then neighbours, then the heading',
+    at('refocusByKey(key, host)') > -1
+    && at('refocusByKey(key, host)') < at('matchesKey(key, el)')
+    && at('matchesKey(key, el)') < at('neighbours.some')
+    && at('neighbours.some') < at("moveFocus($('#routeTitle'))"));
+
+  // ---- after a delete: the neighbours
+  {
+    const { siblingKeys, matchesKey, focusLost } = await import(pathToFileURL(path.join(root, 'js', 'util.js')).href);
+    const t = id => el('BUTTON', { act: 'editTask', id });
+    const tick = id => el('BUTTON', { act: 'toggleTask', id });
+    // The tick buttons sit between the rows, as they do on screen.
+    const list = [el('BUTTON', {}, 'routeSearch'), tick('a'), t('a'), tick('b'), t('b'), tick('c'), t('c')];
+    const keys = k => JSON.stringify(k.map(x => x.data.id));
+    check('a middle row hands over to the next row, then the previous', keys(siblingKeys(list[4], list)) === '["c","a"]');
+    check('the last row has only the previous', keys(siblingKeys(list[6], list)) === '["b"]');
+    check('the first row has only the next', keys(siblingKeys(list[2], list)) === '["b"]');
+    check('neighbours are the same kind of control (an open button never hands over to a tick)',
+      siblingKeys(list[4], list).every(k => k.data.act === 'editTask'));
+    check('the only row has no neighbours', siblingKeys(list[2], [list[1], list[2]]).length === 0);
+    check('a control with an id is not a row', siblingKeys(list[0], list).length === 0);
+    check('an element not in the list has no neighbours', siblingKeys(t('z'), list).length === 0);
+    check('no element, no neighbours', siblingKeys(null, list).length === 0);
+    // A duplicate of the focused row (same key) would hand focus to... itself,
+    // which no longer exists after the delete. Skip past it.
+    const dup = [t('a'), t('b'), t('b'), t('c')];
+    check('a duplicate of the deleted row is skipped', keys(siblingKeys(dup[1], dup)) === '["c","a"]');
+    // The tag is part of "same kind", as it is part of the key.
+    const mixed = [el('DIV', { act: 'openBlock', key: 'k1' }), el('BUTTON', { act: 'openBlock', key: 'k2' }),
+      el('DIV', { act: 'openBlock', key: 'k3' })];
+    check('a different tag is not a sibling', JSON.stringify(siblingKeys(mixed[0], mixed).map(k => k.data.key)) === '["k3"]');
+    // Drag stamps do not count toward identity here either.
+    const dragged = [el('DIV', { act: 'openBlock', key: 'k1', justDragged: '1' }), el('DIV', { act: 'openBlock', key: 'k2' })];
+    check('a drag-stamped row still finds its neighbour', JSON.stringify(siblingKeys(dragged[0], dragged)) === '[{"tag":"DIV","data":{"act":"openBlock","key":"k2"}}]');
+
+    // What the repaint does with them, end to end on the pure parts: the
+    // deleted row is gone from the rebuilt list, its next neighbour is there.
+    const before = [t('a'), t('b'), t('c')];
+    const nb = siblingKeys(before[1], before);
+    const after = [t('a'), t('c')];
+    check('after the delete, the row is gone', !after.some(x => matchesKey(focusKey(before[1]), x)));
+    check('...and focus goes to the row that took its place', findByKey(nb[0], after) === after[1]);
+    const afterLast = [t('a')];
+    check('...or, if it was last, the one before it',
+      findByKey(nb[0], afterLast) === null && findByKey(nb[1], afterLast) === afterLast[0]);
+
+    check('matchesKey: no key, no match', matchesKey(null, t('a')) === false);
+    check('matchesKey: no element, no match', matchesKey(focusKey(t('a')), null) === false);
+
+    const body = {};
+    check('focus on <body> is lost', focusLost({ activeElement: body, body }) === true);
+    check('focus on a detached node is lost', focusLost({ activeElement: { isConnected: false }, body }) === true);
+    check('no active element is lost', focusLost({ activeElement: null, body }) === true);
+    check('focus on a live control is not lost (a sheet opened meanwhile keeps it)',
+      focusLost({ activeElement: { isConnected: true }, body }) === false);
+  }
 
   if (failed) { console.error(`\n${failed} failed`); process.exit(1); }
   console.log('\nall focus-return checks passed');
