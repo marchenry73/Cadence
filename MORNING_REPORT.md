@@ -584,3 +584,72 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and excluded from
   the commit. Please delete it.
 
+## Pass 12: the screens stop being English in other languages
+
+- **Why this item:** the open queue item "UI clarity …" still can't have its
+  layout checked headless. Pass 10 left a backlog list of hardcoded English
+  in the screens themselves. Users who picked another language saw these
+  every day, so it was the most visible gap left.
+- **What changed:** 42 new keys, translated in all 9 packs.
+  - Ideal-self editor (`ideal.js`): title, intro, field labels, placeholders,
+    "h / week", the Morning/Afternoon/Evening/Any time buttons, the toasts,
+    and Cancel/Save. `PARTS` is now a plain list of keys, and its labels come
+    from `t('ideal.part.' + key)`.
+  - Review's ideal card (`view.review.js`): the empty-state text, both
+    buttons and the "review logged" toast.
+    - The per-area line used to be "73% of the deep work you said you wanted
+      · you wanted it in the morning". It lower-cased the category name and
+      printed the raw `morning` key.
+    - It is now "73% of the hours you wanted for Deep work · Preferred time:
+      Morning". That is one sentence with slots, so translators can reorder it.
+  - Onboarding chrome (`onboarding.js`): titles, the intro, Skip / Show
+    ideas, and both toasts.
+  - Block sheet (`sheets.js`): the "Serves which goal?" field and its hint,
+    "Protect this time" and its hint, and the "no free slot" toast.
+  - Calendar: the month arrows now use the existing `cal.prevMonth` and
+    `cal.nextMonth` keys.
+  - Empty states on Goals and Tasks, the milestone hint, and the quick-add
+    aria-label and hint toast.
+- **Bug found on the way: the support form lost its message.** Pass 10
+  defined `sup.sent` a second time, as 'Sent'. A JS object keeps the last
+  value, so "Sent. We read every one of these." had become "Sent" in
+  English and in all nine packs. I removed the duplicates.
+- **Design calls (assumptions):**
+  - **Quick-add examples stay English** in every language ("Gym 6–7am",
+    "Call the bank tomorrow 20m"). `parsePhrase()` only understands English,
+    so a translated example would fail when typed. They are passed into the
+    sentence as slots, so the text around them is translated.
+  - **The placeholder says "parent", not "father".** "Father" assumed who
+    the user is.
+  - **Still English in every language:** the onboarding interest names, the
+    27 goal suggestions and the starter category names. They are content
+    rather than chrome, and it was too much for this pass. It is in the
+    backlog.
+  - **Settings is not done.** It has about 20 strings and is the next pass.
+    It is in the backlog with the tab bar's `aria-label="Main"`.
+- **Tests:**
+  - `tools/test-i18n-strings.js` grew from 43 to 84 checks:
+    - The 42 keys are in every pack.
+    - Every placeholder that a key has in English (`{cat}`, `{pct}` and the
+      rest) survives in each pack. Before, only two keys were checked.
+    - No key is defined twice in `i18n.js` or in any pack.
+    - `sup.sent` is the full sentence.
+    - `rev.idealPct` keeps the category name as typed.
+    - Every `PARTS` key has a label, and the label follows the language.
+    - The quick-add hint keeps its English examples in German.
+    - 26 more old literals must be gone from the code.
+  - **Mutation check:** I put the duplicate `sup.sent` back. 2 checks
+    failed. With it removed again, everything passed.
+  - `npm test`: 9/9 files pass.
+  - `npm run check`: 41/41 files parse.
+    - English grew from 289 to 331 keys. Every new key is translated.
+    - The older gap is unchanged: 91 keys, each pack 73%.
+  - **Not tried in a real browser.** Longer German and Russian labels in the
+    Ideal-self part-of-day buttons deserve a look on a narrow phone.
+- **Translations are mine,** not a native speaker's. Please have someone
+  review ar/hi/ja/zh before calling them final.
+- **Permissions:** running Python, `sed -i` and redirecting output to a
+  file all needed approval. Every edit went through the Edit tool instead.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and not committed.
+  Please delete it.
+

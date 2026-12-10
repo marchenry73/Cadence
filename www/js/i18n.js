@@ -139,7 +139,9 @@ export const EN = {
   'search.noDue': 'No due date', 'search.noTarget': 'No target date',
 
   // Ticket thread labels: who wrote each message.
-  'sup.fromSupport': 'Support', 'sup.fromCustomer': 'Customer', 'sup.sent': 'Sent',
+  // (Not 'sup.sent': it is defined above, and a second definition here
+  // silently replaced the longer toast text.)
+  'sup.fromSupport': 'Support', 'sup.fromCustomer': 'Customer',
 
   'sug.when': 'When should I do this?', 'sug.find': 'Find me a time',
   'sug.none': 'No open slot big enough in the next week — try a shorter estimate.',
@@ -212,6 +214,48 @@ export const EN = {
   'eff.coachProgress': 'Real progress, uneven days. Confirm your blocks as you go and this gets easier to read.',
   'eff.coachProgressGap': 'Real progress, uneven days. Protect two {cat} blocks next week and this jumps.',
   'eff.coachRough': 'Rough week — everyone has them. Pick one block for tomorrow and confirm it; that is the whole trick.',
+
+  // The Ideal-self editor (ideal.js) and its card on Review.
+  'ideal.titleNew': 'Define your ideal self', 'ideal.titleEdit': 'Your ideal self',
+  'ideal.intro': 'This is the person the week gets measured against. Write it once — you can revise it any time.',
+  'ideal.who': 'Who do you want to be?',
+  'ideal.whoPlaceholder': 'A calm, present parent who ships real work and trains four times a week.',
+  'ideal.hoursHead': 'Hours each area deserves',
+  'ideal.blankHint': 'Leave an area blank if it is not part of this season of your life.',
+  'ideal.perWeek': 'h / week', 'ideal.identity': 'I am someone who…',
+  'ideal.part.morning': 'Morning', 'ideal.part.afternoon': 'Afternoon',
+  'ideal.part.evening': 'Evening', 'ideal.part.any': 'Any time',
+  'ideal.needCategory': 'Add a category first',
+  'ideal.needHours': 'Give at least one area some hours',
+  'ideal.saved': 'Ideal self saved',
+  'rev.idealIntro': 'Describe the person you want to be and how many hours each part of your life deserves. Every week gets measured against that, not against a stranger’s idea of productive.',
+  'rev.defineIdeal': 'Define my ideal self', 'rev.reviseIdeal': 'Revise my ideal self',
+  // The category name sits in a slot rather than being lower-cased into
+  // the sentence: lower-casing is wrong for German nouns and for names.
+  'rev.idealPct': '{pct}% of the hours you wanted for {cat}',
+  'rev.idealWhen': 'Preferred time: {part}',
+  'rev.logged': 'Review logged — +30 points',
+
+  // Goal ideas (onboarding.js). The interest names and the suggested goals
+  // themselves are still English; they are content, not chrome.
+  'onb.titleFirst': 'What matters to you?', 'onb.ideas': 'Goal ideas',
+  'onb.pick': 'Pick a few areas — I’ll suggest goals for each.',
+  'onb.skip': 'Skip for now', 'onb.show': 'Show ideas', 'onb.pickOne': 'Pick at least one',
+  'onb.tapAny': 'Tap any that resonate — you can edit them later.',
+  'onb.ready': 'You’re set — add your first block on Today',
+
+  'block.goal': 'Serves which goal?', 'block.goalHint': 'Hours land in your weekly review',
+  'block.protect': 'Protect this time', 'block.protectHint': 'Nothing else can be booked over it',
+  'task.noSlotToday': 'No free slot long enough today',
+  'goal.emptyBody': 'Goals turn scattered days into a direction. Start with one — or borrow an idea.',
+  'goal.showIdeas': 'Show me ideas',
+  'goal.milestoneHint': 'Small enough to finish in one sitting works best.',
+  // The quick-add parser only understands English, so the example phrase
+  // is passed in untranslated: a translated example would not parse.
+  'task.nothingOpen': 'Nothing open',
+  'task.nothingOpenBody': 'Type what needs doing in the bar on Today — {ex} — and it lands here.',
+  'today.nlLabel': 'Add an event or task in plain language',
+  'today.nlHint': 'Try {a} or {b}',
 };
 
 let current = 'en';

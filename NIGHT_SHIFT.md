@@ -18,7 +18,9 @@
   repaint after a save no longer drop keyboard focus to `<body>`. Pass 9:
   deleting a row hands focus to the next row, not `<body>`. Pass 10: the
   search sheet, sign-in screen, skip link, streak toast, support thread and
-  agenda empty state no longer stay English in other languages.)
+  agenda empty state no longer stay English in other languages. Pass 12: same
+  for the Ideal-self editor, Review's ideal card, onboarding chrome, the block
+  sheet's goal/protect rows, the Goals/Tasks empty states and quick-add.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -88,7 +90,28 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   are right). 19 keys, translated in all 9 packs. `t()` also stopped treating
   `$&` in user text as a replacement pattern. Test: `tools/test-i18n-strings.js`,
   which also fails if code calls `t()` with a key English does not define.
-- [ ] **About 35 more hardcoded English strings, found in pass 10.** This time
+- [x] **Screens outside Settings: hardcoded English (pass 12).** 42 keys in
+  all 9 packs: `ideal.js`, `onboarding.js` (chrome only), `sheets.js`,
+  `view.calendar.js`, `view.goals.js`, `view.tasks.js`, `view.review.js`,
+  `view.today.js`. Review's "{pct}% of the {name lower-cased} you said you
+  wanted · you wanted it in the morning" is now one sentence with slots and a
+  translated part of day. Quick-add examples stay English on purpose (the
+  parser is English-only). Test: `tools/test-i18n-strings.js`.
+- [x] **`sup.sent` was defined twice (found in pass 12).** Pass 10 re-declared
+  it as 'Sent', so the support form's "Sent. We read every one of these."
+  had silently become "Sent" in English and all nine packs. Removed the
+  duplicate; the test now fails on any key defined twice in one file.
+- [ ] **Settings is now the last screen with hardcoded English** (about 20
+  strings: notifications, Google sync, board toggle, messages, the ticket
+  sheet, "Download link coming soon"), plus the tab bar's `aria-label="Main"`
+  in `app.js`. Same recipe as pass 12; the grep below lists them.
+- [ ] **Onboarding content is English in every language.** The nine interest
+  names, the 27 suggested goals and the four starter categories in
+  `onboarding.js` are content rather than chrome. Translating them means
+  keying each one; starter category names are written to the database, so
+  they would be created in the language active at first run (fine, but decide
+  it deliberately).
+- [x] **(Split into the items above in pass 12.) About 35 more hardcoded English strings, found in pass 10.** This time
   they are in screens, not just the shell: `ideal.js` (the Ideal-self editor
   and its toasts), `onboarding.js` ('Show ideas', 'Pick at least one', the
   finish toast), `sheets.js` ('Protect this time', 'No free slot…'),

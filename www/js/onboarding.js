@@ -36,23 +36,23 @@ export function maybeShowOnboarding() {
 export function openInterestSheet(firstRun = false) {
   picked = new Set();
   openSheet({
-    title: firstRun ? 'What matters to you?' : 'Goal ideas',
+    title: t(firstRun ? 'onb.titleFirst' : 'onb.ideas'),
     dismissable: !firstRun,
-    body: `<p class="sheet-msg">Pick a few areas — I'll suggest goals for each.</p>
+    body: `<p class="sheet-msg">${esc(t('onb.pick'))}</p>
       <div class="chip-row">${INTERESTS.map(([k, l]) =>
         `<button type="button" class="chip tap" data-act="toggleInterest" data-k="${k}">${esc(l)}</button>`).join('')}</div>`,
-    footer: `<button class="btn ghost" data-act="skipOnboarding" data-first="${firstRun ? 1 : 0}">${firstRun ? 'Skip for now' : t('common.cancel')}</button>
-             <button class="btn primary" data-act="showSuggestions" data-first="${firstRun ? 1 : 0}">Show ideas</button>`
+    footer: `<button class="btn ghost" data-act="skipOnboarding" data-first="${firstRun ? 1 : 0}">${esc(t(firstRun ? 'onb.skip' : 'common.cancel'))}</button>
+             <button class="btn primary" data-act="showSuggestions" data-first="${firstRun ? 1 : 0}">${esc(t('onb.show'))}</button>`
   });
 }
 
 function showSuggestions(firstRun) {
   const areas = [...picked];
-  if (!areas.length) { toast('Pick at least one', 'warn'); return; }
+  if (!areas.length) { toast(t('onb.pickOne'), 'warn'); return; }
   const items = areas.flatMap(k => SUGGESTIONS[k].map(title => ({ area: k, title })));
   openSheet({
-    title: 'Goal ideas',
-    body: `<p class="sheet-msg">Tap any that resonate — you can edit them later.</p>
+    title: t('onb.ideas'),
+    body: `<p class="sheet-msg">${esc(t('onb.tapAny'))}</p>
       <div class="list">${items.map(it => `
       <button class="rail-goal tap" style="width:100%;text-align:left;background:var(--surface-2);border-radius:10px;padding:10px" data-act="addSuggested" data-title="${esc(it.title)}" data-area="${it.area}">
         <span style="flex:1">${esc(it.title)}</span><span class="dim">＋</span>
@@ -76,7 +76,7 @@ function finishFirstRun() {
   }
   savePrefs({ onboarded: true });
   closeSheet();
-  toast('You\u2019re set — add your first block on Today', 'good');
+  toast(t('onb.ready'), 'good');
 }
 
 registerActions({

@@ -104,14 +104,58 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     'auth.checkEmail', 'auth.confirmEmail', 'search.hint', 'search.none', 'search.placeholder',
     'search.results', 'search.task', 'search.goal', 'search.noDue', 'search.noTarget',
     'sup.fromSupport', 'sup.fromCustomer', 'sup.sent', 'cal.agendaEmpty'];
+  // Pass 12: the screens (Ideal-self editor, onboarding chrome, block sheet,
+  // empty states, quick-add, Review's ideal card).
+  NEW.push('ideal.titleNew', 'ideal.titleEdit', 'ideal.intro', 'ideal.who', 'ideal.whoPlaceholder',
+    'ideal.hoursHead', 'ideal.blankHint', 'ideal.perWeek', 'ideal.identity',
+    'ideal.part.morning', 'ideal.part.afternoon', 'ideal.part.evening', 'ideal.part.any',
+    'ideal.needCategory', 'ideal.needHours', 'ideal.saved',
+    'rev.idealIntro', 'rev.defineIdeal', 'rev.reviseIdeal', 'rev.idealPct', 'rev.idealWhen', 'rev.logged',
+    'onb.titleFirst', 'onb.ideas', 'onb.pick', 'onb.skip', 'onb.show', 'onb.pickOne', 'onb.tapAny', 'onb.ready',
+    'block.goal', 'block.goalHint', 'block.protect', 'block.protectHint', 'task.noSlotToday',
+    'goal.emptyBody', 'goal.showIdeas', 'goal.milestoneHint',
+    'task.nothingOpen', 'task.nothingOpenBody', 'today.nlLabel', 'today.nlHint');
+  // Every slot a key has in English must survive translation, or the value
+  // silently vanishes from the sentence (or the raw "{cat}" shows).
+  const slotsOf = s => (s.match(/\{\w+\}/g) || []).sort().join(' ');
   for (const code of i18n.LANGS.map(l => l.code).filter(c => c !== 'en')) {
     const pack = (await import(pathToFileURL(path.join(JS, 'lang', code + '.js')).href)).default;
     const gaps = NEW.filter(k => !pack[k]);
-    const slotsLost = ['search.none', 'app.streakToast']
-      .filter(k => pack[k] && !pack[k].includes(EN[k].match(/\{\w+\}/)[0]));
+    const slotsLost = NEW.filter(k => pack[k] && slotsOf(pack[k]) !== slotsOf(EN[k]));
     check(`${code}: new keys translated, slots kept`, !gaps.length && !slotsLost.length,
       [...gaps, ...slotsLost.map(k => k + ' lost its slot')].join(', '));
   }
+
+  // --- no key is defined twice in one file ---
+  // An object literal keeps the LAST value, silently. Pass 10 re-declared
+  // 'sup.sent' as 'Sent', which replaced the support form's
+  // "Sent. We read every one of these." in English and in all nine packs.
+  const dupesIn = text => {
+    const seen = new Set(), dupes = new Set();
+    for (const m of text.matchAll(/^\s*'([a-z]+\.[\w.]+)':|,\s*'([a-z]+\.[\w.]+)':/gm)) {
+      const k = m[1] || m[2];
+      (seen.has(k) ? dupes : seen).add(k);
+    }
+    return [...dupes];
+  };
+  for (const f of ['i18n.js', ...fs.readdirSync(path.join(JS, 'lang')).map(f => 'lang/' + f)]) {
+    const d = dupesIn(read(f));
+    check(`${f}: no key defined twice`, !d.length, d.join(', '));
+  }
+  check('sup.sent is the full support toast', EN['sup.sent'] === 'Sent. We read every one of these.', EN['sup.sent']);
+
+  // --- the pass-12 strings, rendered the way the screens render them ---
+  // The category is a slot, not lower-cased into the sentence.
+  check('rev.idealPct keeps the category as written',
+    t('rev.idealPct', { pct: 73, cat: 'Deep work' }) === '73% of the hours you wanted for Deep work');
+  const ideal = await import(pathToFileURL(path.join(JS, 'ideal.js')).href);
+  check('every part of the day has a label',
+    ideal.PARTS.every(k => t('ideal.part.' + k) !== 'ideal.part.' + k), ideal.PARTS.join(','));
+  await setLang('de');
+  check('de: part labels follow the language', t('ideal.part.morning') === 'Morgens');
+  check('de: quick-add hint keeps the English examples',
+    t('today.nlHint', { a: '“Gym 6–7am”', b: '“x”' }).includes('“Gym 6–7am”'));
+  await setLang('en');
 
   // --- the old literals are gone from the code ---
   const LITERALS = [
@@ -121,6 +165,20 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['search.js', "'No due date'"], ['search.js', "'Sun'"],
     ['view.settings.js', "'Support' : 'Customer'"], ['view.settings.js', "toast('Sent'"],
     ['view.calendar.js', 'Nothing scheduled in the next three weeks'],
+    ['ideal.js', "'Add a category first'"], ['ideal.js', 'Hours each area deserves'],
+    ['ideal.js', "'Ideal self saved'"], ['ideal.js', 'h / week'], ['ideal.js', "'Any time'"],
+    ['ideal.js', 'Who do you want to be?'], ['ideal.js', '>Cancel<'],
+    ['onboarding.js', 'Show ideas<'], ['onboarding.js', "'Pick at least one'"],
+    ['onboarding.js', "'Goal ideas'"], ['onboarding.js', 'add your first block on Today'],
+    ['sheets.js', 'Protect this time'], ['sheets.js', "'Serves which goal?'"],
+    ['sheets.js', "'No free slot long enough today'"],
+    ['view.calendar.js', 'aria-label="Previous month"'], ['view.calendar.js', 'aria-label="Next month"'],
+    ['view.goals.js', '<b>No goals yet</b>'], ['view.goals.js', 'Show me ideas'],
+    ['view.goals.js', 'Small enough to finish'],
+    ['view.tasks.js', '<b>Nothing open</b>'], ['view.tasks.js', 'and it lands here'],
+    ['view.today.js', 'aria-label="Add an event'], ['view.today.js', "toast('Try"],
+    ['view.review.js', 'ideal self</button>'], ['view.review.js', 'you said you wanted'],
+    ['view.review.js', "'Review logged"],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));
 

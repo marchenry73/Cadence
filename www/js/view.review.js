@@ -50,9 +50,8 @@ function idealCard(e) {
   if (!idealIsSet()) {
     return `<div class="card ideal-empty">
       <p class="eyebrow">${esc(t('rev.selfVsIdeal'))}</p>
-      <p class="dim">Describe the person you want to be and how many hours each part of your
-      life deserves. Every week gets measured against that, not against a stranger's idea of productive.</p>
-      <button class="btn primary" data-act="editIdeal">Define my ideal self</button>
+      <p class="dim">${esc(t('rev.idealIntro'))}</p>
+      <button class="btn primary" data-act="editIdeal">${esc(t('rev.defineIdeal'))}</button>
     </div>`;
   }
   const st = ideal().statement;
@@ -69,10 +68,10 @@ function idealCard(e) {
           <div class="rv-actual" style="width:${Math.min(100, a.pct)}%;background:${a.color}"></div>
         </div>
         <div class="rv-foot ${a.pct >= 90 ? 'good-text' : a.pct >= 50 ? '' : 'warn-text'}">
-          ${a.pct}% of the ${esc(a.name.toLowerCase())} you said you wanted${a.part !== 'any' ? ` · you wanted it in the ${a.part}` : ''}
+          ${esc(t('rev.idealPct', { pct: a.pct, cat: a.name }))}${a.part !== 'any' ? ` · ${esc(t('rev.idealWhen', { part: t('ideal.part.' + a.part) }))}` : ''}
         </div>
       </div>`).join('')}
-    <button class="btn ghost sm" data-act="editIdeal">Revise my ideal self</button>
+    <button class="btn ghost sm" data-act="editIdeal">${esc(t('rev.reviseIdeal'))}</button>
   </div>`;
 }
 
@@ -261,7 +260,7 @@ registerActions({
     if (S.activity.some(a => a.kind === 'review-done' && a.detail === d.week)) return;
     logActivity('review-done', d.week);
     haptic('success');
-    toast('Review logged — +30 points', 'good');
+    toast(t('rev.logged'), 'good');
     node.setAttribute('disabled', 'true');
     window.cadenceRerender();
   }

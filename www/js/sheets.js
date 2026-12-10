@@ -86,9 +86,9 @@ export function openBlockSheet(opts = {}) {
         }).join('')}
       </div>`, t('block.repeatsHint'))}
       ${field(t('block.category'), catOptions(draft.category_id))}
-      ${field('Serves which goal?', goalOptions(draft.goal_id), 'Hours land in your weekly review')}
+      ${field(t('block.goal'), goalOptions(draft.goal_id), t('block.goalHint'))}
       <button type="button" class="toggle-row tap" data-act="toggleProtect">
-        <span>🔒 Protect this time<br><span class="dim small">Nothing else can be booked over it</span></span>
+        <span>🔒 ${esc(t('block.protect'))}<br><span class="dim small">${esc(t('block.protectHint'))}</span></span>
         <span class="switch${draft.protectedTime ? ' on' : ''}"></span>
       </button>
       ${field(t('block.notes'), `<textarea class="input" name="notes" rows="2">${esc(draft.notes)}</textarea>`)}
@@ -664,7 +664,7 @@ export const sheetActions = {
     if (!task) { toast(t('msg.somethingWrong'), 'warn'); return; }
     const need = task.est_min || 30;
     const gaps = freeGaps(S.day, need);
-    if (!gaps.length) { toast('No free slot long enough today', 'warn'); return; }
+    if (!gaps.length) { toast(t('task.noSlotToday'), 'warn'); return; }
     const inFocus = gaps.find(([a, b]) => a >= S.prefs.focus_start && b <= S.prefs.focus_end + 60);
     const [start] = inFocus || gaps[0];
     save('events', {

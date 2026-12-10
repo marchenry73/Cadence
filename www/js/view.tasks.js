@@ -82,8 +82,8 @@ export default {
         ${open.length ? `<div class="list">${open.map(row).join('')}</div>`
           : `<div class="empty-state big">
               <div class="empty-glyph">✅</div>
-              <b>Nothing open</b><br>
-              <span class="dim">Type what needs doing in the bar on Today — “Call the bank tomorrow 20m” — and it lands here.</span>
+              <b>${esc(t('task.nothingOpen'))}</b><br>
+              <span class="dim">${esc(t('task.nothingOpenBody', { ex: '“Call the bank tomorrow 20m”' }))}</span>
             </div>`}
       ` : `<div class="list">${done.length ? done.map(row).join('') : `<div class="empty-state">${esc(t('task.empty'))}</div>`}</div>`}
     </div>`;
