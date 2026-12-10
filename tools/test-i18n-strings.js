@@ -99,42 +99,21 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   }
   check('every t() key exists in EN', !missing.length, missing.join(', '));
 
-  // --- every new key is translated in every pack ---
-  const NEW = ['app.yesterday', 'app.skip', 'app.streakToast', 'auth.or', 'auth.google',
-    'auth.checkEmail', 'auth.confirmEmail', 'search.hint', 'search.none', 'search.placeholder',
-    'search.results', 'search.task', 'search.goal', 'search.noDue', 'search.noTarget',
-    'sup.fromSupport', 'sup.fromCustomer', 'sup.sent', 'cal.agendaEmpty'];
-  // Pass 12: the screens (Ideal-self editor, onboarding chrome, block sheet,
-  // empty states, quick-add, Review's ideal card).
-  NEW.push('ideal.titleNew', 'ideal.titleEdit', 'ideal.intro', 'ideal.who', 'ideal.whoPlaceholder',
-    'ideal.hoursHead', 'ideal.blankHint', 'ideal.perWeek', 'ideal.identity',
-    'ideal.part.morning', 'ideal.part.afternoon', 'ideal.part.evening', 'ideal.part.any',
-    'ideal.needCategory', 'ideal.needHours', 'ideal.saved',
-    'rev.idealIntro', 'rev.defineIdeal', 'rev.reviseIdeal', 'rev.idealPct', 'rev.idealWhen', 'rev.logged',
-    'onb.titleFirst', 'onb.ideas', 'onb.pick', 'onb.skip', 'onb.show', 'onb.pickOne', 'onb.tapAny', 'onb.ready',
-    'block.goal', 'block.goalHint', 'block.protect', 'block.protectHint', 'task.noSlotToday',
-    'goal.emptyBody', 'goal.showIdeas', 'goal.milestoneHint',
-    'task.nothingOpen', 'task.nothingOpenBody', 'today.nlLabel', 'today.nlHint');
-  // Pass 13: Settings, the customer's side of a support ticket, the nav label.
-  NEW.push('nav.main', 'set.focusStart', 'set.focusEnd', 'set.suggestions', 'set.alertsHead',
-    'set.leadTime', 'set.leadMin', 'set.onTime', 'set.tone', 'set.tonePreview', 'set.enableNotifs',
-    'set.shade', 'set.notifsOn', 'set.permDenied', 'set.calShare', 'set.calHint', 'set.gcalSync',
-    'set.icsImport', 'set.icsExport', 'set.icsDownloaded', 'set.progressHead', 'set.noStatement',
-    'set.boardGuest', 'set.nickname', 'set.nicknameHint', 'set.showOnBoard', 'set.nickSaved', 'set.offBoard',
-    'ics.imported', 'ics.importedSkipped', 'ics.allDayOnly', 'ics.nothing',
-    'gsync.grant', 'gsync.expired', 'gsync.synced', 'gsync.upToDate', 'gsync.apiDisabled',
-    'upd.available', 'upd.download', 'upd.soon', 'upd.openWith',
-    'sup.kindHelp', 'sup.kindIdea', 'sup.kindBug', 'sup.noSubject', 'sup.answered', 'sup.noneYet',
-    'sup.conversation', 'sup.reply');
+  // --- every key is translated in every pack, slots intact ---
+  // Passes 10-13 kept a hand-written list of "new" keys here, and 90 older
+  // keys sat untranslated in all nine packs outside it. Since pass 16 every
+  // pack is complete, so the check is simply every English key.
   // Every slot a key has in English must survive translation, or the value
   // silently vanishes from the sentence (or the raw "{cat}" shows).
   const slotsOf = s => (s.match(/\{\w+\}/g) || []).sort().join(' ');
+  const ALL = Object.keys(EN);
   for (const code of i18n.LANGS.map(l => l.code).filter(c => c !== 'en')) {
     const pack = (await import(pathToFileURL(path.join(JS, 'lang', code + '.js')).href)).default;
-    const gaps = NEW.filter(k => !pack[k]);
-    const slotsLost = NEW.filter(k => pack[k] && slotsOf(pack[k]) !== slotsOf(EN[k]));
-    check(`${code}: new keys translated, slots kept`, !gaps.length && !slotsLost.length,
-      [...gaps, ...slotsLost.map(k => k + ' lost its slot')].join(', '));
+    const gaps = ALL.filter(k => !pack[k]);
+    const slotsLost = ALL.filter(k => pack[k] && slotsOf(pack[k]) !== slotsOf(EN[k]));
+    const stray = Object.keys(pack).filter(k => !(k in EN));
+    check(`${code}: every key translated, slots kept`, !gaps.length && !slotsLost.length && !stray.length,
+      [...gaps, ...slotsLost.map(k => k + ' lost its slot'), ...stray.map(k => k + ' is not an English key')].join(', '));
   }
 
   // --- no key is defined twice in one file ---
@@ -185,6 +164,19 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   check('fr: settings heading follows the language', t('set.alertsHead') === 'Rappels et alertes');
   await setLang('en');
 
+  // --- pass 16: the duration fragments, filled the way the screens fill them ---
+  check('today.left reads "25m left"', t('today.left', { t: '25m' }) === '25m left', t('today.left', { t: '25m' }));
+  check('goal.thisWeek reads "3h this week"', t('goal.thisWeek', { t: '3h' }) === '3h this week');
+  for (const code of ['de', 'ja', 'ar']) {
+    await setLang(code);
+    const left = t('today.left', { t: '25m' }), wk = t('goal.thisWeek', { t: '3h' });
+    check(`${code}: duration fragments are translated and keep the duration`,
+      left.includes('25m') && left !== '25m left' && wk.includes('3h') && wk !== '3h this week', `${left} | ${wk}`);
+    check(`${code}: Review and guest banner are translated`,
+      t('rev.timeWent') !== EN['rev.timeWent'] && t('guest.bannerTitle') !== EN['guest.bannerTitle']);
+  }
+  await setLang('en');
+
   // --- pass 13: a customer's own ticket hides the operator's tools ---
   const settingsSrc = read('view.settings.js');
   check('customer ticket view gates the who-grid on admin', /\$\{admin \? `<div class="ticket-who">/.test(settingsSrc));
@@ -227,6 +219,8 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['view.settings.js', '>Conversation<'], ['view.settings.js', 'placeholder="Write a reply'],
     ['view.settings.js', "'Open with…'"], ['view.settings.js', "'(no subject)'"],
     ['view.settings.js', 'marc_h'],
+    // Pass 16: two literals glued after a duration, invisible to check-i18n.
+    ['view.today.js', '))} left<'], ['view.goals.js', '))))} this week<'],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));
 

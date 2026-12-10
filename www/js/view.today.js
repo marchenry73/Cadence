@@ -92,7 +92,7 @@ function hero(next, isToday, timer) {
     return `<div class="hero" style="--hero-a:${color}">
       <div class="hero-eyebrow"><i></i>${esc(t('today.nowRunning'))}</div>
       <div class="hero-title">${esc(next.title)}</div>
-      <div class="hero-time mono">${esc(fmtRange(next.start, next.end, S.prefs.clock24))} · ${esc(fmtDur(next.end - minutesNow()))} left</div>
+      <div class="hero-time mono">${esc(fmtRange(next.start, next.end, S.prefs.clock24))} · ${esc(t('today.left', { t: fmtDur(next.end - minutesNow()) }))}</div>
       <div class="hero-bar"><i style="width:${pct}%"></i></div>
       <div class="btn-row">
         <button class="btn ghost sm" data-act="startTimerQuick" data-minutes="25" data-label="${esc(next.title)}">${esc(t('today.startFocus'))}</button>

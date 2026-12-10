@@ -22,7 +22,7 @@ function goalCard(g) {
     <div class="goal-bar"><div class="goal-bar-fill" style="width:${pct}%"></div></div>
     <div class="goal-row">
       <span class="mono">${pct}%</span>
-      <span class="mono dim">${esc(fmtDur(goalHours(g.id, weekDays(0))))} this week</span>
+      <span class="mono dim">${esc(t('goal.thisWeek', { t: fmtDur(goalHours(g.id, weekDays(0))) }))}</span>
       ${stale ? `<span class="warn-text">${esc(t('goal.stale'))}</span>` : ''}
     </div>
     ${next ? `<button class="goal-next tap" data-act="toggleMilestone" data-id="${next.id}">

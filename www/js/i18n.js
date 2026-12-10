@@ -31,6 +31,8 @@ export const EN = {
   'app.dropped': '{n} not saved', 'app.syncError': 'Sync failed',
   'app.droppedTitle': 'Changes that could not be saved',
   'app.droppedBody': 'The server refused these, so they were not kept. Nothing here is recoverable — if you still want them, make the change again.',
+  // An acknowledgement (got it), not a word for discard. The changes are already
+  // gone, and a word meaning "throw away" reads as if tapping deletes them.
   'app.droppedAck': 'Dismiss',
   'boot.failOffline': 'Cadence could not load while offline. It will start by itself once you are back online.',
   'boot.failBody': 'Cadence could not start. Check your connection and try again.',
@@ -49,6 +51,8 @@ export const EN = {
   'today.freeTime': 'Free time', 'today.suggest': 'Fill this gap',
   'today.empty': 'A clear day. Add a block or pull a task in.',
   'today.in': 'in {t}', 'today.nowRunning': 'Running now',
+  // Time remaining in the running block ("25m left") on the hero card.
+  'today.left': '{t} left',
   'today.planDay': 'Plan this day',
   'today.streak': 'Day streak', 'today.todayLower': 'today',
   // Deliberately names the three things that count, because opening the
@@ -75,6 +79,8 @@ export const EN = {
   'goal.checkins': 'Check-ins', 'goal.addCheckin': 'Add check-in',
   'goal.empty': 'No goals yet', 'goal.stale': 'No check-in in two weeks',
   'goal.nextStep': 'Next step', 'goal.toTask': 'Make it a task',
+  // Hours booked against a goal this week, on each goal card ("3h this week").
+  'goal.thisWeek': '{t} this week',
 
   'cal.week': 'Week', 'cal.month': 'Month', 'cal.agenda': 'Agenda',
   'cal.today': 'Today', 'cal.empty': 'Nothing scheduled',

@@ -30,7 +30,10 @@
   with no spaces (a URL, a German compound) no longer cuts rows off at the
   right edge on a narrow phone. A real-browser 320px harness,
   `tools/phone-check.js`, is written, but it has not been run yet: launching
-  the browser needed approval.)
+  the browser needed approval. Pass 16: still could not run it (approval
+  again), so it did UI clarity for the other nine languages instead. About a
+  quarter of every screen's text was English in all nine packs; every pack is
+  now complete, and `npm run check` fails if one falls behind.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -169,10 +172,22 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   (`tools/run-tests.js`, discovers `tools/test-*.js`, fails on zero files) and
   `npm run check` (`tools/check-syntax.js` parses every file under `www/js` plus
   `sw.js`, then reports i18n gaps). `npm run check:i18n` is the strict gate.
-- [ ] **91 UI strings are English in all 9 language packs** (each pack is 66%
+- [x] **91 UI strings are English in all 9 language packs** (each pack is 66%
   complete: review/points screens, Google-sync pause notices, guest mode, the
   focus timer, the coach lines). `npm run check:i18n` lists them. Translate them,
   then make `check` use `--strict` so the gap cannot reopen.
+  Done in pass 16: 92 keys in all 9 packs, so every pack is at 100% of 381.
+  The 92 are the 90 that were left plus the two literals below. `npm run check`
+  is now strict, and `tools/test-i18n-strings.js` checks every EN key in every
+  pack, with its slots, instead of a hand-kept list.
+- [ ] **`check-i18n.js` reads keys with a regex, comments included.** A comment
+  containing `"word":` counts as a key; pass 16 hit this with its own comment.
+  Under `--strict` it fails loudly, so nothing gets past it, but the message is
+  confusing. Strip `//` comments before matching, or import the module.
+- [ ] **Translations are machine-written and unreviewed by a native speaker.**
+  Pass 16's 92 keys × 9 were written by the model and spot-checked: slots,
+  fragments, and an "acknowledge vs discard" wording on `app.droppedAck`.
+  Worth a native read of the Review/coach lines in ar, hi and ja especially.
 - [x] **No test covers the points/streak maths in `gamify.js` / `state.js`.**
   Done in pass 11: `tools/test-gamify.js` (29 checks, TZ pinned to Toronto)
   runs the real selectors. It found two bugs, both fixed: `totalPoints()`
@@ -241,7 +256,8 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
   real-browser item below.
-- [ ] **Hardcoded English that `check-i18n` cannot see:** `· … left` in the
+- [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
+  `today.left` and `goal.thisWeek`): `· … left` in the
   hero's time line (`view.today.js`, running block), and `… this week` on each
   goal card (`view.goals.js`). They are literals, not `t()` keys, so neither
   the i18n checker nor the strings test counts them.

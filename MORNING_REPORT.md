@@ -873,3 +873,68 @@ phone. I tried to check that in a real browser first and could not (see
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked, not committed,
   please delete it.
 
+## Pass 16: every language pack is complete
+
+The top item is still UI clarity. Its open piece was running
+`tools/phone-check.js`, but `node tools/phone-check.js` and
+`npm run check:phone` both needed approval again, so it still has not run.
+The biggest clarity problem I could fix without it was language. 90 strings
+had no translation in any of the nine packs. That is a quarter of the UI:
+- the Review tab's name and the whole Review screen;
+- the guest banner;
+- the Google Calendar "sync paused" notices;
+- the "changes could not be saved" sheet;
+- the streak tile, the focus timer's paused and resumed toasts;
+- the Calendar's previous and next week buttons;
+- every coach line.
+
+A Spanish or Japanese user saw these in English on every screen.
+
+- **What changed:**
+  - All 90 keys are now translated in ar, de, es, fr, hi, ja, pt, ru and zh.
+    Every pack is at 100% (381 keys).
+  - So are two literals that the checker could not see, because they were
+    never keys: `· 25m left` on Today's hero card and `3h this week` on each
+    goal card. They are now `today.left` and `goal.thisWeek`. In several
+    languages the duration has to move (`noch {t}`, `残り {t}`, `本周 {t}`),
+    which plain concatenation could not do.
+- **How:** three parallel agents each took three languages. They followed
+  each pack's existing words for block, board and streak, and its form of
+  address. Counts sit after a label (`Nicht gespeichert: {n}`), as earlier
+  passes did, because `t()` has no plurals.
+- **What I checked myself:**
+  - Every slot survives; the test enforces this.
+  - The fragments read correctly in all nine languages: the "left" and
+    "this week" durations, and "today" after a duration.
+  - I read the de and ja blocks in full.
+  - One fix came out of this: five packs translated `app.droppedAck`
+    ("Dismiss", on the sheet saying changes were lost) as discard or ignore.
+    That reads as if tapping deletes something. I changed them to "got it":
+    Verstanden, Entendido, Compris, Entendi, حسنًا.
+- **Assumption:** the translations are model-written and have not been read
+  by a native speaker. That is logged in the backlog. Russian keeps the formal
+  вы of its existing pack.
+- **Gates so the gap cannot reopen:**
+  - `npm run check` now runs `check-i18n.js --strict`, so a key added to
+    English without nine translations fails it.
+  - `tools/test-i18n-strings.js` used to check a hand-kept list of "new"
+    keys, which is exactly how 90 old ones were missed. It now checks every
+    English key in every pack, with slots intact, and no stray keys.
+  - New behaviour checks render `today.left` and `goal.thisWeek` the way the
+    screens do, in English, German, Japanese and Arabic. The old literals
+    are added to the list the test asserts are gone.
+- **The strict gate worked on its first run.** A code comment of mine
+  contained `"discard":`, and `check-i18n.js`'s regex counted it as a ninth
+  key missing from every pack. I reworded the comment and logged the regex
+  weakness in the backlog.
+- **Tests:**
+  - `npm test`: 11/11 files pass. `test-zz-tmp.js` is an empty scratch file.
+  - `npm run check`: 41/41 files parse, all nine packs at 100%, strict.
+  - Not run: `tools/phone-check.js` (approval).
+- **Permissions:** these each needed approval, so none happened:
+  - running `node tools/phone-check.js` and `npm run check:phone`;
+  - `rm` of the scratch file;
+  - piping `npm test` into `grep`;
+  - redirecting a log outside the repo.
+- **Still there: `tools/test-zz-tmp.js`.** Please delete it.
+
