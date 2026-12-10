@@ -20,7 +20,9 @@
   search sheet, sign-in screen, skip link, streak toast, support thread and
   agenda empty state no longer stay English in other languages. Pass 12: same
   for the Ideal-self editor, Review's ideal card, onboarding chrome, the block
-  sheet's goal/protect rows, the Goals/Tasks empty states and quick-add.)
+  sheet's goal/protect rows, the Goals/Tasks empty states and quick-add.
+  Pass 13: Settings and the nav landmarks, so every screen's chrome is now
+  translated; the customer's own ticket no longer shows operator tools.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -101,10 +103,23 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   it as 'Sent', so the support form's "Sent. We read every one of these."
   had silently become "Sent" in English and all nine packs. Removed the
   duplicate; the test now fails on any key defined twice in one file.
-- [ ] **Settings is now the last screen with hardcoded English** (about 20
-  strings: notifications, Google sync, board toggle, messages, the ticket
-  sheet, "Download link coming soon"), plus the tab bar's `aria-label="Main"`
-  in `app.js`. Same recipe as pass 12; the grep below lists them.
+- [x] **Settings is now the last screen with hardcoded English.** Fixed in
+  pass 13: 48 keys in all 9 packs (47 new plus `gsync.apiDisabled`), the week
+  start uses Intl day names, and both nav landmarks (tab bar and sidebar) are
+  labelled. Count toasts ("1 events imported") now put the number after a label.
+  The admin-only support inbox and ticket metadata stay English on purpose.
+- [x] **A customer's own ticket showed the operator's tools (found in pass 13).**
+  "Your messages" opens the same sheet as the admin inbox. So customers saw
+  their raw user id, customer number and device JSON, plus "Forward to my
+  email" and a "Mark handled" button that closed their own ticket. Their
+  opening message also sat on the support side of the thread. Now gated on
+  `admin = !d.mine`.
+- [ ] **Alert tone names are English everywhere** (`TONES[k].label` in
+  `notify.js`: Chime, Ping, Rise, Soft, Arcade, Coin…). They are names rather
+  than sentences, so this is low priority. Keying them as `tone.<k>` would be quick.
+- [ ] **Did RLS ever let a customer close their own ticket?** Pass 13 removed
+  the button, not the permission. Check `setTicketStatus` against the live
+  policies (read-only) before relying on the UI to guard it.
 - [ ] **Onboarding content is English in every language.** The nine interest
   names, the 27 suggested goals and the four starter categories in
   `onboarding.js` are content rather than chrome. Translating them means

@@ -115,6 +115,17 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     'block.goal', 'block.goalHint', 'block.protect', 'block.protectHint', 'task.noSlotToday',
     'goal.emptyBody', 'goal.showIdeas', 'goal.milestoneHint',
     'task.nothingOpen', 'task.nothingOpenBody', 'today.nlLabel', 'today.nlHint');
+  // Pass 13: Settings, the customer's side of a support ticket, the nav label.
+  NEW.push('nav.main', 'set.focusStart', 'set.focusEnd', 'set.suggestions', 'set.alertsHead',
+    'set.leadTime', 'set.leadMin', 'set.onTime', 'set.tone', 'set.tonePreview', 'set.enableNotifs',
+    'set.shade', 'set.notifsOn', 'set.permDenied', 'set.calShare', 'set.calHint', 'set.gcalSync',
+    'set.icsImport', 'set.icsExport', 'set.icsDownloaded', 'set.progressHead', 'set.noStatement',
+    'set.boardGuest', 'set.nickname', 'set.nicknameHint', 'set.showOnBoard', 'set.nickSaved', 'set.offBoard',
+    'ics.imported', 'ics.importedSkipped', 'ics.allDayOnly', 'ics.nothing',
+    'gsync.grant', 'gsync.expired', 'gsync.synced', 'gsync.upToDate', 'gsync.apiDisabled',
+    'upd.available', 'upd.download', 'upd.soon', 'upd.openWith',
+    'sup.kindHelp', 'sup.kindIdea', 'sup.kindBug', 'sup.noSubject', 'sup.answered', 'sup.noneYet',
+    'sup.conversation', 'sup.reply');
   // Every slot a key has in English must survive translation, or the value
   // silently vanishes from the sentence (or the raw "{cat}" shows).
   const slotsOf = s => (s.match(/\{\w+\}/g) || []).sort().join(' ');
@@ -157,6 +168,28 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     t('today.nlHint', { a: '“Gym 6–7am”', b: '“x”' }).includes('“Gym 6–7am”'));
   await setLang('en');
 
+  // --- pass 13: counts read correctly at 1, and slots are filled ---
+  // The old toast pluralised by hand in English ("1 event" / "2 events"),
+  // which no other language can share. A label before the number works at
+  // any count.
+  check('ics.imported reads right at 1', t('ics.imported', { n: 1 }) === 'Events imported: 1');
+  check('ics.importedSkipped fills both counts',
+    t('ics.importedSkipped', { n: 3, s: 2 }) === 'Events imported: 3 · all-day events skipped: 2');
+  check('gsync.synced fills the count', t('gsync.synced', { n: 12 }).endsWith(': 12'));
+  check('upd.download carries the version', t('upd.download', { v: '1.4.0' }) === 'Download v1.4.0');
+  // Week start uses Intl day names (the shown labels), not a 'Sun'/'Mon' table.
+  check('week-start labels are Sunday then Monday', i18n.dayNames(false).slice(0, 2).join() === 'Sunday,Monday',
+    i18n.dayNames(false).slice(0, 2).join());
+  await setLang('fr');
+  check('fr: week-start label is French', i18n.dayNames(false)[1] === 'lundi', i18n.dayNames(false)[1]);
+  check('fr: settings heading follows the language', t('set.alertsHead') === 'Rappels et alertes');
+  await setLang('en');
+
+  // --- pass 13: a customer's own ticket hides the operator's tools ---
+  const settingsSrc = read('view.settings.js');
+  check('customer ticket view gates the who-grid on admin', /\$\{admin \? `<div class="ticket-who">/.test(settingsSrc));
+  check('customer ticket view has no Mark handled footer', /footer: admin \?/.test(settingsSrc));
+
   // --- the old literals are gone from the code ---
   const LITERALS = [
     ['app.js', '>or<'], ['app.js', 'Continue with Google'], ['app.js', "'Check your email"],
@@ -179,6 +212,21 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['view.today.js', 'aria-label="Add an event'], ['view.today.js', "toast('Try"],
     ['view.review.js', 'ideal self</button>'], ['view.review.js', 'you said you wanted'],
     ['view.review.js', "'Review logged"],
+    ['app.js', 'aria-label="Main"'],
+    ['view.settings.js', '>Suggestions<'], ['view.settings.js', 'Reminders &amp; alerts'],
+    ['view.settings.js', "'On time'"], ['view.settings.js', "[0, 'Sun']"],
+    ['view.settings.js', '>Turn on notifications<'], ['view.settings.js', 'notification shade</span>'],
+    ['view.settings.js', 'import &amp; share'], ['view.settings.js', '>Sync Google Calendar now<'],
+    ['view.settings.js', '>Import a calendar'], ['view.settings.js', 'Progress &amp; the weekly board'],
+    ['view.settings.js', "'Edit my ideal self'"], ['view.settings.js', "'Leaderboard nickname'"],
+    ['view.settings.js', '>Show me on the weekly board<'], ['view.settings.js', "'Nickname saved'"],
+    ['view.settings.js', "'Permission denied'"], ['view.settings.js', "'Calendar file downloaded'"],
+    ['view.settings.js', 'all-day skipped'], ['view.settings.js', 'events synced from Google'],
+    ['view.settings.js', "'Grant calendar access"], ['view.settings.js', 'Download link coming soon'],
+    ['view.settings.js', ">My messages<"], ['view.settings.js', 'You have not written to us yet'],
+    ['view.settings.js', '>Conversation<'], ['view.settings.js', 'placeholder="Write a reply'],
+    ['view.settings.js', "'Open with…'"], ['view.settings.js', "'(no subject)'"],
+    ['view.settings.js', 'marc_h'],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));
 

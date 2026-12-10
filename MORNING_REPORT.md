@@ -653,3 +653,78 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked and not committed.
   Please delete it.
 
+## Pass 13: Settings stops being English, and customers stop seeing operator tools
+
+- **Why this item:** pass 12 left Settings as the last screen with hardcoded
+  English, and named it as the next pass. The open queue item ("UI clarity
+  …") still can't have its layout checked headless, so this was the most
+  visible gap left.
+- **What changed:** 47 new keys plus `gsync.apiDisabled`, which already
+  existed but was untranslated. All are translated in all 9 packs.
+  - **Settings:** reminders and alerts (heading, lead-time row, "On time",
+    "{n} min", the tone row and its hint, "Turn on notifications", the
+    notification-shade toggle).
+    - Also: calendar import and share (heading, hint, three buttons),
+      progress and weekly board (nickname field, hint, toggle, guest line,
+      toasts), category "Suggestions", and the focus-hours start/end
+      aria-labels, which used to append the English words "start" and "end".
+    - The update card: "Update available — v…", "Download v…", "coming
+      soon", and the Android share dialog title.
+  - **Week start** now shows Intl day names ("Sunday"/"Monday",
+    "dimanche"/"lundi"), not a hardcoded 'Sun'/'Mon'.
+  - **Toasts with counts:** the old .ics toast pluralised by hand in English.
+    The import and Google-sync toasts now put the number after a label
+    ("Events imported: 3"), which reads correctly at any count in any
+    language. This is the same pattern as the streak toast.
+  - **Nav landmarks:** the tab bar's `aria-label="Main"` is translated, and
+    the sidebar `<nav>` had no label at all. It now has the same one.
+  - **Your messages:** the list, the empty state, "Answered", kind labels,
+    "(no subject)", "Conversation", the reply box (which also gets an
+    aria-label; it only had a placeholder) and Send.
+- **Bug found on the way: customers saw the operator's tools.** Opening a
+  ticket from "Your messages" uses the same sheet as the admin inbox.
+  - The customer saw their raw user id, customer number and device-diagnostics
+    JSON, plus "Forward to my email" and a **"Mark handled" button that closed
+    their own ticket**.
+  - Their own opening message also sat on the support side of the thread.
+  - All of these are now gated on `admin = !d.mine`, and the opening message
+    leans to the customer's side.
+  - **Not checked:** whether RLS would actually have let them close it. It is
+    in the backlog as a read-only check against the live policies.
+- **Design calls (assumptions):**
+  - **The admin inbox stays English.** It covers the inbox list, the
+    who-grid labels, "Device details", "Mark handled" and the inbox button.
+    Only the operator sees them.
+  - **Tone names (Chime, Ping, …) stay English.** They are names. This is in
+    the backlog as low priority.
+  - **The nickname placeholder changed from `e.g. marc_h` to `e.g. sam_r`.**
+    The old one looked like a real person's handle.
+  - **The denied-permission toast** now says what to do ("allow them in your
+    device settings"), not just "Permission denied".
+  - **"Edit my ideal self" now reuses Review's "Revise my ideal self",** so
+    the same action has one name in both places.
+- **Tests:**
+  - `tools/test-i18n-strings.js` covers the new keys:
+    - All 48 keys are in every pack, with their slots kept.
+    - The count toasts read right at 1, and both slots are filled.
+    - The week-start labels are Sunday/Monday, and French in French.
+    - The customer ticket view is gated on admin.
+    - 31 more old literals must be gone from the code, including
+      `aria-label="Main"`.
+  - **Mutation check:** I put `>Suggestions<` back as a literal. The test
+    failed on exactly that check. With it removed again, everything passed.
+  - `npm test`: 9/9 files pass.
+  - `npm run check`: 41/41 files parse. English grew to 379 keys, and every
+    new key is translated. The older gap dropped from 91 to 90 keys; each pack
+    is now 76%.
+  - **Not tried in a real browser.** Russian and German long day names in the
+    week-start control, and the longer alert-row labels, deserve a look on a
+    narrow phone.
+- **Translations are mine,** not a native speaker's. The register matches each
+  pack (du in German, vous in French, tú in Spanish).
+- **Permissions:** a scripted multi-replace with node and a `for` loop over
+  the packs both needed approval. Every edit went through the Edit tool
+  instead.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked and not committed.
+  Please delete it.
+

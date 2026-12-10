@@ -250,7 +250,7 @@ function renderShell() {
   document.getElementById('app').innerHTML = `
     <a class="skip-link" href="#scroller">${t('app.skip')}</a>
     <div class="app-shell">
-      <nav class="sidebar" id="sidebar">
+      <nav class="sidebar" id="sidebar" aria-label="${esc(t('nav.main'))}">
         <div class="sidebar-logo">Cad<b>ence</b></div>
         ${navItems().map(([id, label, svg]) => `<button class="side-link tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
         <div class="sidebar-spacer"></div>
@@ -267,7 +267,7 @@ function renderShell() {
       </div>
     </div>
     <button class="fab tap" data-act="quickAdd" aria-label="${t('common.add')}">＋</button>
-    <nav class="tabbar" id="tabbar" aria-label="Main">
+    <nav class="tabbar" id="tabbar" aria-label="${esc(t('nav.main'))}">
       ${navItems().map(([id, label, svg]) => `<button class="tab tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
     </nav>
     <div id="ptr"></div>

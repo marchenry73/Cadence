@@ -1,7 +1,7 @@
 // Settings — appearance, calendar behaviour, categories, workspace, support,
 // data + the real self-service account deletion.
 import { S, savePrefs, categories, save, remove } from './state.js';
-import { t, LANGS, setLang } from './i18n.js';
+import { t, LANGS, setLang, dayNames } from './i18n.js';
 import { esc } from './util.js';
 import { ACCENTS, ACCENT_NAMES } from './config.js';
 import { signOut, deleteAccount, saveProfile, requestGoogleCalendarAccess } from './auth.js';
@@ -65,12 +65,12 @@ export default {
         <div class="row-label">${esc(t('set.focusWindow'))}</div>
         <p class="dim small">${esc(t('set.focusHint'))}</p>
         <div class="field-row">
-          <input class="input" type="time" aria-label="${esc(t('set.focusWindow'))} start" value="${String(Math.floor(S.prefs.focus_start / 60)).padStart(2, '0')}:${String(S.prefs.focus_start % 60).padStart(2, '0')}" onchange="window.cadenceFocusChange('start', this.value)">
-          <input class="input" type="time" aria-label="${esc(t('set.focusWindow'))} end" value="${String(Math.floor(S.prefs.focus_end / 60)).padStart(2, '0')}:${String(S.prefs.focus_end % 60).padStart(2, '0')}" onchange="window.cadenceFocusChange('end', this.value)">
+          <input class="input" type="time" aria-label="${esc(t('set.focusStart'))}" value="${String(Math.floor(S.prefs.focus_start / 60)).padStart(2, '0')}:${String(S.prefs.focus_start % 60).padStart(2, '0')}" onchange="window.cadenceFocusChange('start', this.value)">
+          <input class="input" type="time" aria-label="${esc(t('set.focusEnd'))}" value="${String(Math.floor(S.prefs.focus_end / 60)).padStart(2, '0')}:${String(S.prefs.focus_end % 60).padStart(2, '0')}" onchange="window.cadenceFocusChange('end', this.value)">
         </div>
         <div class="row-label">${esc(t('set.weekStart'))}</div>
         <div class="segmented">
-          ${[[0, 'Sun'], [1, 'Mon']].map(([v, l]) => `<button class="seg-item${S.prefs.week_starts === v ? ' on' : ''}" data-act="prefSeg" data-name="week_starts" data-value="${v}">${l}</button>`).join('')}
+          ${[0, 1].map(v => `<button class="seg-item${S.prefs.week_starts === v ? ' on' : ''}" data-act="prefSeg" data-name="week_starts" data-value="${v}">${esc(dayNames(false)[v])}</button>`).join('')}
         </div>
       </div>
 
@@ -80,7 +80,7 @@ export default {
           <button class="cat-row tap" data-act="editCat" data-id="${c.id}">
             <i class="dot" style="background:${c.color}"></i>${esc(c.name)}
           </button>`).join('')}</div>
-        <div class="row-label">Suggestions</div>
+        <div class="row-label">${esc(t('set.suggestions'))}</div>
         <div class="chip-row">
           ${SUGGESTED_CATS.filter(s => !categories().some(c => c.name.toLowerCase() === s.name.toLowerCase()))
             .map(s => `<button class="chip tap" data-act="addSuggestedCat" data-name="${esc(s.name)}" data-color="${s.color}">
@@ -89,45 +89,45 @@ export default {
         <button class="btn ghost sm" data-act="addCat">${esc(t('set.addCategory'))}</button>
       </div>
 
-      <div class="section-head"><span class="eyebrow">Reminders &amp; alerts</span></div>
+      <div class="section-head"><span class="eyebrow">${esc(t('set.alertsHead'))}</span></div>
       <div class="card">
         ${toggleRow(t('set.reminders'), 'reminders', S.prefs.reminders)}
         ${toggleRow(t('set.haptics'), 'haptics', S.prefs.haptics)}
-        <div class="row-label">Alert me before a block starts</div>
+        <div class="row-label">${esc(t('set.leadTime'))}</div>
         <div class="segmented">
-          ${[0, 5, 10, 15, 30].map(m => `<button class="seg-item${Number(S.prefs.remind_lead) === m ? ' on' : ''}" data-act="prefSeg" data-name="remind_lead" data-value="${m}">${m ? m + 'm' : 'On time'}</button>`).join('')}
+          ${[0, 5, 10, 15, 30].map(m => `<button class="seg-item${Number(S.prefs.remind_lead) === m ? ' on' : ''}" data-act="prefSeg" data-name="remind_lead" data-value="${m}">${esc(m ? t('set.leadMin', { n: m }) : t('set.onTime'))}</button>`).join('')}
         </div>
-        <div class="row-label">Alert tone <span class="dim">(tap to preview)</span></div>
+        <div class="row-label">${esc(t('set.tone'))} <span class="dim">${esc(t('set.tonePreview'))}</span></div>
         <div class="chip-row">
           ${Object.entries(TONES).map(([k, v]) => `<button class="chip tap${S.prefs.tone === k ? ' on' : ''}" data-act="pickTone" data-k="${k}">${esc(v.label)}</button>`).join('')}
         </div>
-        ${notificationsAllowed() ? '' : `<button class="btn ghost sm" data-act="enableNotifs">Turn on notifications</button>`}
+        ${notificationsAllowed() ? '' : `<button class="btn ghost sm" data-act="enableNotifs">${esc(t('set.enableNotifs'))}</button>`}
         ${isNative() ? `<button class="toggle-row tap" data-act="toggleShade">
-          <span>Keep today's tasks in the notification shade</span>
+          <span>${esc(t('set.shade'))}</span>
           <span class="switch${shadeEnabled() ? ' on' : ''}"></span>
         </button>` : ''}
       </div>
 
-      <div class="section-head"><span class="eyebrow">${esc(t('nav.calendar'))} — import &amp; share</span></div>
+      <div class="section-head"><span class="eyebrow">${esc(t('set.calShare'))}</span></div>
       <div class="card">
-        <p class="dim small">Google Calendar syncs on its own in the background once connected. Outlook and Apple Calendar come in through .ics files.</p>
+        <p class="dim small">${esc(t('set.calHint'))}</p>
         <div class="btn-stack">
-          <button class="btn ghost" id="gcalBtn" style="display:none" data-act="importGoogleCal">Sync Google Calendar now</button>
-          <button class="btn ghost" data-act="importCalendar">Import a calendar (.ics)</button>
-          <button class="btn ghost" data-act="exportCalendar">Export / share my calendar (.ics)</button>
+          <button class="btn ghost" id="gcalBtn" style="display:none" data-act="importGoogleCal">${esc(t('set.gcalSync'))}</button>
+          <button class="btn ghost" data-act="importCalendar">${esc(t('set.icsImport'))}</button>
+          <button class="btn ghost" data-act="exportCalendar">${esc(t('set.icsExport'))}</button>
         </div>
       </div>
 
-      <div class="section-head"><span class="eyebrow">Progress &amp; the weekly board</span></div>
+      <div class="section-head"><span class="eyebrow">${esc(t('set.progressHead'))}</span></div>
       <div class="card">
-        <button class="btn ghost" data-act="editIdeal">${idealIsSet() ? 'Edit my ideal self' : 'Define my ideal self'}</button>
-        ${idealIsSet() ? `<p class="dim small">${esc(ideal().statement || 'No statement written yet.')}</p>` : ''}
-        ${S.guest ? `<p class="dim small" style="margin-top:10px">${esc(t('guest.blocked'))} — the weekly board needs somewhere to save your score.</p>` : `
-        ${field('Leaderboard nickname', `<input class="input" name="nickname" value="${esc(S.prefs.nickname || '')}"
-          placeholder="e.g. marc_h" autocomplete="off" autocapitalize="none">`,
-          'The only thing other people see. Leave it empty to stay off the board.')}
+        <button class="btn ghost" data-act="editIdeal">${esc(t(idealIsSet() ? 'rev.reviseIdeal' : 'rev.defineIdeal'))}</button>
+        ${idealIsSet() ? `<p class="dim small">${esc(ideal().statement || t('set.noStatement'))}</p>` : ''}
+        ${S.guest ? `<p class="dim small" style="margin-top:10px">${esc(t('set.boardGuest'))}</p>` : `
+        ${field(t('set.nickname'), `<input class="input" name="nickname" value="${esc(S.prefs.nickname || '')}"
+          placeholder="e.g. sam_r" autocomplete="off" autocapitalize="none">`,
+          t('set.nicknameHint'))}
         <button class="toggle-row tap" data-act="prefToggle" data-name="leaderboard_opt_in">
-          <span>Show me on the weekly board</span>
+          <span>${esc(t('set.showOnBoard'))}</span>
           <span class="switch${S.prefs.leaderboard_opt_in === false ? '' : ' on'}"></span>
         </button>`}
       </div>
@@ -135,7 +135,7 @@ export default {
       <div class="section-head"><span class="eyebrow">${esc(t('set.support'))}</span></div>
       <div class="card">
         <button class="btn ghost" data-act="openSupport">${esc(t('sup.support'))}</button>
-        ${S.guest ? '' : `<button class="btn ghost" data-act="openMyTickets">My messages</button>
+        ${S.guest ? '' : `<button class="btn ghost" data-act="openMyTickets">${esc(t('sup.history'))}</button>
         <button class="btn ghost" id="adminInbox" style="display:none" data-act="openInbox">Support inbox — all users</button>`}
       </div>
 
@@ -162,7 +162,7 @@ export default {
       const v = String(nick.value || '').trim().replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 20);
       nick.value = v;
       savePrefs({ nickname: v || null });
-      toast(v ? 'Nickname saved' : 'You are off the board', 'good');
+      toast(t(v ? 'set.nickSaved' : 'set.offBoard'), 'good');
     });
     // Only rendered when there is something to report, so this is never an
     // empty panel. Before this, a refused write went into IndexedDB and
@@ -183,11 +183,11 @@ export default {
       const row = root.querySelector('#updateRow');
       if (!row || !info) return;
       row.innerHTML = `<div class="card" style="border-color:var(--accent)">
-        <div class="eyebrow">Update available — v${esc(info.version)}</div>
+        <div class="eyebrow">${esc(t('upd.available', { v: info.version }))}</div>
         ${info.notes ? `<p class="dim small">${esc(info.notes)}</p>` : ''}
         ${info.apkUrl
-          ? `<button class="btn primary sm" data-act="downloadUpdate" data-url="${esc(info.apkUrl)}">Download v${esc(info.version)}</button>`
-          : `<p class="dim small">Download link coming soon.</p>`}
+          ? `<button class="btn primary sm" data-act="downloadUpdate" data-url="${esc(info.apkUrl)}">${esc(t('upd.download', { v: info.version }))}</button>`
+          : `<p class="dim small">${esc(t('upd.soon'))}</p>`}
       </div>`;
     });
     if (S.guest) return;
@@ -196,14 +196,24 @@ export default {
   }
 };
 
-const KIND_LABEL = { support: 'Help', feedback: 'Idea', bug: 'Bug' };
+// t() has no plurals, so each count sits after a label ("Events imported: 3")
+// and reads correctly at any number, in any language.
+function icsImportMessage(imported, skippedAllDay) {
+  if (imported) return skippedAllDay
+    ? t('ics.importedSkipped', { n: imported, s: skippedAllDay })
+    : t('ics.imported', { n: imported });
+  return skippedAllDay ? t('ics.allDayOnly', { n: skippedAllDay }) : t('ics.nothing');
+}
+
+const kindLabel = k => ({ support: t('sup.kindHelp'), feedback: t('sup.kindIdea'), bug: t('sup.kindBug') })[k] || k;
 
 // Both sides render the same thread; only the side it leans to changes.
 async function loadThread(root, ticket, viewingAsAdmin) {
   const host = root.querySelector('#thread');
   if (!host || !ticket) return;
   const msgs = await ticketThread(ticket.id);
-  const first = `<div class="msg them"><p>${esc(ticket.body || '')}</p>
+  // The opening message is the customer's, so it leans to their side.
+  const first = `<div class="msg ${viewingAsAdmin ? 'them' : 'me'}"><p>${esc(ticket.body || '')}</p>
     <span class="msg-at dim">${esc(new Date(ticket.created_at).toLocaleString())}</span></div>`;
   host.innerHTML = first + (msgs.map(m => {
     const mineSide = viewingAsAdmin ? m.from_admin : !m.from_admin;
@@ -221,9 +231,9 @@ function inboxList(rows) {
     <button class="rail-goal tap" style="width:100%;text-align:left;background:var(--surface-2);border-radius:10px;padding:10px;display:flex;gap:10px;align-items:flex-start"
       data-act="openTicket" data-i="${i}">
       <span style="flex:1">
-        <span style="display:block;font-weight:700">#${r.ticket_no || '–'} · ${esc(r.subject || '(no subject)')}</span>
+        <span style="display:block;font-weight:700">#${r.ticket_no || '–'} · ${esc(r.subject || t('sup.noSubject'))}</span>
         <span class="dim small">${esc(r.full_name || r.username || 'unknown')}
-          ${r.customer_no ? '· C' + r.customer_no : ''} · ${esc(KIND_LABEL[r.kind] || r.kind)}
+          ${r.customer_no ? '· C' + r.customer_no : ''} · ${esc(kindLabel(r.kind))}
           · ${esc(r.platform || 'web')} · ${esc(new Date(r.created_at).toLocaleDateString())}</span>
       </span>
       ${r.status && r.status !== 'open' ? '<span class="dim small">✓</span>' : '<span class="live">new</span>'}
@@ -250,19 +260,19 @@ registerActions({
   pickTone: d => { savePrefs({ tone: d.k }); playTone(d.k); window.cadenceRerender(); },
   enableNotifs: async () => {
     const ok = await requestNotifications();
-    toast(ok ? 'Notifications on' : 'Permission denied', ok ? 'good' : 'warn');
+    toast(t(ok ? 'set.notifsOn' : 'set.permDenied'), ok ? 'good' : 'warn');
     window.cadenceRerender();
   },
   toggleShade: async () => {
     const on = !shadeEnabled();
-    if (on && !(await requestNotifications())) { toast('Permission denied', 'warn'); return; }
+    if (on && !(await requestNotifications())) { toast(t('set.permDenied'), 'warn'); return; }
     setShade(on);
     if (on) postTaskSummary(openTasks());
     haptic('light');
     window.cadenceRerender();
   },
 
-  exportCalendar: () => { downloadICS(); haptic('success'); toast('Calendar file downloaded', 'good'); },
+  exportCalendar: () => { downloadICS(); haptic('success'); toast(t('set.icsDownloaded'), 'good'); },
   importCalendar: async () => {
     const file = await pickICSFile();
     if (!file) return;
@@ -270,11 +280,7 @@ registerActions({
       const { imported, skippedAllDay } = importICSEvents(parseICS(await file.text()));
       haptic('success');
       // All-day events used to vanish while the toast still said success.
-      const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-      const skipped = skippedAllDay ? `, ${skippedAllDay} all-day skipped` : '';
-      toast(imported ? `${plural(imported, 'event')} imported${skipped}` : (skippedAllDay
-        ? `Nothing imported — ${plural(skippedAllDay, 'all-day event')} not supported yet`
-        : 'Nothing to import'), imported ? 'good' : 'warn');
+      toast(icsImportMessage(imported, skippedAllDay), imported ? 'good' : 'warn');
       window.cadenceRerender();
     } catch { toast(t('msg.somethingWrong'), 'warn'); }
   },
@@ -304,18 +310,18 @@ registerActions({
       const n = await syncGoogleCalendar({ force: true });
       const why = googleSyncBlockedReason();
       if (why === 'needs-calendar-consent') {
-        toast('Grant calendar access to sync', 'warn');
+        toast(t('gsync.grant'), 'warn');
         try {
           await requestGoogleCalendarAccess();
           resetGoogleSyncBlock();
         } catch { toast(t('msg.somethingWrong'), 'warn'); }
       } else if (why === 'calendar-api-disabled') {
-        toast('Turn on the Google Calendar API in Google Cloud, then retry', 'warn');
+        toast(t('gsync.apiDisabled'), 'warn');
       } else if (why === 'expired') {
-        toast('Google session expired — sign in with Google again', 'warn');
+        toast(t('gsync.expired'), 'warn');
       } else {
         haptic('success');
-        toast(n ? `${n} events synced from Google` : 'Already up to date', 'good');
+        toast(n ? t('gsync.synced', { n }) : t('gsync.upToDate'), 'good');
         window.cadenceRerender();
       }
     } catch (err) {
@@ -326,7 +332,7 @@ registerActions({
   editNickname: () => { window.cadenceGoRoute('settings'); setTimeout(() => document.querySelector('input[name=nickname]')?.focus(), 400); },
 
   openMyTickets: async () => {
-    openSheet({ title: 'My messages', full: true, body: '<div class="dim">Loading…</div>' });
+    openSheet({ title: t('sup.history'), full: true, body: `<div class="dim">${esc(t('app.loading'))}…</div>` });
     inboxRows = await myTickets();
     const body = document.querySelector('#sheet .sheet-body');
     if (!body) return;
@@ -335,12 +341,12 @@ registerActions({
           <button class="rail-goal tap" style="width:100%;text-align:left;background:var(--surface-2);border-radius:10px;padding:10px"
             data-act="openTicket" data-i="${i}" data-mine="1">
             <span style="flex:1">
-              <span style="display:block;font-weight:700">#${r.ticket_no || '–'} · ${esc(r.subject || '(no subject)')}</span>
-              <span class="dim small">${esc(KIND_LABEL[r.kind] || r.kind)} · ${esc(new Date(r.created_at).toLocaleDateString())}</span>
+              <span style="display:block;font-weight:700">#${r.ticket_no || '–'} · ${esc(r.subject || t('sup.noSubject'))}</span>
+              <span class="dim small">${esc(kindLabel(r.kind))} · ${esc(new Date(r.created_at).toLocaleDateString())}</span>
             </span>
-            ${r.status === 'answered' ? '<span class="live">answered</span>' : ''}
+            ${r.status === 'answered' ? `<span class="live">${esc(t('sup.answered'))}</span>` : ''}
           </button>`).join('')}</div>`
-      : '<div class="empty-state">You have not written to us yet.</div>';
+      : `<div class="empty-state">${esc(t('sup.noneYet'))}</div>`;
   },
 
   openInbox: async () => {
@@ -353,11 +359,16 @@ registerActions({
   openTicket: d => {
     const r = inboxRows[Number(d.i)];
     if (!r) return;
-    const diag = r.diagnostics ? JSON.stringify(r.diagnostics, null, 1) : '';
+    // The customer opens this same sheet from "Your messages". The who-grid,
+    // raw user id, device dump, mail forward and "Mark handled" are the
+    // operator's tools: a customer saw their own internals and could close
+    // their own ticket. They stay English; only the operator ever sees them.
+    const admin = !d.mine;
+    const diag = admin && r.diagnostics ? JSON.stringify(r.diagnostics, null, 1) : '';
     const mail = `mailto:?subject=${encodeURIComponent('Re: ' + (r.subject || 'Cadence'))}&body=${encodeURIComponent((r.body || '') + '\n\n— from ' + (r.email || 'unknown') + '\nTicket ' + r.id)}`;
     openSheet({
-      title: `#${r.ticket_no || '–'} ${r.subject || '(no subject)'}`,
-      body: `<div class="ticket-who">
+      title: `#${r.ticket_no || '–'} ${r.subject || t('sup.noSubject')}`,
+      body: `${admin ? `<div class="ticket-who">
           <div><span class="dim small">Name</span><span>${esc(r.full_name || '(not given)')}</span></div>
           <div><span class="dim small">Username</span><span>@${esc(r.username || '?')}</span></div>
           <div><span class="dim small">Customer</span><span class="mono">C${r.customer_no || '?'}</span></div>
@@ -366,17 +377,17 @@ registerActions({
           <div><span class="dim small">Sent</span><span>${esc(new Date(r.created_at).toLocaleString())}</span></div>
         </div>
         <p class="dim small mono">user id ${esc(r.user_id || '')}</p>
-        <p class="sheet-msg" style="white-space:pre-wrap">${esc(r.body || '')}</p>
+        <p class="sheet-msg" style="white-space:pre-wrap">${esc(r.body || '')}</p>` : ''}
         ${diag ? `<details><summary class="dim small">Device details</summary><pre class="dim small mono" style="white-space:pre-wrap">${esc(diag)}</pre></details>` : ''}
-        <div class="section-head"><span class="eyebrow">Conversation</span></div>
-        <div id="thread" class="thread"><div class="dim small">Loading…</div></div>
+        <div class="section-head"><span class="eyebrow">${esc(t('sup.conversation'))}</span></div>
+        <div id="thread" class="thread"><div class="dim small">${esc(t('app.loading'))}…</div></div>
         <div class="reply-row">
-          <textarea class="input" id="replyBox" rows="2" placeholder="Write a reply…"></textarea>
-          <button class="btn primary sm" data-act="sendReply" data-id="${r.id}" data-admin="${d.mine ? '0' : '1'}">Send</button>
+          <textarea class="input" id="replyBox" rows="2" aria-label="${esc(t('sup.reply'))}" placeholder="${esc(t('sup.reply'))}…"></textarea>
+          <button class="btn primary sm" data-act="sendReply" data-id="${r.id}" data-admin="${admin ? '1' : '0'}">${esc(t('sup.send'))}</button>
         </div>`,
-      footer: `<a class="btn ghost" href="${mail}">Forward to my email</a>
-               <button class="btn primary" data-act="ticketDone" data-id="${r.id}">Mark handled</button>`,
-      onMount: root => loadThread(root, r, !d.mine)
+      footer: admin ? `<a class="btn ghost" href="${mail}">Forward to my email</a>
+               <button class="btn primary" data-act="ticketDone" data-id="${r.id}">Mark handled</button>` : '',
+      onMount: root => loadThread(root, r, admin)
     });
   },
 
@@ -434,7 +445,7 @@ registerActions({
   // exactly what it always did.
   downloadUpdate: async (d) => {
     const Share = window.Capacitor?.Plugins?.Share;
-    if (Share) await Share.share({ url: d.url, dialogTitle: 'Open with…' });
+    if (Share) await Share.share({ url: d.url, dialogTitle: t('upd.openWith') });
     else window.open(d.url, '_blank', 'noopener');
   },
 
