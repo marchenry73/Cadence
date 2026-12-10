@@ -799,3 +799,77 @@ never been touched, and every failure on it was either silent or wrong.
 - **Still there: `tools/test-zz-tmp.js`.** It's untracked, not committed, and
   still needs deleting.
 
+## Pass 15: long words no longer cut rows off on a narrow phone
+
+The next unchecked part of the top item was the app's own screens on a narrow
+phone. I tried to check that in a real browser first and could not (see
+"Permissions"), so I audited the stylesheet against the view markup instead.
+
+- **What was broken.** Nothing in `app.css` wrapped a word too long for its
+  line, except the support thread. A flex item will not shrink below its
+  longest word. So one unbroken title made its row wider than the screen: a
+  pasted URL in a task, a German compound category name, an email address
+  as a team name. `.screen-scroll` is `overflow-x:hidden`, so you did not get
+  a scrollbar. The row's right side was cut off: the hours beside a Review
+  bar, the % beside a goal, the end of the title. Sample data is short English
+  words, which is why no screenshot ever showed it.
+- **The fix, all in CSS:**
+  - `body` gets `overflow-wrap:break-word`. It only breaks a word that cannot
+    fit on a line by itself, and nowrap/ellipsis text is unaffected.
+  - Where the text has its own element, that element gets `min-width:0`
+    (`.ttitle-mini`, `.member-main`, `.rv-label`).
+  - Where the text is a bare text node beside a dot or checkbox, the row gets
+    `overflow-wrap:anywhere`. A bare text node is an anonymous flex item, which
+    no selector can reach. Rows: `.rv-label`, `.goal-next`, `.ms-row`,
+    `.cat-row`, `.rail-task`, `.rail-goal`, `.wk-chip`, `.task-meta`.
+  - `.rv-nums` (the "2h / 3h" beside a category bar) no longer shrinks or
+    wraps. The label gives up the room instead.
+  - Affected screens: Today's mini task list and its desktop rail, Tasks (the
+    category on each row), Calendar's week chips, Goals' next step and
+    milestones, Review's category bars and hours per goal, the Ideal-self
+    editor, the Settings category list, and Team members.
+- **Test: `tools/test-flex-wrap.js` (20 checks).** It scans every view for
+  the two risky shapes:
+  - a flex row with user text directly after a child element;
+  - a `flex:1` element that opens with user text.
+  It fails if either kind lacks the fix. "User text" means `esc(x.title)`,
+  `esc(x.name)` or `esc(label)`. Translated labels and generated figures
+  don't count. Six known rows act as canaries: if the finder stops seeing
+  them, the test fails rather than passing on nothing.
+  - **Mutation check:** I removed `.cat-row` from the rule, and exactly that
+    check failed. With it restored, everything passed.
+  - The first version of the finder was too loose: 12 false alarms, including
+    `.btn` holding a timer readout. I tightened it to direct children and
+    real user data before trusting it. It still found two real rows I had
+    missed: `.wk-chip` and `.task-meta`.
+- **New, not yet run: `tools/phone-check.js`.** A real-browser check at 320px:
+  - It uses headless Edge with a throwaway profile, driven over the DevTools
+    protocol with Node's built-in WebSocket, so there are no new dependencies.
+  - It intercepts every non-localhost request. supabase-js gets a local stub;
+    Google Fonts is failed. Nothing can reach the live project.
+  - It signs in as a guest, visits all six tabs and the FAB sheet, and lists
+    elements that cross the screen edge, plus vertical scrollers with
+    sideways overflow.
+  - When I re-read it, I found and fixed two bugs. First, it excused
+    anything inside an `overflow:hidden` ancestor, which would have skipped
+    every screen, since `.screen-scroll` is one. Second, it waited on
+    `.sheet.on`, a class sheets never get; the scrim carries `on`.
+  - **It has never run.** Expect to fix something the first time. Run it with
+    `node tools/phone-check.js --shots <dir>` (or `npm run check:phone`).
+- **Assumptions:**
+  - Breaking a long word inside a row beats losing the row's right side.
+  - I did not use `overflow-wrap:anywhere` globally, because the stylesheet
+    already records it splitting "Design critique" in a 63px block.
+- **Found (backlog):** `… left` in the hero's time line and `… this week` on goal
+  cards are English literals. The i18n checker can't see them, because they
+  aren't `t()` keys.
+- **Tests:** `npm test` passes 11/11 files. `npm run check` parses 41/41
+  files; the i18n gap is unchanged at 90 keys. **Not seen in a real browser.**
+- **Permissions:** `node tools/phone-check.js` and `npm run check:phone` both
+  needed approval, so neither ran. I didn't route it through `npm test`, which
+  would have been working around the prompt. A `grep` with `-o`, a
+  `$TEMP` path, `;`-chained commands and appending to this file with a heredoc
+  also needed approval; I used the Grep and Edit tools and single commands instead.
+- **Still there: `tools/test-zz-tmp.js`.** It's untracked, not committed,
+  please delete it.
+

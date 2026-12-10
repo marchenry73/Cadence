@@ -26,7 +26,11 @@
   Pass 14: the public booking page `book.html`, which strangers see, had no
   error handling at all. It now handles a missing SDK, network failure versus
   "not found", stale slots, keyboard use, focus and phone layout. The app's
-  own screens are still not checked on a narrow phone.)
+  own screens are still not checked on a narrow phone. Pass 15: user text
+  with no spaces (a URL, a German compound) no longer cuts rows off at the
+  right edge on a narrow phone. A real-browser 320px harness,
+  `tools/phone-check.js`, is written, but it has not been run yet: launching
+  the browser needed approval.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -221,6 +225,26 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   (pass 9 searched for conditional `data-*` on `data-act` controls; only
   onboarding and support have them, and they're outside route lists). Put
   state in `aria-pressed`/`class`, not in `data-*`.
+- [x] **Long words in user text cut rows off on a narrow phone (pass 15).**
+  Nothing in `app.css` wrapped a word too long for its line, except the
+  support thread. A flex item will not shrink below its longest word, so one
+  pasted URL in a task, goal, milestone or category name pushed the row's
+  other parts past the edge. `.screen-scroll` clips sideways, so they were
+  cut off, not scrollable. Fixed with `overflow-wrap:break-word` on body, and
+  `min-width:0` or `anywhere` on the eleven affected rows. Test:
+  `tools/test-flex-wrap.js`, which finds both risky markup shapes in the views.
+- [ ] **Run `tools/phone-check.js` (written in pass 15, never run).** Run it with
+  `node tools/phone-check.js --shots <dir>` (or `npm run check:phone`). It
+  starts headless Edge with a throwaway profile and stubs supabase-js. Every
+  non-localhost request is blocked. It signs in as a guest and visits every
+  screen and the FAB sheet at 320px, listing anything cut off at the right
+  edge. Running node, or the new npm script, needed approval tonight, so it
+  has never run and may need fixes. Once it works, it also covers the
+  real-browser item below.
+- [ ] **Hardcoded English that `check-i18n` cannot see:** `· … left` in the
+  hero's time line (`view.today.js`, running block), and `… this week` on each
+  goal card (`view.goals.js`). They are literals, not `t()` keys, so neither
+  the i18n checker nor the strings test counts them.
 - [ ] **No real-browser check of any of the focus work (passes 6 to 8).**
   Everything is tested against fakes and source shape. (Pass 8 reads the
   opener before setting `inert`, which is right whether or not the browser

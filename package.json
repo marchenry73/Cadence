@@ -6,6 +6,7 @@
     "test": "node tools/run-tests.js",
     "check": "node tools/check-syntax.js && node tools/check-i18n.js",
     "check:i18n": "node tools/check-i18n.js --strict",
+    "check:phone": "node tools/phone-check.js",
     "sync": "npx cap sync",
     "open:ios": "npx cap open ios",
     "open:android": "npx cap open android"
