@@ -1015,3 +1015,56 @@ translated.
   - redirecting test output to a log after a `cd`.
 - **Still there: `tools/test-zz-tmp.js`.** Please delete it.
 
+## Pass 18: a user's language survives a deploy, offline
+
+The top item is still UI clarity. The 320px harness needed approval for the
+fourth night (`node tools/phone-check.js` and `npm run check:phone` both).
+So I took the backlog bug from pass 17: after a deploy, the first launch
+offline came up in English for anyone not reading English.
+
+- **Why it happened:** the language packs (`js/lang/xx.js`) are not in the
+  service worker's `SHELL`. They were cached only when the app first
+  imported one. Every deploy makes a fresh shell cache, and `activate`
+  deletes the old one, taking the pack with it.
+- **What changed:**
+  - `sw.js`: on install, `carryLangPacks()` looks in the old shell caches
+    for packs and fetches the same ones from the new build (`no-store`).
+    These are only the languages this user has actually used. If that
+    fetch fails, it keeps the old copy. That beats English: `t()` falls
+    back to English one key at a time, so a stale pack only lacks the newest
+    keys. A failure here can never fail the install.
+  - `index.html`: on a first visit the pack is imported before the worker
+    controls the page, so it never reached the cache. When the worker
+    first takes control (`controllerchange`, once, only if there was no
+    controller at load), the page asks for the current pack again. That
+    request goes through the worker, which caches it.
+- **Decision:** I did not add all nine packs to `SHELL`. That would be
+  about 210 KB for every user on every deploy, for one language they read.
+  Carrying forward only the packs in use costs one file.
+- **Tests:** `tools/test-sw.js` went from 10 to 16 cases. The fake Cache gained
+  `keys()`. The new cases check that:
+  - a deploy carries the user's pack, fresh from the new build, and it is
+    served offline after the old cache is gone;
+  - packs the user never used are not downloaded;
+  - a failed fetch keeps the old copy;
+  - a pack that cannot be carried does not fail the install;
+  - other files in the old cache are not carried;
+  - `index.html` makes the first-control request.
+  The first two fail without the fix.
+- **Results:** `npm test` 11/11 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 413 keys under `--strict`.
+  **Not tried in a real browser.** Neither the `controllerchange` path nor a
+  real deploy cycle has run outside the fake.
+- **Found (backlog):**
+  - Image upload says "Something went wrong" when offline and for HEIC.
+    HEIC passes the type sniff but cannot be decoded in Chrome or the WebView.
+    The sniff also lets MP4/MOV through. Closing the sheet mid-upload throws,
+    and a cancelled sheet leaves an orphaned file in Storage.
+  - `book.html` is not precached (low priority).
+- **Permissions:** these needed approval, so none happened:
+  - `git rm tools/test-zz-tmp.js`. The scratch file is still there, and the
+    auto-checkpoint commit `29c7abe` committed it. It is harmless: it prints
+    nothing and `npm test` lists it as passing. Please `git rm` it.
+  - `node tools/phone-check.js` / `npm run check:phone`.
+  - appending to this report with a shell heredoc (I used Edit).
+

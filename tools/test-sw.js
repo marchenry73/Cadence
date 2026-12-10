@@ -36,7 +36,8 @@ function worker(network) {
         m.set(key(req), res);
       },
       addAll: async reqs => { for (const r of reqs) await open(name).add(new Request(new URL(r, ORIGIN).href)); },
-      match: async req => m.get(key(req))
+      match: async req => m.get(key(req)),
+      keys: async () => [...m.keys()].map(u => new Request(u))
     };
   };
   const caches = {
@@ -163,6 +164,55 @@ const CASES = [
     await w.activate();
     const keys = [...w.stores.keys()];
     return keys.includes('cadence-sdk-v1') && keys.includes('cadence-shell-test') && !keys.includes('cadence-shell-OLD');
+  }],
+
+  // A user reading German had de.js in last build's cache. Activate deleted
+  // that cache, so the first offline launch after a deploy was English.
+  ['a deploy carries the language pack the user had, fresh from the new build', async () => {
+    let online = true;
+    const DE = ORIGIN + '/js/lang/de.js';
+    const w = worker(url => (online ? { status: 200, body: url === DE ? 'de-new' : 'x' } : 'offline'));
+    w.stores.set('cadence-shell-OLD', new Map([[DE, new Response('de-old')]]));
+    await w.install();
+    await w.activate();
+    online = false;
+    const res = await w.get('./js/lang/de.js');
+    return !w.stores.has('cadence-shell-OLD') && res.ok && (await res.text()) === 'de-new';
+  }],
+
+  ['packs the user never used are not downloaded', async () => {
+    const w = worker(okAll);
+    w.stores.set('cadence-shell-OLD', new Map([[ORIGIN + '/js/lang/ja.js', new Response('ja')]]));
+    await w.install();
+    const shell = w.stores.get('cadence-shell-test');
+    return shell.has(ORIGIN + '/js/lang/ja.js') && ![...shell.keys()].some(u => /lang\/(de|fr|ar)\.js/.test(u));
+  }],
+
+  ['if the pack cannot be refetched, the old copy is kept rather than none', async () => {
+    const DE = ORIGIN + '/js/lang/de.js';
+    const w = worker(url => (url === DE ? { status: 503 } : { status: 200 }));
+    w.stores.set('cadence-shell-OLD', new Map([[DE, new Response('de-old')]]));
+    await w.install();
+    const hit = await w.stores.get('cadence-shell-test').get(DE);
+    return hit && (await hit.text()) === 'de-old';
+  }],
+
+  ['a pack that fails to carry does not fail the install', async () => {
+    const w = worker(url => (/lang/.test(url) ? 'offline' : { status: 200 }));
+    w.stores.set('cadence-shell-OLD', new Map([[ORIGIN + '/js/lang/de.js', undefined]]));
+    await w.install();
+    return w.stores.get('cadence-shell-test').has(ORIGIN + '/js/app.js');
+  }],
+
+  ['other files in an old cache are not carried', async () => {
+    const w = worker(okAll);
+    w.stores.set('cadence-shell-OLD', new Map([[ORIGIN + '/js/retired.js', new Response('gone')]]));
+    await w.install();
+    return !w.stores.get('cadence-shell-test').has(ORIGIN + '/js/retired.js');
+  }],
+
+  ['index.html re-requests the pack once the worker first takes control', async () => {
+    return /controllerchange[\s\S]{0,200}js\/lang\//.test(html) && /!navigator\.serviceWorker\.controller/.test(html);
   }]
 ];
 

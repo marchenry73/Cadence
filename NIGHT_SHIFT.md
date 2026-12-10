@@ -36,7 +36,9 @@
   now complete, and `npm run check` fails if one falls behind. Pass 17:
   the harness needed approval a third time. The public booking page, the one
   screen strangers see, was English-only; it now speaks the visitor's
-  language from the app's own packs.)
+  language from the app's own packs. Pass 18: approval a fourth time, so
+  it fixed the offline-launch-in-English bug instead: a user's language pack
+  now survives a deploy.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -127,12 +129,28 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   shown verbatim in English and replaced by a generic line in other
   languages. Returning error codes from the RPC would let every language
   say why. Needs a migration, so it is not a night-shift job.
-- [ ] **Language packs are not precached.** `js/lang/*.js` are absent from
+- [x] **Language packs are not precached.** `js/lang/*.js` are absent from
   `SHELL` in `sw.js`; they are cached only when first fetched online. After
   a deploy the new build's cache starts without them, so an offline launch
-  before any online one falls back to English (app and booking page). Add the
-  nine packs to `SHELL`. That is about 9 × 25 KB per install, against
-  downloading only the chosen language; decide deliberately.
+  before any online one falls back to English (app and booking page).
+  Fixed in pass 18 without adding all nine to `SHELL` (~210 KB per deploy per
+  user): install carries forward the packs the previous build's cache held,
+  refetched from the new build, keeping the old copy if the refetch fails
+  (`carryLangPacks()`). The first-visit gap (pack imported before the worker
+  controls the page) is closed by `index.html` re-requesting the pack on the
+  first `controllerchange`. Test: `tools/test-sw.js` (16 cases).
+- [ ] **`book.html` is not in the service worker's `SHELL`** (found in pass 18).
+  It works offline only if it was opened online under the current build. It is
+  a page strangers open from a link, usually once and online, so this is low
+  priority; it would also need the booking RPCs, which are network anyway.
+- [ ] **Image upload: offline and HEIC give "Something went wrong"** (found in
+  pass 18). `blockImageAdd` in `sheets.js` maps only too-big/bad-type; an
+  offline upload gets the generic line instead of "needs a connection".
+  `sniff()` accepts HEIC (and anything with `ftyp` at byte 4, which includes
+  MP4/MOV video), but `createImageBitmap` cannot decode HEIC in Chrome or the
+  Android WebView, so those fail generically too. Also, `$('#imgSlot')` is
+  read after the await, so closing the sheet mid-upload throws, and an upload
+  whose sheet is then cancelled leaves an orphaned file in Storage.
 - [ ] **Booking page day counts and the confirmation email.** The openings
   count under each day stays in Latin digits while the date beside it uses
   the locale's (Arabic-Indic in ar). The confirmation email the RPC sends,
@@ -279,7 +297,8 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below. (Passes 16 and 17: still needed approval.)
+  real-browser item below. (Passes 16, 17 and 18: still needed approval,
+  for both `node tools/phone-check.js` and `npm run check:phone`.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the
   hero's time line (`view.today.js`, running block), and `… this week` on each

@@ -25,6 +25,17 @@
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    // On a first visit the language pack is imported before the worker
+    // controls the page, so it never reaches the cache and the first offline
+    // launch would be English. Ask for it again once the worker takes over;
+    // that fetch goes through the worker, which caches it. Later builds
+    // carry it forward on install (see carryLangPacks in sw.js).
+    if (!navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        const lang = document.documentElement.lang;
+        if (/^[a-z]{2}$/.test(lang) && lang !== 'en') fetch('./js/lang/' + lang + '.js').catch(() => {});
+      }, { once: true });
+    }
   }
 </script>
 </body>

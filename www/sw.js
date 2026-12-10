@@ -28,9 +28,43 @@ const SHELL = [
 const SDK_CACHE = 'cadence-sdk-v1';
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 
+// Language packs (js/lang/xx.js) are NOT in SHELL: nine of them is ~210 KB
+// on every deploy for every user, who reads one. They are cached when the
+// app first imports one. But every deploy starts a fresh shell cache and
+// activate() deletes the old one, so a pack cached last week was thrown
+// away, and the first launch offline after a deploy came up in English.
+// Instead, install carries forward whichever packs the previous build had
+// cached — the languages this user has actually used — refetched from the
+// new build. If that refetch fails, the old copy beats English: t() falls
+// back to English one key at a time, so a stale pack only lacks new keys.
+const LANG_PACK = /\/js\/lang\/[a-z]{2}\.js$/;
+
+async function carryLangPacks(cache) {
+  const old = (await caches.keys()).filter(k => k !== CACHE_NAME && k.startsWith('cadence-shell-'));
+  const seen = new Set();
+  for (const name of old) {
+    const prev = await caches.open(name);
+    for (const req of await prev.keys()) {
+      const path = new URL(req.url).pathname;
+      if (!LANG_PACK.test(path) || seen.has(path)) continue;
+      seen.add(path);
+      try {
+        await cache.add(new Request(req.url, { cache: 'no-store' }));
+      } catch {
+        const hit = await prev.match(req).catch(() => null);
+        if (hit) await cache.put(req, hit).catch(() => {});
+      }
+    }
+  }
+}
+
 self.addEventListener('install', e => {
   e.waitUntil(Promise.all([
-    caches.open(CACHE_NAME).then(c => c.addAll(SHELL)),
+    caches.open(CACHE_NAME).then(async c => {
+      await c.addAll(SHELL);
+      // Best effort, like the SDK: never fail an install over a pack.
+      await carryLangPacks(c).catch(() => {});
+    }),
     // Best effort: a CDN hiccup must not fail the whole install. The fetch
     // handler fills this in on the next successful page load anyway.
     caches.open(SDK_CACHE).then(c => c.add(new Request(SDK_URL, { mode: 'cors' }))).catch(() => {})
