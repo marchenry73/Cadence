@@ -129,12 +129,48 @@ const file = (head, size = 1000) => new Blob([head, new Uint8Array(Math.max(0, s
   check('delete the block: original and uploads go',
     del({ orig: 'a', uploads: ['b'], kept: null, saved: true }) === '["a","b"]');
 
+  // ---------------------------------------------------------------- can the saved row hold an image?
+  // One case per blockSave() branch. Only event rows have an image column.
+  const keeps = d => I.blockKeepsImage(d);
+  check('a one-off event keeps its image', keeps({ kind: 'event', days: [] }) === true);
+  check('an event given repeat days becomes a routine: no image', keeps({ kind: 'event', days: [1] }) === false);
+  check('an override (event with routine_id) given days edits the series: no image',
+    keeps({ kind: 'event', routine_id: 'r', days: [1, 2] }) === false);
+  check('a routine edited for today only becomes an event: image kept',
+    keeps({ kind: 'routine', scope: 'once', days: [1, 2] }) === true);
+  check('a routine edited as the whole series: no image',
+    keeps({ kind: 'routine', scope: 'series', days: [1, 2] }) === false);
+  check('a series with every day cleared is deleted: no image',
+    keeps({ kind: 'routine', scope: 'series', days: [] }) === false);
+  check('a draft without days counts as not repeating', keeps({ kind: 'event' }) === true);
+
   // ---------------------------------------------------------------- sheets.js wiring
   const src = fs.readFileSync(path.join(root, 'js', 'sheets.js'), 'utf8');
   const body = name => {
     const i = src.indexOf(`  ${name}: `);
     return i < 0 ? '' : src.slice(i, src.indexOf('\n  },', i));
   };
+  // blockKeepsImage() mirrors blockSave(): exactly the two branches it says
+  // keep an image (routine "today only", plain one-off) save one.
+  check('blockSave keeps an image in exactly two branches',
+    (body('blockSave').match(/kept = draft\.image_path;/g) || []).length === 2);
+  const slotFn = (src.match(/const imageSlot = d => \{[\s\S]*?\n\};/) || [''])[0];
+  check('the image field asks whether the block can hold an image', /blockKeepsImage\(d\)/.test(slotFn));
+  check('a repeating block offers no add button and says why',
+    /keeps\s*\?[^:]*data-act="blockImageAdd"[\s\S]*?:\s*`[^`]*block\.imageRepeats/.test(slotFn));
+  check('an attached image on a repeating block is warned about', /keeps \? '' :[^\n]*block\.imageDropped/.test(slotFn));
+  check('the add control is a real button', /<button type="button" class="img-empty tap" data-act="blockImageAdd">/.test(slotFn));
+  check('the remove button has a name', /data-act="blockImageRemove" aria-label="\$\{esc\(t\('block\.removeImage'\)\)\}"/.test(slotFn));
+  check('changing scope repaints the image field', /paintImage\(draft\)/.test(body('scopePick')));
+  check('toggling a repeat day repaints the image field', /paintImage\(draft\)/.test(body('repeatDay')));
+  check('upload refuses when the block cannot hold an image', /!blockKeepsImage\(d\)\) return/.test(body('blockImageAdd')));
+  check('a finished upload repaints from the draft as it is now', /finally \{[\s\S]*?\}\s*[\s\S]*?paintImage\(d\)/.test(body('blockImageAdd')));
+  check('the "Uploading…" placeholder invalidates the skip-if-unchanged key, so a failed upload cannot stay stuck on it',
+    /Uploading|block\.uploading/.test(body('blockImageAdd')) && /delete slot\.dataset\.shown/.test(body('blockImageAdd')));
+  check('removing an image hands focus to the add button', /blockImageAdd\]'\)\?\.focus\(\)/.test(body('blockImageRemove')));
+  const enSrc = fs.readFileSync(path.join(root, 'js', 'i18n.js'), 'utf8');
+  check('both notices have English text',
+    ["'block.imageRepeats':", "'block.imageDropped':"].every(k => enSrc.includes(k)));
   check('removing an image no longer deletes the file', body('blockImageRemove') !== '' && !/deleteImage/.test(body('blockImageRemove')));
   check('the block sheet cleans up when it closes', /onDismiss:[\s\S]{0,200}imagesToDelete\(/.test(src));
   check('save waits for an upload in flight', /blockSave: \(\) => \{\s*\/\/[^\n]*\n\s*if \(draft\.uploading\)/.test(src));

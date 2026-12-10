@@ -115,6 +115,17 @@ export function esc(s) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Does any goal already carry one of these titles? Used by Goal ideas, which
+// otherwise offers a suggestion the user already took and adds it a second
+// time. Case, surrounding space and runs of space are ignored; `titles` is the
+// suggestion in the current language and in English, because a goal tapped
+// before a language switch was saved in the language active then.
+export function hasGoalTitled(goals, ...titles) {
+  const norm = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  const want = new Set(titles.map(norm).filter(Boolean));
+  return (goals || []).some(g => !g.deleted_at && want.has(norm(g.title)));
+}
+
 export function initials(name) {
   const parts = String(name || '?').trim().split(/\s+/).slice(0, 2);
   return parts.map(p => p[0] || '').join('').toUpperCase() || '?';

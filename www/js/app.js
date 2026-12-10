@@ -12,9 +12,9 @@ import { installErrorCapture } from './support.js';
 import { logActivity } from './state.js';
 import { streakNow } from './gamify.js';
 import { maybeShowOnboarding } from './onboarding.js';
-import { startReminderWatch } from './notify.js';
+import { startReminderWatch, startTaskShade } from './notify.js';
 import { resetTimer } from './timer.js';
-import { hydrateImages } from './images.js';
+import { hydrateImages, flushImageDeletes } from './images.js';
 import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, googleSyncInFlight, verifyGoogleRefreshToken } from './google.js';
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
@@ -140,15 +140,23 @@ async function afterSignIn(bootSession = null) {
   // write that failed mid-flush because the network dropped sat in the
   // outbox until the user happened to make another edit. syncNow() only
   // pulls, so reconnecting alone never resent it.
+  // Image removals saved offline ride along: their queue is separate from the
+  // row outbox (a Storage call, not an upsert) but wants the same moments.
   window.addEventListener('online', () => {
     syncNow().catch(() => {});
     flush().catch(() => {});
+    flushImageDeletes().catch(() => {});
   });
   // Same reason, for the case where the network never dropped but the app
   // was backgrounded long enough for a flush to have been interrupted.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && navigator.onLine) flush().catch(() => {});
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      flush().catch(() => {});
+      flushImageDeletes().catch(() => {});
+    }
   });
+  // And once per launch, for removals queued in a session that ended offline.
+  flushImageDeletes().catch(() => {});
 
   // Google Calendar keeps itself current on its own. syncGoogleCalendar()
   // no-ops safely when the user is not signed in with Google, so all of
@@ -156,6 +164,7 @@ async function afterSignIn(bootSession = null) {
   startGoogleAutoSync();
   installEdgeBack(() => { if (S.route !== 'today') go('today'); });
   startReminderWatch();
+  startTaskShade();   // no-op unless this device turned the shade on
   awardDailyLogin();
   setTimeout(() => maybeShowOnboarding(), 600);
 }

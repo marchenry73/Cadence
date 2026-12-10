@@ -65,6 +65,8 @@ export const EN = {
   'block.removeImage': 'Remove image', 'block.skipOnce': 'Skip just today',
   'block.overlap': 'Overlaps {title}', 'block.routine': 'Routine',
   'block.editOnce': 'Editing today only', 'block.uploading': 'Uploading',
+  'block.imageRepeats': 'Repeating blocks can’t hold an image. To add one, edit a single day.',
+  'block.imageDropped': 'Repeating blocks can’t hold an image, so saving will remove this one.',
 
   'task.new': 'New task', 'task.edit': 'Edit task', 'task.title': 'Title',
   'task.due': 'Due', 'task.importance': 'Importance', 'task.urgency': 'Urgency',
@@ -244,13 +246,53 @@ export const EN = {
   'rev.idealWhen': 'Preferred time: {part}',
   'rev.logged': 'Review logged — +30 points',
 
-  // Goal ideas (onboarding.js). The interest names and the suggested goals
-  // themselves are still English; they are content, not chrome.
+  // Goal ideas (onboarding.js).
   'onb.titleFirst': 'What matters to you?', 'onb.ideas': 'Goal ideas',
   'onb.pick': 'Pick a few areas — I’ll suggest goals for each.',
   'onb.skip': 'Skip for now', 'onb.show': 'Show ideas', 'onb.pickOne': 'Pick at least one',
   'onb.tapAny': 'Tap any that resonate — you can edit them later.',
+  'onb.added': 'Already one of your goals',
   'onb.ready': 'You’re set — add your first block on Today',
+  // The interests, and three suggested goals for each (onb.g.<area>.<0-2>).
+  // A goal the user taps is saved in the language active at the time, as
+  // their own text: it does not change if they switch language later.
+  'onb.i.fitness': 'Fitness & health', 'onb.i.career': 'Career & work',
+  'onb.i.learning': 'Learning a skill', 'onb.i.finance': 'Money & finance',
+  'onb.i.relationships': 'Relationships', 'onb.i.creativity': 'Creative projects',
+  'onb.i.spirituality': 'Faith & mindfulness', 'onb.i.travel': 'Travel',
+  'onb.i.sideproject': 'Side project',
+  'onb.g.fitness.0': 'Run a 5k without stopping',
+  'onb.g.fitness.1': 'Strength train 3 times a week for 8 weeks',
+  'onb.g.fitness.2': 'Walk 8,000 steps a day for a month',
+  'onb.g.career.0': 'Ask your manager for feedback',
+  'onb.g.career.1': 'Finish one certification this quarter',
+  'onb.g.career.2': 'Update your resume or portfolio',
+  'onb.g.learning.0': 'Finish one online course',
+  'onb.g.learning.1': 'Read 12 books this year',
+  'onb.g.learning.2': 'Practice a new language 15 minutes a day',
+  'onb.g.finance.0': 'Build a 3-month emergency fund',
+  'onb.g.finance.1': 'Track every expense for 30 days',
+  'onb.g.finance.2': 'Pay off one debt in full',
+  'onb.g.relationships.0': 'Call a friend or family member every week',
+  'onb.g.relationships.1': 'Plan a date night every month',
+  'onb.g.relationships.2': 'Write a letter to someone you appreciate',
+  'onb.g.creativity.0': 'Finish one creative project',
+  'onb.g.creativity.1': 'Write for 15 minutes every day',
+  'onb.g.creativity.2': 'Share your work publicly once',
+  'onb.g.spirituality.0': 'Meditate 10 minutes a day',
+  'onb.g.spirituality.1': 'Reflect for 15 minutes each morning',
+  'onb.g.spirituality.2': 'Keep a gratitude journal for 30 days',
+  'onb.g.travel.0': 'Plan one trip this year',
+  'onb.g.travel.1': 'Visit somewhere new nearby every month',
+  'onb.g.travel.2': 'Save up for a specific trip',
+  'onb.g.sideproject.0': 'Ship a first version in 30 days',
+  'onb.g.sideproject.1': 'Talk to 10 potential users',
+  'onb.g.sideproject.2': 'Set a revenue goal for the first month',
+  // Suggested category names (onboarding's starter set and Settings' chips).
+  // Written to the database in the language active when they are created.
+  'cat.deepWork': 'Deep work', 'cat.meetings': 'Meetings', 'cat.admin': 'Admin',
+  'cat.health': 'Health', 'cat.family': 'Family', 'cat.learning': 'Learning',
+  'cat.errands': 'Errands', 'cat.rest': 'Rest',
 
   'block.goal': 'Serves which goal?', 'block.goalHint': 'Hours land in your weekly review',
   'block.protect': 'Protect this time', 'block.protectHint': 'Nothing else can be booked over it',
@@ -274,6 +316,18 @@ export const EN = {
   'set.tone': 'Alert tone', 'set.tonePreview': '(tap to preview)',
   'set.enableNotifs': 'Turn on notifications',
   'set.shade': 'Keep today’s tasks in the notification shade',
+  // Notifications (pass 24): shown outside the app, so they were the last
+  // English a user of another language still saw every day.
+  // {time} is already formatted for the user's 12/24-hour choice.
+  'remind.startsAt': 'Starts at {time}',
+  // The shade's title. Count after a label: t() has no plurals.
+  'shade.title': 'Tasks left: {n}', 'shade.empty': 'Nothing left today',
+  // Alert tone names, short enough for a chip. Emoji are added by the code.
+  'tone.chime': 'Chime', 'tone.ping': 'Ping', 'tone.rise': 'Rise', 'tone.soft': 'Soft',
+  'tone.arcade': 'Arcade', 'tone.coin': 'Coin', 'tone.levelup': 'Level up',
+  'tone.fanfare': 'Fanfare', 'tone.bloop': 'Bloop', 'tone.wobble': 'Wobble',
+  'tone.marimba': 'Marimba', 'tone.drumroll': 'Drum roll', 'tone.alert': 'Alert',
+  'tone.none': 'Silent',
   'set.notifsOn': 'Notifications on',
   'set.permDenied': 'Notifications are blocked — allow them in your device settings',
   'set.calShare': 'Import & share calendars',

@@ -40,7 +40,21 @@
   it fixed the offline-launch-in-English bug instead: a user's language pack
   now survives a deploy. Pass 19: approval a fifth time. Fixed image upload
   error handling instead: offline, HEIC and video each get their own message,
-  and removing an image then cancelling no longer deletes the file.)
+  and removing an image then cancelling no longer deletes the file. Pass 20:
+  approval a sixth time. The block editor no longer offers an image a
+  repeating block would silently drop; it says why instead, and warns on an
+  image that saving would remove. The add-image control is now a real button.
+  Pass 21: approval a seventh time. An image removed offline is now deleted
+  from Storage later instead of never, and fixing it exposed a bug in
+  `idb.js`: a missing key read as an object, which broke cross-device images
+  and Google sync's push. Pass 22: approval an eighth time. The first-run
+  sheet (interests, 27 suggested goals, starter categories) and Settings'
+  suggested categories were English in every language; all nine packs now
+  carry them. Pass 23: approval a ninth time. Goal ideas no longer offers,
+  or adds a second time, a goal the user already has. Pass 24: approval a
+  tenth time. Notifications and tone names now follow the user's language,
+  and the task shade updates when tasks change. Settings no longer offers
+  notification controls that cannot work on Android.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -162,18 +176,55 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   brands are refused by the sniff, Save waits for an upload in flight, and
   an upload that finishes after the sheet closed is deleted.
   Test: `tools/test-images.js` (43 checks).
-- [ ] **Routines cannot hold an image** (found in pass 19). `occurrencesOn()`
+- [x] **Routines cannot hold an image** (found in pass 19). `occurrencesOn()`
   gives routine occurrences `image_path: null` and `blockSave` never writes
   one to `routines`. The image field still shows for "whole routine" scope
   and on a block being made to repeat, and an image added there is dropped
   on save. Since pass 19 the file is deleted instead of orphaned, but the
   user still loses it without being told. Either hide the field in those
   cases or add `image_path` to routines (a migration).
-- [ ] **Removing an image while offline leaves the file in Storage** (found in
+  Fixed in pass 20 the no-migration way: `blockKeepsImage()` in `images.js`
+  mirrors `blockSave`'s branches. The field is repainted on every scope or
+  repeat-day change. When the block will save as a routine it shows a note
+  in place of the add button, and a warning under an attached image.
+  Test: `tools/test-images.js` (63 checks).
+- [ ] **Routines with images, properly** (follow-on from pass 20). If people
+  want an image on a repeating block (a gym routine's plan, say), add
+  `image_path` to `routines` (a migration). `occurrencesOn()` would carry it,
+  and `blockKeepsImage()` would then always say yes. That function is the
+  only place the UI asks.
+- [ ] **Removing an image on a repeating block leaves focus on `<body>`**
+  (found in pass 20). Once the block repeats there is no add button for the ✕
+  to hand focus to. Minor: fall back to the image field's note or the
+  heading.
+- [x] **Removing an image while offline leaves the file in Storage** (found in
   pass 19). `deleteImage()` clears the local cache and calls Storage only
   when `navigator.onLine`. A removal saved offline is never retried, so the
   file stays in Storage and counts against the user's storage forever. It
   needs a deletion queue that the outbox flushes.
+  Fixed in pass 21. A removal that cannot reach Storage (offline, or a
+  dropped connection while "online") is queued in `meta.imageDeletes`.
+  `flushImageDeletes()` retries it on `online`, when the app comes back into
+  view, at launch, and before sign-out wipes IndexedDB. Queue writes are
+  serialised. A refusal is dropped after 5 tries. Test:
+  `tools/test-image-deletes.js` (25 checks).
+- [x] **`idb.js` returned the IDBRequest for a missing key (found in pass 21).**
+  `tx()` resolved `out.result !== undefined ? out.result : out`, so reading a
+  key never written gave a truthy request object and `metaGet`/`cacheGet`
+  never used their fallback. Effects, per the IndexedDB spec (not seen on a
+  device): `imageUrl()` passed it to `createObjectURL`, which throws, so an
+  image not cached on this device (uploaded elsewhere, or after a reinstall)
+  never showed. `google.js` iterated it in `pushLocalChanges` and threw, so
+  every Google sync pass failed before pushing local changes or saving marks
+  (`queueGoogleDelete` threw too). Fixed: resolve `out.result`.
+- [ ] **Verify Google two-way sync on a device after the idb fix.** Push
+  probably never ran before pass 21 (see above). Once it does, months of
+  local edits to Google-linked events may be pushed on the first pass, and
+  `marks` start persisting for the first time. Watch the first sync on a
+  real account for duplicate events or surprising overwrites.
+- [ ] **Account deletion drops queued image removals.** `deleteAccount()` wipes IndexedDB without flushing the image
+  queue. That is fine only if `delete_my_account` removes the user's Storage
+  folder server-side. Check that read-only.
 - [ ] **Booking page day counts and the confirmation email.** The openings
   count under each day stays in Latin digits while the date beside it uses
   the locale's (Arabic-Indic in ar). The confirmation email the RPC sends,
@@ -209,18 +260,72 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   email" and a "Mark handled" button that closed their own ticket. Their
   opening message also sat on the support side of the thread. Now gated on
   `admin = !d.mine`.
-- [ ] **Alert tone names are English everywhere** (`TONES[k].label` in
+- [x] **Alert tone names are English everywhere** (`TONES[k].label` in
   `notify.js`: Chime, Ping, Rise, Soft, Arcade, Coin…). They are names rather
   than sentences, so this is low priority. Keying them as `tone.<k>` would be quick.
+  Done in pass 24 (`toneLabel()`; the emoji stays outside the translation).
 - [ ] **Did RLS ever let a customer close their own ticket?** Pass 13 removed
   the button, not the permission. Check `setTicketStatus` against the live
   policies (read-only) before relying on the UI to guard it.
-- [ ] **Onboarding content is English in every language.** The nine interest
+- [x] **Onboarding content is English in every language.** The nine interest
   names, the 27 suggested goals and the four starter categories in
   `onboarding.js` are content rather than chrome. Translating them means
   keying each one; starter category names are written to the database, so
   they would be created in the language active at first run (fine, but decide
   it deliberately).
+  Fixed in pass 22: `onb.i.<area>`, `onb.g.<area>.<0-2>` and eight `cat.*`
+  keys (shared with Settings' suggested-category chips, which were English
+  too), in all nine packs. Decided: a tapped goal and a starter category are
+  saved in the language active at the time, as the user's own text. Settings
+  hides a suggestion whose English name already exists, so a user who
+  onboarded in English and then switched language is not offered a
+  duplicate. Test: `tools/test-i18n-strings.js`.
+- [x] **Tapping a suggested goal twice adds it twice** (found in pass 22).
+  The button disables after a tap, but reopening Goals → Ideas offers the
+  same suggestions again with no sign that one is already a goal. Mark those
+  whose title matches an existing goal (in the current language) as added.
+  Fixed in pass 23: `hasGoalTitled()` in `util.js` matches the current
+  language and English, ignoring case and spacing. A taken idea shows ✓, is
+  spoken as "Already one of your goals" (`onb.added`, all nine packs), and is
+  `aria-disabled`. It is not `disabled`, so focus stays on it instead of
+  falling to `<body>`. The tap re-checks before saving.
+  Test: `tools/test-goal-ideas.js` (36 checks, runs the real action).
+- [x] **Notifications were English in every language, and the task shade never
+  updated** (found in pass 24). The reminder body ("Starts at 9:00"), the
+  shade's title ("3 tasks today", or "1 tasks today" on the web path) and its
+  empty line, plus all 13 tone names in Settings, were literals. The shade was
+  posted only when its switch was turned on, so ticking off one task made it
+  wrong until the switch was flipped again. Sign-out left it pinned with the
+  last account's task titles. Fixed in pass 24: 16 keys in all nine packs,
+  `startTaskShade()` re-posts on store changes only when the text changes,
+  and sign-out and account deletion clear it. Test: `tools/test-notify.js` (82 checks).
+- [ ] **Android cannot show notifications at all** (found in pass 24).
+  `@capacitor/local-notifications` is not in `package.json`, and the Android
+  WebView has no web `Notification` API. So on the phone, reminders are only
+  an in-app toast and tone while Cadence is open, and the task shade cannot
+  exist. Pass 24 made Settings stop offering the shade switch and the "Turn
+  on notifications" button there, because both could only fail (the button
+  said "blocked, allow them in device settings", with nothing there to allow).
+  The real fix is to `npm i @capacitor/local-notifications@6`, `npx cap sync`,
+  add `POST_NOTIFICATIONS` for Android 13+, and build. It needs network and a
+  device check, so it is not a night-shift job. When it lands, use a
+  low-importance channel for the shade (id 9001). Otherwise each re-post
+  after a tick-off may sound or vibrate.
+  `startTaskShade()` and the Settings switch then work with no other change.
+- [ ] **Settings switches do not say whether they are on to a screen reader**
+  (found in pass 24). `toggleRow()` and the shade row are `<button>`s whose
+  state is only the `.switch.on` class. Add `role="switch"` and
+  `aria-checked`. Use aria, not `data-*` (see the focus-restore note below).
+- [ ] **Goal ideas: a goal saved in a third language is offered again**
+  (found in pass 23). Only the current language and English are compared. So
+  an idea tapped in German shows as new again after switching to French or
+  English. That is rare, and the cost is a duplicate the user can delete. A
+  full fix stores the suggestion key on the goal (a column, so a migration)
+  or compares against every pack (loads all nine).
+- [ ] **`tools/test-zz-tmp.js` is now tracked** (found in pass 23). The
+  pre-shift auto-checkpoint `29c7abe` committed it, though its header says
+  "Not committed". It is a no-op that `npm test` counts as a file.
+  `git rm tools/test-zz-tmp.js` needed approval.
 - [x] **(Split into the items above in pass 12.) About 35 more hardcoded English strings, found in pass 10.** This time
   they are in screens, not just the shell: `ideal.js` (the Ideal-self editor
   and its toasts), `onboarding.js` ('Show ideas', 'Pick at least one', the
@@ -320,7 +425,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below. (Passes 16 to 19: still needed approval,
+  real-browser item below. (Passes 16 to 24: still needed approval,
   for both `node tools/phone-check.js` and `npm run check:phone`.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the

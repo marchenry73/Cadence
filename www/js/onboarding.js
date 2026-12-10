@@ -4,27 +4,16 @@
 // starter set meant to unblock "what should I even set as a goal".
 import { S, save, savePrefs, mine } from './state.js';
 import { CATEGORY_COLORS } from './config.js';
-import { t } from './i18n.js';
-import { esc } from './util.js';
+import { t, EN } from './i18n.js';
+import { esc, hasGoalTitled } from './util.js';
 import { openSheet, closeSheet, haptic, registerActions, toast, $ } from './ui.js';
 
-const INTERESTS = [
-  ['fitness', 'Fitness & health'], ['career', 'Career & work'], ['learning', 'Learning a skill'],
-  ['finance', 'Money & finance'], ['relationships', 'Relationships'], ['creativity', 'Creative projects'],
-  ['spirituality', 'Faith & mindfulness'], ['travel', 'Travel'], ['sideproject', 'Side project']
-];
-
-const SUGGESTIONS = {
-  fitness: ['Run a 5k without stopping', 'Strength train 3x a week for 8 weeks', 'Hit 8,000 steps a day for a month'],
-  career: ['Ask for feedback from your manager', 'Finish one certification this quarter', 'Update your resume or portfolio'],
-  learning: ['Finish one online course', 'Read 12 books this year', 'Practice a new language 15 min a day'],
-  finance: ['Build a 3-month emergency fund', 'Track every expense for 30 days', 'Pay off one debt fully'],
-  relationships: ['Call one friend or family member weekly', 'Plan a monthly date night', 'Write a letter to someone you appreciate'],
-  creativity: ['Finish one creative project', 'Write for 15 minutes daily', 'Share your work publicly once'],
-  spirituality: ['Meditate 10 minutes daily', 'Reflect for 15 minutes each morning', 'Keep a gratitude journal for 30 days'],
-  travel: ['Plan one trip this year', 'Visit somewhere new nearby monthly', 'Save toward a specific trip'],
-  sideproject: ['Ship a first version in 30 days', 'Talk to 10 potential users', 'Set a revenue goal for month one']
-};
+// Interest areas. The key is stored on each goal as `area`, so it must not be
+// translated or renamed; its label is `onb.i.<area>`, and its suggested goals
+// are `onb.g.<area>.0` to `.<GOALS_PER_AREA - 1>` (all in i18n.js).
+const AREAS = ['fitness', 'career', 'learning', 'finance', 'relationships',
+  'creativity', 'spirituality', 'travel', 'sideproject'];
+const GOALS_PER_AREA = 3;
 
 let picked = new Set();
 
@@ -39,8 +28,8 @@ export function openInterestSheet(firstRun = false) {
     title: t(firstRun ? 'onb.titleFirst' : 'onb.ideas'),
     dismissable: !firstRun,
     body: `<p class="sheet-msg">${esc(t('onb.pick'))}</p>
-      <div class="chip-row">${INTERESTS.map(([k, l]) =>
-        `<button type="button" class="chip tap" data-act="toggleInterest" data-k="${k}">${esc(l)}</button>`).join('')}</div>`,
+      <div class="chip-row">${AREAS.map(k =>
+        `<button type="button" class="chip tap" data-act="toggleInterest" data-k="${k}">${esc(t('onb.i.' + k))}</button>`).join('')}</div>`,
     footer: `<button class="btn ghost" data-act="skipOnboarding" data-first="${firstRun ? 1 : 0}">${esc(t(firstRun ? 'onb.skip' : 'common.cancel'))}</button>
              <button class="btn primary" data-act="showSuggestions" data-first="${firstRun ? 1 : 0}">${esc(t('onb.show'))}</button>`
   });
@@ -49,30 +38,41 @@ export function openInterestSheet(firstRun = false) {
 function showSuggestions(firstRun) {
   const areas = [...picked];
   if (!areas.length) { toast(t('onb.pickOne'), 'warn'); return; }
-  const items = areas.flatMap(k => SUGGESTIONS[k].map(title => ({ area: k, title })));
+  const goals = mine('goals');
+  const items = areas.flatMap(k => Array.from({ length: GOALS_PER_AREA }, (_, i) => {
+    const key = `onb.g.${k}.${i}`;
+    return { area: k, key, title: t(key), added: hasGoalTitled(goals, t(key), EN[key]) };
+  }));
   openSheet({
     title: t('onb.ideas'),
     body: `<p class="sheet-msg">${esc(t('onb.tapAny'))}</p>
       <div class="list">${items.map(it => `
-      <button class="rail-goal tap" style="width:100%;text-align:left;background:var(--surface-2);border-radius:10px;padding:10px" data-act="addSuggested" data-title="${esc(it.title)}" data-area="${it.area}">
-        <span style="flex:1">${esc(it.title)}</span><span class="dim">＋</span>
+      <button class="rail-goal tap goal-idea" data-act="addSuggested" data-key="${it.key}" data-area="${it.area}"${it.added ? ' aria-disabled="true"' : ''}>
+        <span style="flex:1">${esc(it.title)}</span>${ideaMark(it.added)}
       </button>`).join('')}</div>`,
     footer: `<button class="btn primary" data-act="finishOnboarding" data-first="${firstRun ? 1 : 0}">${esc(t('common.done'))}</button>`
   });
 }
 
+// The trailing mark on a suggestion: ＋ to add, ✓ once it is a goal. The ✓ is
+// decorative, so the state is also spoken.
+const ideaMark = added => added
+  ? `<span class="dim" aria-hidden="true">✓</span><span class="sr-only">${esc(t('onb.added'))}</span>`
+  : `<span class="dim" aria-hidden="true">＋</span>`;
+
 // Starter categories, offered at the end of first run so a brand-new account
-// has something to colour-code with instead of an empty picker.
+// has something to colour-code with instead of an empty picker. Names are
+// created in the language active at first run.
 const STARTER_CATS = [
-  { name: 'Deep work', color: CATEGORY_COLORS[0] },
-  { name: 'Meetings', color: CATEGORY_COLORS[3] },
-  { name: 'Health', color: CATEGORY_COLORS[1] },
-  { name: 'Family', color: CATEGORY_COLORS[5] }
+  { key: 'cat.deepWork', color: CATEGORY_COLORS[0] },
+  { key: 'cat.meetings', color: CATEGORY_COLORS[3] },
+  { key: 'cat.health', color: CATEGORY_COLORS[1] },
+  { key: 'cat.family', color: CATEGORY_COLORS[5] }
 ];
 
 function finishFirstRun() {
   if (!mine('categories').length) {
-    STARTER_CATS.forEach((c, i) => save('categories', { name: c.name, color: c.color, sort: i }));
+    STARTER_CATS.forEach((c, i) => save('categories', { name: t(c.key), color: c.color, sort: i }));
   }
   savePrefs({ onboarded: true });
   closeSheet();
@@ -86,10 +86,20 @@ registerActions({
     haptic('light');
   },
   showSuggestions: d => showSuggestions(d.first === '1'),
+  // aria-disabled rather than disabled: a disabled button drops keyboard focus
+  // to <body>, so the next Tab would start again from the top of the page.
+  // The click handler skips only `disabled`, hence the check here, which also
+  // catches a goal that arrived from another device while the sheet was open.
   addSuggested: (d, node) => {
-    save('goals', { title: d.title, area: d.area, horizon: 'year' });
-    haptic('success'); toast(t('msg.saved'), 'good');
-    node.setAttribute('disabled', 'true'); node.querySelector('span:last-child').textContent = '✓';
+    if (node.getAttribute('aria-disabled') === 'true') return;
+    const title = t(d.key);
+    if (!hasGoalTitled(mine('goals'), title, EN[d.key])) {
+      save('goals', { title, area: d.area, horizon: 'year' });
+      haptic('success'); toast(t('msg.saved'), 'good');
+    }
+    node.setAttribute('aria-disabled', 'true');
+    node.querySelectorAll('[aria-hidden], .sr-only').forEach(n => n.remove());
+    node.insertAdjacentHTML('beforeend', ideaMark(true));
   },
   finishOnboarding: d => { if (d.first === '1') finishFirstRun(); else closeSheet(); },
   // Nobody gets trapped in first run: skipping still marks the account

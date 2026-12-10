@@ -182,6 +182,43 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   check('customer ticket view gates the who-grid on admin', /\$\{admin \? `<div class="ticket-who">/.test(settingsSrc));
   check('customer ticket view has no Mark handled footer', /footer: admin \?/.test(settingsSrc));
 
+  // --- pass 22: onboarding content and suggested categories ---
+  // These keys are computed (t('onb.i.' + k)), so the static t() check above
+  // cannot see them. Read the area list and per-area count from the source,
+  // the way the code builds them, and require every key in EN.
+  const onbSrc = read('onboarding.js');
+  const areasM = onbSrc.match(/const AREAS = \[([^\]]*)\]/);
+  const perM = onbSrc.match(/const GOALS_PER_AREA = (\d+);/);
+  const areas = areasM ? [...areasM[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]) : [];
+  const per = perM ? Number(perM[1]) : 0;
+  check('onboarding: area list and goal count found in source', areas.length === 9 && per === 3,
+    `${areas.length} areas, ${per} per area`);
+  const onbKeys = areas.flatMap(a => [`onb.i.${a}`, ...Array.from({ length: per }, (_, i) => `onb.g.${a}.${i}`)]);
+  const catKeys = ['onboarding.js', 'view.settings.js']
+    .flatMap(f => [...read(f).matchAll(/key: '([a-zA-Z.]+)'/g)].map(m => m[1]));
+  check('onboarding/settings: category keys found in source', catKeys.length === 12, String(catKeys.length));
+  const contentKeys = [...onbKeys, ...catKeys];
+  check('onboarding/settings: every computed key exists in EN',
+    contentKeys.every(k => k in EN), contentKeys.filter(k => !(k in EN)).join(', '));
+  check('onboarding: an area key has no goal past the count', !(`onb.g.${areas[0]}.${per}` in EN));
+  check('onboarding: chips and suggestions go through t()',
+    /t\('onb\.i\.' \+ k\)/.test(onbSrc) && /const key = `onb\.g\.\$\{k\}\.\$\{i\}`/.test(onbSrc)
+    && /title: t\(key\)/.test(onbSrc));
+  check('onboarding: starter categories are named through t()', /name: t\(c\.key\)/.test(onbSrc));
+  check('settings: a suggestion is hidden by its English name too', /EN\[s\.key\]\.toLowerCase\(\)/.test(settingsSrc));
+  // A suggested goal is saved as the user's own text, so the pack's version
+  // is what lands in the database. Every goal and interest must really be
+  // translated in every pack, not just present.
+  for (const code of i18n.LANGS.map(l => l.code).filter(c => c !== 'en')) {
+    await setLang(code);
+    const same = onbKeys.filter(k => t(k) === EN[k]);
+    check(`${code}: all ${onbKeys.length} interests and goals are translated`, !same.length, same.join(', '));
+    const slotless = onbKeys.filter(k => /\d/.test(EN[k]) && !/[\d٠-٩]/.test(t(k)));
+    check(`${code}: goals keep their numbers`, !slotless.length, slotless.join(', '));
+  }
+  await setLang('en');
+  check('en: a goal reads as written', t('onb.g.finance.0') === 'Build a 3-month emergency fund');
+
   // --- the old literals are gone from the code ---
   const LITERALS = [
     ['app.js', '>or<'], ['app.js', 'Continue with Google'], ['app.js', "'Check your email"],
@@ -195,6 +232,8 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['ideal.js', 'Who do you want to be?'], ['ideal.js', '>Cancel<'],
     ['onboarding.js', 'Show ideas<'], ['onboarding.js', "'Pick at least one'"],
     ['onboarding.js', "'Goal ideas'"], ['onboarding.js', 'add your first block on Today'],
+    ['onboarding.js', 'Fitness & health'], ['onboarding.js', 'Run a 5k'],
+    ['onboarding.js', "name: 'Deep work'"], ['view.settings.js', "name: 'Deep work'"],
     ['sheets.js', 'Protect this time'], ['sheets.js', "'Serves which goal?'"],
     ['sheets.js', "'No free slot long enough today'"],
     ['view.calendar.js', 'aria-label="Previous month"'], ['view.calendar.js', 'aria-label="Next month"'],

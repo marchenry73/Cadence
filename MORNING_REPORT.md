@@ -1148,3 +1148,367 @@ bug in the same code: data loss.
   - redirecting test output to `/tmp`.
   - `tools/test-zz-tmp.js` is still there. Please `git rm` it.
 
+## Pass 20: the block editor stops offering images it would throw away
+
+The top item is still UI clarity. The 320px harness needed approval for the
+sixth night (`timeout 150 node tools/phone-check.js --shots …` was refused).
+So I took the routines-and-images bug that pass 19 logged. It is a quiet
+data loss, and it is fixable without a migration.
+
+- **The bug:** routines have no image column. Two cases offered an image
+  anyway, and `blockSave` then dropped it without a word:
+  - editing a routine with the **whole routine** scope;
+  - giving a block **repeat days**, which turns it into a routine.
+  The file was deleted (pass 19 stopped it being orphaned), but the user
+  thought the image was saved.
+- **What changed:**
+  - `images.js`: new pure `blockKeepsImage({ kind, scope, days })`. It
+    answers whether the save will write an event row (the only kind with
+    an image), following `blockSave`'s branches. A routine keeps one only
+    for "today only". An event keeps one only with no repeat days.
+  - `sheets.js`: the image field is drawn from the draft, and redrawn
+    whenever the scope or a repeat day changes, or after an upload or a
+    removal:
+    - **No image yet, block will repeat:** the add button becomes a note.
+      "Repeating blocks can't hold an image. To add one, edit a single day."
+    - **Image attached, block will repeat:** the image stays visible, with a
+      warning underneath. "Repeating blocks can't hold an image, so saving
+      will remove this one." The user can remove it, clear the days, or
+      switch back to today only.
+    - An upload that finishes after the days changed shows in the right
+      state, because the redraw reads the draft as it is now.
+    - The redraw is skipped when nothing visible changed, so tapping days
+      does not make the image flash. "Uploading…" clears that check, so a
+      failed upload cannot leave the placeholder stuck.
+  - **Accessibility, in the same field:**
+    - "Add image" was a `<div>` that a keyboard could not reach. It is now
+      a `<button>`.
+    - The ✕ had no name. It now uses the existing `block.removeImage`
+      ("Remove image").
+    - After removing an image, focus goes to the add button that replaced
+      the ✕.
+  - `app.css`: `.img-off` (the note) and `.img-warn`. The large "＋" is now
+    styled through `[aria-hidden]` rather than `:first-child`, so the note's
+    text does not get icon-sized.
+- **Strings:** `block.imageRepeats` and `block.imageDropped` in English and all
+  nine packs, using each pack's own word for a block (فترة, 时段). Like
+  passes 16 to 19, the model wrote them. Now 417 keys.
+- **Decision:** I warn rather than hide. Hiding an image already attached
+  would delete it silently on save, which is the same bug in a new place.
+  I did not add `image_path` to routines: that is a migration (logged).
+- **Tests:** `tools/test-images.js` went from 43 to 63 checks:
+  - a truth table for `blockKeepsImage`, one case per `blockSave` branch;
+  - that `blockSave` still keeps an image in exactly two branches, so the
+    two cannot drift apart unnoticed;
+  - the field's wiring, checked in the source (`sheets.js` imports `ui.js`,
+    which cannot load off-device): the note and the warning, the real
+    button, the ✕'s name, a redraw on scope and day changes, an upload
+    refused when the block cannot hold an image, the redraw after an
+    upload, and focus after removing an image.
+- **Results:** `npm test` 12/12 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 417 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):**
+  - images on routines done properly (a migration);
+  - removing an image from a repeating block leaves focus on `<body>`,
+    because there is no add button to hand it to.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - running a single test file directly (`node tools/test-images.js`);
+  - redirecting test output to a file, and piping it through `grep`.
+    I ran the full `npm test` instead.
+  - `tools/test-zz-tmp.js` is still there. Please `git rm` it.
+
+## Pass 21: removed images are deleted later, not never, and missing keys read as missing
+
+The top item is still UI clarity. The 320px harness needed approval for the
+seventh night (`timeout 150 node tools/phone-check.js --shots …`). So I took the
+backlog item where an image removed offline is never deleted from Storage, and
+found a worse bug underneath it.
+
+- **The logged bug:** `deleteImage()` cleared the local copy and called
+  Storage only if `navigator.onLine` was true, and nothing ever retried. An
+  image removed offline, or on a connection that dropped (the `.catch()`
+  swallowed that too), stayed in Storage for good. It counted against the
+  user's storage with nothing pointing at it.
+- **What changed (`images.js`):**
+  - `deleteImage()` still tries Storage at once, so a browser with no
+    IndexedDB still deletes whenever it is online. If Storage cannot be
+    reached, the path is queued in `meta.imageDeletes`, deduplicated.
+  - `flushImageDeletes()` retries the queue and stops at the first network
+    failure. A refusal (RLS, a bad path) counts a try and is dropped after 5,
+    so it cannot cost a request on every reconnect forever.
+  - Every queue read-modify-write runs one at a time. Deleting a block fires
+    several `deleteImage()` calls at once, and without that they would
+    overwrite each other's entries.
+  - The retry rule is the pure `nextDeleteQueue()`.
+  - `app.js` flushes the queue on `online`, when the app comes back into
+    view, and once at launch. `auth.js` flushes it on sign-out before
+    `idb.wipe()`, which would otherwise erase it.
+- **The worse bug, found by the new test (`idb.js`):** `tx()` resolved
+  `out.result !== undefined ? out.result : out`. For a key never written, the
+  IndexedDB spec gives `result === undefined`, so the call resolved to the
+  IDBRequest object itself, which is truthy. `metaGet`/`cacheGet` therefore
+  never returned their fallback. That was harmless where callers check
+  `Array.isArray`, but not elsewhere:
+  - `imageUrl()`: an image not cached on this device (uploaded from another
+    device, or after a reinstall) went into `URL.createObjectURL(request)`,
+    which throws, so the image never appeared.
+  - `google.js`: `pushLocalChanges` did `for (… of pending)` on the request
+    and threw "not iterable". So every Google sync pass failed after
+    importing and before pushing local changes or saving marks.
+    `queueGoogleDelete` threw on `.includes`. Two-way sync has probably only
+    ever worked one way.
+  - Fix: resolve `out.result`. Every `tx()` caller returns an IDBRequest.
+  - **Assumption:** this follows from the spec and the code. It was not seen
+    on a device. I could not run a browser.
+  - **Risk logged:** once push starts working, the first Google pass may push
+    a backlog of local edits to Google-linked events. Watch the first sync on
+    a real account.
+- **Tests:** new `tools/test-image-deletes.js`, 25 checks. It runs the real
+  `images.js` and `idb.js` against a small in-memory IndexedDB and a stubbed
+  Storage client. It covers:
+  - idb fallbacks: a missing key gives the fallback, a stored `0` stays `0`,
+    and a missing image is falsy;
+  - an online removal goes at once;
+  - an offline removal is queued once and kept through an offline flush,
+    then removed when back online;
+  - a dropped connection, thrown or returned, is queued;
+  - four removals fired at once are all queued;
+  - a flush stops at the first network failure and keeps the rest;
+  - a refusal is dropped after 5 tries;
+  - the pure rule;
+  - the wiring in `app.js` and `auth.js` (online, view, sign-out before wipe).
+  I meant to check the idb cases against the old `idb.js`, but swapping the
+  file in a compound command needed approval. By reading the code: the old
+  `tx()` resolves the fake's `{result: undefined}` object, so those checks
+  would fail.
+- **Results:** `npm test` 13/13 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 417 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):** verify Google two-way sync on a device now that push
+  can run. Check that `delete_my_account` removes the user's Storage folder,
+  because account deletion wipes the queue without flushing it.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - running the new test file on its own (so the 25 is counted from the source);
+  - a compound command to run the tests against the old `idb.js`;
+  - appending to this report with a shell heredoc (I used Edit).
+  - `tools/test-zz-tmp.js` is still there and untracked. Please delete it.
+
+## Pass 22: the first-run sheet speaks the user's language
+
+The top item is still UI clarity. The 320px harness needed approval for the
+eighth night (`node tools/phone-check.js --shots …`). So I took the backlog
+item with the widest reach: the very first sheet a new user sees was English
+in all nine languages.
+
+- **The bug:** onboarding's chrome was translated in pass 12, but the content
+  was not. A Japanese user picked from nine English interest chips, was
+  offered 27 English goal ideas, and finished with four English starter
+  categories saved to their account. Settings' suggested-category chips
+  ("Deep work", "Admin", "Errands"…) were English too.
+- **What changed:**
+  - `onboarding.js`: the interest list is now just the area keys (`AREAS`).
+    Each goal stores its area key as `area`, so the keys themselves are
+    unchanged. Labels come from `onb.i.<area>`, and goals from
+    `onb.g.<area>.0-2`. Starter categories are named with `t('cat.*')`.
+  - `view.settings.js`: suggested categories use the same eight `cat.*` keys.
+    A suggestion is hidden if a category already has its name in the current
+    language **or in English**. Without that, someone who onboarded in English
+    and then switched to German would be offered "Konzentriertes Arbeiten"
+    beside their existing "Deep work".
+  - `i18n.js` and all nine packs: 44 new keys (9 interests, 27 goals,
+    8 categories), so now 461. I tightened a few English lines so they
+    translate cleanly ("3x a week" became "3 times a week", "Hit 8,000 steps"
+    became "Walk 8,000 steps"). The meaning is the same.
+- **Decision (the backlog asked for one):** a tapped goal and a starter
+  category are saved in the language active at the time, as the user's own
+  text. They do not change if the user switches language later. That matches
+  anything the user types. Storing keys instead would break as soon as the
+  user edited the title.
+- **Assumption:** the model wrote the translations, as in passes 16 to 20.
+  Each pack keeps its existing form of address (du, tú, vous, você, вы). The
+  goals follow each language's usual style for a to-do: an infinitive in the
+  European languages, the imperative in Arabic and Hindi. A native read
+  would still be worth it (already in the backlog).
+- **Tests:** `tools/test-i18n-strings.js` gained these checks:
+  - it reads `AREAS` and `GOALS_PER_AREA` from the source and requires every
+    computed key in EN. The existing static `t('…')` check cannot see
+    `t('onb.i.' + k)`, so a new area with no strings would otherwise render
+    raw keys;
+  - all 12 `cat.*` references exist in EN;
+  - in each of the nine packs, all 36 interests and goals differ from English
+    (they are saved to the database, so "present" is not enough), and every
+    goal with a number keeps it;
+  - the wiring goes through `t()`, Settings checks the English name, and the
+    old English literals are gone.
+- **Results:** `npm test` 13/13 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 461 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Checked and not a bug:** onboarding's starter colours
+  (`CATEGORY_COLORS[0/3/1/5]`) are the same hexes Settings uses for those
+  names.
+- **Found (backlog):** reopening Goals → Ideas offers suggestions that are
+  already goals, with nothing to show it, so tapping one again duplicates it.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - one compound `grep` command (I used the Grep tool instead);
+  - appending to this report with a heredoc (I used Edit).
+  - `tools/test-zz-tmp.js` is still there and untracked, and `npm test`
+    counts it as one of the 13 files. Please delete it.
+
+## Pass 23: Goal ideas stops adding the same goal twice
+
+The top item is still UI clarity. The 320px harness needed approval for the
+ninth night (`node tools/phone-check.js`; the version that wrote a log to
+`%TEMP%` was refused for writing outside the project). So I took the bug
+pass 22 found.
+
+- **The bug:** Goals → Ideas offered the same 27 suggestions every time, with
+  nothing to show which ones the user already had. Tapping one again created
+  a duplicate goal. Also, after a tap the row was set `disabled`, which drops
+  keyboard focus to `<body>`, so the next Tab started from the top of the page.
+- **What changed:**
+  - `util.js`: new `hasGoalTitled(goals, ...titles)`. It ignores case,
+    surrounding space, runs of space and soft-deleted goals. It has no DOM, so
+    it can be tested.
+  - `onboarding.js`: each suggestion is checked against the user's goals, in
+    the current language and in English (pass 22 decided a tapped goal is
+    saved in the language active at the time). A taken idea shows ✓ and is
+    `aria-disabled`, with "Already one of your goals" for screen readers. The
+    tap handler checks `aria-disabled` itself, because the click layer skips
+    only `disabled`. It re-checks the goals before saving, so a goal that
+    arrives from another device while the sheet is open is not doubled. The
+    button now carries `data-key` instead of `data-title`, and the title is
+    looked up at save time.
+  - `app.css`: the row's inline style became `.goal-idea`, plus a dimmed taken
+    state. `text-align:left` became `start`, so Arabic rows align right.
+  - `i18n.js` and all nine packs: `onb.added`, so 462 keys now. Each pack
+    uses its own word for "goal" from `nav.goals` (Metas in es/pt, Ziele in de).
+- **Assumptions:**
+  - Any live goal counts as taken, completed ones included.
+  - The translations are model-written, as in earlier passes.
+  - Known limit, in the backlog and pinned by a test: an idea saved in a
+    third language (German, then the user switches to French) is offered
+    again. A full fix needs a column or loading every pack.
+- **Tests:**
+  - New `tools/test-goal-ideas.js`, 36 checks. It stubs `document` and
+    `matchMedia` the way `test-i18n-strings.js` does, imports the real
+    `onboarding.js`, and taps through `runAction('addSuggested')` against a
+    guest store. Tapping twice, reopening and tapping again, and tapping in
+    German after an English tap each leave one goal. It also checks the
+    matcher's edge cases, the label in all nine packs, and the wiring.
+  - `test-i18n-strings.js`: one regex updated for the new `const key` shape.
+- **Results:** `npm test` passes all 14 files. `npm run check` parses 41/41
+  files, and all nine packs are at 100% of 462 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):**
+  - the third-language limit above.
+  - `tools/test-zz-tmp.js` is **tracked** now. The pre-shift auto-checkpoint
+    `29c7abe` committed it, though its own header says "Not committed".
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`, with and without a log file;
+  - `node tools/test-goal-ideas.js` on its own (I ran it through `npm test`);
+  - one `node -e` script to add the pack lines (I used Edit, file by file);
+  - `git rm tools/test-zz-tmp.js`. Please run it.
+  - `tools/audit-a11y.js` was not tried, because running node directly had
+    just been refused.
+
+## Pass 24: Notifications speak the user's language, and the task shade keeps up
+
+The top item is still UI clarity. The 320px harness needed approval a tenth
+time (`node tools/phone-check.js`, with and without a log file). So I audited
+the one surface no pass had touched: what Cadence says outside the app.
+
+- **The bugs:**
+  - Everything a notification said was English in all nine languages: the
+    reminder body ("Starts at 9:00"), the task shade's title ("3 tasks today",
+    and "1 tasks today" on the web path) and its empty line. The 13 alert tone
+    names in Settings were English too.
+  - The task shade ("keep today's tasks in the notification shade") was posted
+    only when its switch was turned on. Nothing refreshed it, so the first
+    task ticked off made it wrong, and it stayed wrong across launches.
+  - Sign-out left that notification pinned. It is `ongoing`, so it cannot be
+    swiped away, and it showed the last account's task titles on the sign-in
+    screen.
+  - **Found while checking the above:** the Android build does not include
+    `@capacitor/local-notifications`, and the Android WebView has no web
+    `Notification` API. So on the phone the shade switch could never turn on,
+    and "Turn on notifications" always said "blocked, allow them in your
+    device settings", with nothing there to allow.
+- **What changed:**
+  - `notify.js`:
+    - Tone names now come from `tone.<key>` through `toneLabel()`. The emoji
+      sits outside the translation.
+    - The reminder body uses `remind.startsAt`.
+    - New `shadeContent()`: count after a label (t() has no plurals), and the
+      top five in the same order as Today's list.
+    - `postTaskSummary()` defaults to the real open tasks, skips a re-post
+      when the text has not changed, and forgets the text if the plugin
+      refuses, so the next change retries. The web notification is silent
+      and closed on clear.
+    - New `startTaskShade()` re-posts, debounced, on every store change.
+      That includes a language switch, which goes through prefs.
+    - New `canNotify()` and `shadeSupported()`. The unused `isNative`
+      export is gone.
+  - `app.js`: a signed-in boot calls `startTaskShade()`. Guests never get a
+    shade.
+  - `auth.js`: sign-out and account deletion clear the shade first. It
+    imports `notify.js` when called, not at the top. A top-level import put
+    `ui.js` into `google.js`'s graph and broke `test-gcal-filter` on its
+    first run.
+  - `view.settings.js`:
+    - Tone chips use `toneLabel()` and carry `aria-pressed`.
+    - "Turn on notifications" shows only where a permission prompt exists.
+    - The shade switch shows only where the plugin is.
+    - The duplicate post on toggle is gone.
+  - `i18n.js` and all nine packs: 16 keys (`remind.startsAt`, `shade.title`,
+    `shade.empty`, and 13 `tone.*`).
+- **Assumptions:**
+  - The shade counts all open tasks, the same list Today shows. The old
+    title said "today", but the code never filtered by day, so the new title
+    is "Tasks left: {n}".
+  - Hiding a control that cannot work beats explaining it, until the plugin
+    ships.
+  - Tone names that read the same in a language stay the same (Ping, Arcade,
+    Marimba in de/es/fr). Translations are model-written, as before.
+- **What this does NOT fix (backlog):**
+  - On Android, reminders are still just a toast, tone and vibration while
+    the app is open, and the shade still cannot appear. The fix is to install
+    the plugin, `cap sync`, add `POST_NOTIFICATIONS` and build. That needs the
+    network and a device. When it lands, give the shade a low-importance
+    channel, or each re-post may make a sound.
+  - The shade-refresh work is in place for when that happens, but today it is
+    dormant on every platform: the switch now shows only where the plugin
+    exists.
+- **Tests:**
+  - New `tools/test-notify.js`, 82 checks. It runs the real `notify.js`
+    against the real store and packs, with a fake plugin and a fake web
+    `Notification`. It covers:
+    - order and count;
+    - re-post on tick-off, a new task and a language switch;
+    - no re-post on an unrelated change, and one post per burst;
+    - switched off, turned back on, guest, stop, and a refused post being
+      retried;
+    - the web path: silent, de-duplicated, closed on clear;
+    - which controls show on Android without the plugin, in a browser, and
+      with the plugin;
+    - every new key in every pack, keeping its slots;
+    - the wiring in Settings, app and auth.
+- **Results:** `npm test` passes all 15 files. `npm run check` parses 41/41
+  files, and all nine packs are at 100% under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):**
+  - Android has no notifications at all (above).
+  - Settings switches carry no `role="switch"`/`aria-checked`, so a screen
+    reader cannot tell whether one is on.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`, and the version with `> log`;
+  - a `python -` one-liner to rewrite the tone table (I used Edit);
+  - a `node -e` key count, and a heredoc append to this report (I used Edit).
+  - `check-i18n` reports 479 English keys where 478 are expected (462 + 16).
+    That is the known comment-regex miscount, already in the backlog. It
+    over-counted at HEAD too.
+  - `tools/test-zz-tmp.js` is still tracked. `git rm` it.
+

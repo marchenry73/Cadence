@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
 import { sb, isNetworkError } from './net.js';
 import { S } from './state.js';
 import { uid } from './util.js';
-import { idb } from './idb.js';
+import { idb, metaGet, metaSet } from './idb.js';
 
 const MAGIC = [
   { type: 'image/jpeg', bytes: [0xFF, 0xD8, 0xFF] },
@@ -110,11 +110,88 @@ export async function imageUrl(path) {
   }
 }
 
-export async function deleteImage(path) {
-  if (!path) return;
+// ---------------------------------------------------------------- deletions
+// A removal saved offline used to clear only the local copy: Storage was
+// called only when navigator.onLine said so, and never again. The file then
+// sat in Storage for good, counting against the user's quota with nothing
+// pointing at it. Now a removal that cannot reach Storage is queued in
+// `meta` and retried whenever the outbox is (online, back in view, sign-out).
+const DELETE_QUEUE = 'imageDeletes';
+// A refusal (RLS, a bad path) is retried this many times, then dropped:
+// retrying it forever would cost a request on every reconnect for nothing.
+// A network failure never counts, since the file is still there to delete.
+export const DELETE_TRIES = 5;
+
+// Every read-modify-write of the queue goes through here, in order. Removing
+// a block's image and its uploads fires several deleteImage() calls at once,
+// and two of them each reading the queue and writing it back would lose one.
+let queueTail = Promise.resolve();
+const serial = fn => (queueTail = queueTail.then(fn, fn));
+
+// 'gone' (deleted, or already absent: Storage reports no error for a missing
+// path), 'retry' (could not reach Storage), or 'refused'.
+async function removeRemote(path) {
+  if (!sb || !navigator.onLine) return 'retry';
+  let error;
+  try { ({ error } = await sb.storage.from(CONFIG.imageBucket).remove([path])); }
+  catch (e) { error = e; }
+  if (!error) return 'gone';
+  return isNetworkError(error) ? 'retry' : 'refused';
+}
+
+// The queue after one attempt at each entry. Pure, so the retry rules are
+// testable without Storage. `results` maps path -> removeRemote() outcome;
+// an entry with no result was not attempted and is kept as it was.
+export function nextDeleteQueue(queue, results) {
+  const out = [];
+  for (const item of queue) {
+    const r = results[item.path];
+    if (r === 'gone') continue;
+    if (r === 'refused') {
+      if (item.tries + 1 >= DELETE_TRIES) continue;
+      out.push({ ...item, tries: item.tries + 1 });
+    } else out.push(item);
+  }
+  return out;
+}
+
+const readQueue = async () => {
+  const q = await metaGet(DELETE_QUEUE, []);
+  return Array.isArray(q) ? q : [];
+};
+
+async function queueDelete(path, tries) {
+  const queue = await readQueue();
+  if (!queue.some(q => q.path === path)) queue.push({ path, tries });
+  await metaSet(DELETE_QUEUE, queue);
+}
+
+// Retry every queued removal. Stops at the first network failure: the rest
+// would fail the same way, and each costs a request.
+export function flushImageDeletes() {
+  return serial(async () => {
+    const queue = await readQueue();
+    if (!queue.length || !navigator.onLine) return;
+    const results = {};
+    for (const { path } of queue) {
+      const r = await removeRemote(path);
+      if (r === 'retry') break;
+      results[path] = r;
+    }
+    await metaSet(DELETE_QUEUE, nextDeleteQueue(queue, results));
+  });
+}
+
+export function deleteImage(path) {
+  if (!path) return Promise.resolve();
   if (urls.has(path)) { URL.revokeObjectURL(urls.get(path)); urls.delete(path); }
-  await idb.del('cache', 'img:' + path).catch(() => {});
-  if (navigator.onLine) await sb.storage.from(CONFIG.imageBucket).remove([path]).catch(() => {});
+  idb.del('cache', 'img:' + path).catch(() => {});
+  // Tried at once first, so a browser with no IndexedDB (private mode),
+  // where the queue cannot persist, still deletes whenever it is online.
+  return serial(async () => {
+    const r = await removeRemote(path);
+    if (r !== 'gone') await queueDelete(path, r === 'refused' ? 1 : 0);
+  });
 }
 
 // Which stored images an editor session leaves behind. `orig` is the image
@@ -127,6 +204,16 @@ export async function deleteImage(path) {
 export function imagesToDelete({ orig = null, uploads = [], kept = null, saved = false }) {
   const owned = saved && orig ? [orig, ...uploads] : uploads;
   return [...new Set(owned)].filter(p => p && p !== kept);
+}
+
+// Whether saving the block editor as it stands writes an event row, the only
+// kind of row with an image column. It mirrors blockSave()'s branches in
+// sheets.js: a routine's whole series, or any event given repeat days, is
+// saved as a `routines` row, and routines carry no image. The sheet uses this
+// to say so BEFORE save rather than drop the image without a word.
+export function blockKeepsImage({ kind, scope, days = [] }) {
+  if (kind === 'routine') return scope !== 'series';
+  return days.length === 0;
 }
 
 export async function storageUsed() {

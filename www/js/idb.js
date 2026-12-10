@@ -29,7 +29,14 @@ function tx(store, mode, run) {
     const s = t.objectStore(store);
     let out;
     try { out = run(s); } catch (e) { reject(e); return; }
-    t.oncomplete = () => resolve(out && out.result !== undefined ? out.result : out);
+    // Every caller returns an IDBRequest, so resolve with its result, which
+    // is undefined for a key that does not exist. This used to resolve the
+    // request object itself whenever result was undefined. A missing key
+    // then read as a truthy object, so metaGet()/cacheGet() never fell back
+    // to their defaults. imageUrl() handed it to createObjectURL (so an image
+    // uploaded on another device never showed), and Google sync's
+    // `for (… of pending)` threw before pushing anything.
+    t.oncomplete = () => resolve(out ? out.result : out);
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
   }));
