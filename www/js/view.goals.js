@@ -22,7 +22,7 @@ function goalCard(g) {
     <div class="goal-bar"><div class="goal-bar-fill" style="width:${pct}%"></div></div>
     <div class="goal-row">
       <span class="mono">${pct}%</span>
-      <span class="mono dim">${esc(fmtDur(goalHours(g.id, weekDays(0))))} this week</span>
+      <span class="mono dim">${esc(t('goal.thisWeek', { t: fmtDur(goalHours(g.id, weekDays(0))) }))}</span>
       ${stale ? `<span class="warn-text">${esc(t('goal.stale'))}</span>` : ''}
     </div>
     ${next ? `<button class="goal-next tap" data-act="toggleMilestone" data-id="${next.id}">
@@ -55,10 +55,10 @@ export default {
         ? `<div class="goal-grid">${goals.filter(g => S.goalArea === 'all' || g.horizon === S.goalArea).map(goalCard).join('')}</div>`
         : `<div class="empty-state big">
             <div class="empty-glyph">🎯</div>
-            <b>No goals yet</b><br>
-            <span class="dim">Goals turn scattered days into a direction. Start with one — or borrow an idea.</span>
+            <b>${esc(t('goal.empty'))}</b><br>
+            <span class="dim">${esc(t('goal.emptyBody'))}</span>
             <div class="btn-row" style="justify-content:center;margin-top:16px">
-              <button class="btn primary sm" data-act="openIdeas">💡 Show me ideas</button>
+              <button class="btn primary sm" data-act="openIdeas">💡 ${esc(t('goal.showIdeas'))}</button>
             </div>
           </div>`}
     </div>`;
@@ -82,7 +82,7 @@ registerActions({
     openSheet({
       title: t('goal.addMilestone'),
       body: `${field(t('block.title'), `<input class="input" name="title" autocomplete="off" placeholder="${esc(t('goal.nextStep'))}">`)}
-        <p class="dim small">Small enough to finish in one sitting works best.</p>`,
+        <p class="dim small">${esc(t('goal.milestoneHint'))}</p>`,
       footer: `<button class="btn ghost" data-act="sheetClose">${esc(t('common.cancel'))}</button>
                <button class="btn primary" data-act="milestoneSave" data-goal="${d.id}">${esc(t('common.save'))}</button>`,
       onMount: root => { setTimeout(() => $('input[name=title]', root)?.focus(), 120); }

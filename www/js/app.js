@@ -4,10 +4,10 @@
 import { CONFIG } from './config.js';
 import { initNet, sb, onSyncState, outboxCount, droppedWrites, ackDropped, flush } from './net.js';
 import { S, onChange, loadFromCache, syncNow, startRealtime, notify, savePrefs } from './state.js';
-import { setLang, currentLang, t } from './i18n.js';
+import { setLang, currentLang, t, dateLabel } from './i18n.js';
 import { currentSession, onAuthChange, signIn, signUp, resetPassword, usernameAvailable, ensureProfile, signInWithProvider } from './auth.js';
 import { loadWorkspace } from './org.js';
-import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, readForm, $ , closeSheet} from './ui.js';
+import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, readForm, $ , closeSheet, refocusByKey } from './ui.js';
 import { installErrorCapture } from './support.js';
 import { logActivity } from './state.js';
 import { streakNow } from './gamify.js';
@@ -19,7 +19,7 @@ import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, goog
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
 import './search.js';
-import { debounce, esc } from './util.js';
+import { debounce, esc, todayISO, localDay, announce, moveFocus, focusKey, matchesKey, siblingKeys, focusLost } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -187,7 +187,7 @@ function guestBoot() {
 
 function renderAuth() {
   document.getElementById('app').innerHTML = `<div class="screen-scroll"><div class="auth-wrap" id="authWrap"></div></div>
-    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast"></div>`;
+    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast" aria-hidden="true"></div>`;
   paintAuth('signin');
 }
 
@@ -198,7 +198,7 @@ function paintAuth(mode, error = '') {
   host.innerHTML = `
     <div class="auth-logo">Cadence</div>
     <div class="auth-tag">${t('auth.tagline')}</div>
-    ${error ? `<div class="auth-error">${error}</div>` : ''}
+    ${error ? `<div class="auth-error" role="alert">${esc(error)}</div>` : ''}
     <form id="authForm">
       ${signup ? `<div class="field"><input class="input" name="name" placeholder="${t('auth.name')}" autocomplete="name"></div>
         <div class="field"><input class="input" name="username" placeholder="${t('auth.username')}" autocomplete="off" autocapitalize="none"></div>` : ''}
@@ -206,10 +206,10 @@ function paintAuth(mode, error = '') {
       ${!forgot ? `<div class="field"><input class="input" name="password" type="password" placeholder="${t('auth.password')}" autocomplete="${signup ? 'new-password' : 'current-password'}"></div>` : ''}
       <button class="btn primary" type="submit" style="width:100%">${forgot ? t('auth.reset') : signup ? t('auth.signUp') : t('auth.signIn')}</button>
     </form>
-    ${!forgot ? `<div class="auth-or"><span>or</span></div>
+    ${!forgot ? `<div class="auth-or"><span>${t('auth.or')}</span></div>
       <button type="button" class="btn google" id="authGoogle">
         <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6 0-1.2-.2-1.7H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.6z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8l3-2.3z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>
-        Continue with Google
+        ${t('auth.google')}
       </button>
       <div class="auth-switch"><a href="#" id="authForgot">${t('auth.forgot')}</a></div>` : ''}
     <div class="auth-switch"><a href="#" id="authFlip">${signup ? t('auth.haveAccount') : t('auth.noAccount')}</a></div>
@@ -228,10 +228,10 @@ function paintAuth(mode, error = '') {
     const btn = e.target.querySelector('button');
     btn.disabled = true;
     try {
-      if (forgot) { await resetPassword(f.email); toast('Check your email', 'good'); paintAuth('signin'); return; }
+      if (forgot) { await resetPassword(f.email); toast(t('auth.checkEmail'), 'good'); paintAuth('signin'); return; }
       if (signup) {
         await signUp({ email: f.email, password: f.password, username: f.username, name: f.name });
-        toast('Check your email to confirm, then sign in', 'good');
+        toast(t('auth.confirmEmail'), 'good');
         paintAuth('signin');
         return;
       }
@@ -248,9 +248,9 @@ function paintAuth(mode, error = '') {
 
 function renderShell() {
   document.getElementById('app').innerHTML = `
-    <a class="skip-link" href="#routeHost">Skip to content</a>
+    <a class="skip-link" href="#scroller">${t('app.skip')}</a>
     <div class="app-shell">
-      <nav class="sidebar" id="sidebar">
+      <nav class="sidebar" id="sidebar" aria-label="${esc(t('nav.main'))}">
         <div class="sidebar-logo">Cad<b>ence</b></div>
         ${navItems().map(([id, label, svg]) => `<button class="side-link tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
         <div class="sidebar-spacer"></div>
@@ -258,20 +258,20 @@ function renderShell() {
       </nav>
       <div class="main-col">
         <div class="topbar">
-          <h1 id="routeTitle"></h1>
-          <button class="icon-btn topbar-search" data-act="openSearch" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+          <h1 id="routeTitle" tabindex="-1"></h1>
+          <button class="icon-btn topbar-search" data-act="openSearch" aria-label="${t('common.search')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
           <span class="sync-pill${S.guest ? ' guest' : ''}" id="syncPill"><i class="dot"></i><span id="syncLabel">${S.guest ? t('app.guest') : t('app.synced')}</span></span>
         </div>
         <div id="gsyncBanner"></div>
-        <main class="screen-scroll" id="scroller" tabindex="-1"><div class="screen" id="routeHost" aria-live="polite"></div></main>
+        <main class="screen-scroll" id="scroller" tabindex="-1"><div class="screen" id="routeHost"></div></main>
       </div>
     </div>
     <button class="fab tap" data-act="quickAdd" aria-label="${t('common.add')}">＋</button>
-    <nav class="tabbar" id="tabbar" aria-label="Main">
+    <nav class="tabbar" id="tabbar" aria-label="${esc(t('nav.main'))}">
       ${navItems().map(([id, label, svg]) => `<button class="tab tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
     </nav>
     <div id="ptr"></div>
-    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast"></div>`;
+    <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast" aria-hidden="true"></div>`;
 
   installPullToRefresh($('#scroller'), () => S.guest ? Promise.resolve() : syncNow().catch(() => {}));
 
@@ -283,19 +283,56 @@ function renderShell() {
 
 let currentView = null;
 
-function renderRoute(dir = 0, sameRoute = false) {
+function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   const view = VIEWS[S.route];
   if (!view) return;
   const host = $('#routeHost');
   if (!sameRoute) currentView?.onUnmount?.();
   const html = view.render();
+  // A same-route repaint follows every save and rebuilds the screen with
+  // innerHTML, so the control a keyboard user was on became a detached node
+  // and focus fell to <body>: tick a task, and Tab started again from the top.
+  // Remember what was focused and find its rebuilt twin afterwards.
+  const active = sameRoute ? document.activeElement : null;
+  const refocus = active && host.contains(active) ? focusKey(active) : null;
+  // If the save deleted that row there is no twin to find, so note now -
+  // while the deleted row is still in the list - who its neighbours are.
+  const neighbours = refocus ? siblingKeys(active, host.querySelectorAll('[id],[data-act]')) : [];
   if (sameRoute) host.innerHTML = html;
   else swapScreen(host, html, dir);
   currentView = view;
-  $('#routeTitle').textContent = navItems().find(n => n[0] === S.route)?.[1] || '';
+  const title = navItems().find(n => n[0] === S.route)?.[1] || '';
+  $('#routeTitle').textContent = title;
+  // Speak the destination on navigation only. A same-route repaint follows
+  // every save, and the old aria-live on #routeHost read the whole screen
+  // back after each one.
+  //
+  // A user-driven navigation (go(), takeFocus) also moves focus to the new
+  // heading. Focus used to stay on the tab button, so a keyboard or switch
+  // user had to walk the whole tab bar again to reach the screen. A focused
+  // heading is spoken by the screen reader, so the live region is the
+  // fallback, not an addition. Boot passes takeFocus=false: grabbing focus on
+  // launch would skip the skip link.
+  if (!sameRoute && !(takeFocus && moveFocus($('#routeTitle')))) announce(title);
   $$tabsSync();
   hydrateImages(host);
   view.onMount?.(host);
+  // After onMount, which may focus something itself; that wins. So does a
+  // sheet that opened in the meantime: only focus that was lost is restored.
+  if (refocus && focusLost()) restoreFocus(host, refocus, neighbours);
+}
+
+// The rebuilt twin if there is one. If the row is GONE (deleted, or moved out
+// of this list), the next row, then the previous, then the screen heading -
+// anything but <body>, where a keyboard user starts again from the top. A row
+// that still exists but cannot take focus (ambiguous, inert, a text field on
+// touch) is left alone rather than swapped for a neighbour.
+function restoreFocus(host, key, neighbours) {
+  if (refocusByKey(key, host)) return;
+  const all = [...host.querySelectorAll('[id],[data-act]')];
+  if (all.some(el => matchesKey(key, el))) return;
+  if (neighbours.some(k => refocusByKey(k, host))) return;
+  moveFocus($('#routeTitle'));
 }
 
 function $$tabsSync() {
@@ -306,7 +343,7 @@ function go(route) {
   if (route === S.route) return;
   const dir = NAV.findIndex(n => n[0] === route) > NAV.findIndex(n => n[0] === S.route) ? 1 : -1;
   S.route = route;
-  renderRoute(dir);
+  renderRoute(dir, false, true);
 }
 
 function applyTheme() {
@@ -448,13 +485,16 @@ function updateSyncPill({ state, pending, dropped }) {
 // Showing up counts, but only once a day and only two points — the score
 // has to stay something you earn by doing, not by opening the app.
 function awardDailyLogin() {
-  const today = new Date().toISOString().slice(0, 10);
+  // Local day on both sides. Comparing UTC to UTC was self-consistent but
+  // meant the "day" rolled over at 7pm in Toronto, and pointsOn() files the
+  // row by its local day.
+  const today = todayISO();
   const already = S.activity.some(a => a.user_id === S.user?.id && a.kind === 'login'
-    && String(a.at || '').slice(0, 10) === today);
+    && localDay(a.at) === today);
   if (already) return;
   logActivity('login', today);
   const n = streakNow();
-  if (n >= 2) setTimeout(() => toast(`${n} day streak — keep it alive`, 'good'), 1200);
+  if (n >= 2) setTimeout(() => toast(t('app.streakToast', { n }), 'good'), 1200);
 }
 
 // ------------------------------------------------------------------ globals used by views
@@ -464,10 +504,16 @@ window.cadenceGoRoute = go;
 // you are already on used to set S.day and then never repaint — tapping a
 // search result for another day while already on Today changed nothing on
 // screen. Only delegate to go() for an actual route change.
+// The repaint for a new day is a same-route render, which (rightly) says
+// nothing, so the day change itself is spoken: picking a day-strip chip or a
+// search result on another day was otherwise silent to a screen reader. On a
+// route change this lands after the heading, as "Today ... Friday, December 18".
 window.cadenceGoDay = (day, route) => {
+  const changed = day !== S.day;
   S.day = day;
   if (route && route !== S.route) go(route);
   else renderRoute(0, true);
+  if (changed) announce(dateLabel(day, { weekday: 'long', month: 'long', day: 'numeric' }));
 };
 window.cadenceRerender = () => renderRoute(0, true);
 // A language change has to re-render the SHELL too. The tab bar, the sidebar
@@ -494,4 +540,30 @@ registerActions({
   quickAdd: () => { haptic('light'); openQuickAdd(); }
 });
 
-document.getElementById('app') ? boot() : addEventListener('DOMContentLoaded', boot);
+// A boot that throws used to be an unhandled rejection: nothing replaced the
+// splash, so the app looked frozen forever with no way out but a force-quit.
+// The common cause was a cold launch with no network and no cached copy of
+// supabase-js (initNet() throws), but anything in boot() can land here.
+function start() {
+  boot().catch(showBootError);
+}
+
+function showBootError(err) {
+  console.error('Boot failed', err);
+  const offline = !navigator.onLine;
+  const host = document.getElementById('app');
+  if (!host) return;
+  host.innerHTML = `<div class="screen-scroll"><div class="auth-wrap" role="alert">
+    <div class="auth-logo">Cadence</div>
+    <div class="auth-tag">${t(offline ? 'boot.failOffline' : 'boot.failBody')}</div>
+    <button type="button" class="btn primary" id="bootRetry" style="width:100%">${t('common.retry')}</button>
+  </div></div>`;
+  const retry = () => location.reload();
+  host.querySelector('#bootRetry').addEventListener('click', retry);
+  host.querySelector('#bootRetry').focus();
+  // Coming back online is the fix for the usual cause, so do not make the
+  // user notice and tap.
+  if (offline) addEventListener('online', retry, { once: true });
+}
+
+document.getElementById('app') ? start() : addEventListener('DOMContentLoaded', start);

@@ -16,6 +16,33 @@ export function uid() {
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const todayISO = () => iso(new Date());
 
+// The LOCAL calendar day a stored timestamp falls on. `at` and `done_at` are
+// written as toISOString() and come back from Postgres as UTC, so slicing the
+// first ten characters gives the UTC date - which, compared against
+// todayISO(), filed everything done after 7pm in Toronto under tomorrow. An
+// evening's work broke the streak, scored on the wrong day and dropped out of
+// the week being reviewed. A bare "YYYY-MM-DD" is already a calendar day and
+// is returned untouched: new Date() would read it as UTC midnight and shift
+// it back a day west of Greenwich.
+//
+// Memoised: totalPoints() walks every activity row once per active day, so
+// the same few thousand timestamps are asked about millions of times, and a
+// Date parse each time is far dearer than the slice it replaced.
+const localDayMemo = new Map();
+export function localDay(ts) {
+  if (!ts) return '';
+  const s = String(ts);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  let day = localDayMemo.get(s);
+  if (day === undefined) {
+    const d = new Date(s);
+    day = isNaN(d) ? s.slice(0, 10) : iso(d);
+    if (localDayMemo.size > 50000) localDayMemo.clear();
+    localDayMemo.set(s, day);
+  }
+  return day;
+}
+
 export function fromISO(s) {
   const [y, m, d] = String(s).split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
@@ -123,3 +150,119 @@ export const by = (key, dir = 1) => (a, b) => {
   if (y == null) return -1;
   return x < y ? -dir : x > y ? dir : 0;
 };
+
+// Screen-reader announcements through ONE polite live region (#srStatus in
+// index.html, outside #app so a shell re-render never destroys it - a live
+// region only speaks changes made after it exists).
+//
+// This replaced aria-live on #routeHost, which is re-rendered in full on every
+// save: each tap had a screen reader read the whole screen back. Now only
+// what deserves speech is spoken - the screen name on navigation, and toasts.
+//
+// The region is emptied first and filled on a later tick, because writing the
+// same text twice is not a change and is not spoken: a second "Saved" would be
+// silent. A newer message cancels a pending older one, so rapid navigation
+// says where you ended up, not every screen you passed through.
+export function makeAnnouncer(find, defer = fn => setTimeout(fn, 60)) {
+  let latest = 0;
+  return function announce(text) {
+    const el = find();
+    const msg = String(text ?? '').trim();
+    if (!el || !msg) return;
+    const ticket = ++latest;
+    el.textContent = '';
+    defer(() => { if (ticket === latest) el.textContent = msg; });
+  };
+}
+
+export const announce = makeAnnouncer(() =>
+  typeof document === 'undefined' ? null : document.getElementById('srStatus'));
+
+// Move focus to `el` (the new screen's heading) and report whether it took.
+// A screen reader speaks a focused heading itself, so the caller announces
+// only when focus could NOT be moved - doing both says the title twice.
+// preventScroll: the heading is in the fixed top bar, and a focus-driven
+// scroll would fight the screen transition.
+export function moveFocus(el, doc = typeof document === 'undefined' ? null : document) {
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: true }); } catch { return false; }
+  return !doc || doc.activeElement === el;
+}
+
+// Finding a control again after its markup was rebuilt.
+//
+// Every save re-renders the screen with innerHTML, so the button a keyboard
+// user was on - or the one a closing sheet should hand focus back to - is a
+// detached node a moment later, and focus falls to <body>. Controls here are
+// identified by what the delegation layer already relies on: an id, or the
+// data-act plus the data-* that tell it which row. That is stable across a
+// re-render, because it is literally what the click means.
+//
+// Drag gestures stamp a few attributes on the live node; they are not in the
+// markup, so they must not stop the rebuilt node from matching.
+const TRANSIENT_DATA = new Set(['justDragged', 'dayHint']);
+
+function stableData(el) {
+  const out = {};
+  for (const k of Object.keys(el.dataset || {})) if (!TRANSIENT_DATA.has(k)) out[k] = el.dataset[k];
+  return out;
+}
+
+export function focusKey(el) {
+  if (!el || !el.tagName) return null;
+  if (el.id) return { id: el.id };
+  const data = stableData(el);
+  if (!data.act) return null;
+  return { tag: el.tagName, data };
+}
+
+// `candidates` is the caller's querySelectorAll('[id],[data-act]'), so this
+// stays pure. Returns the single match, or null - when two controls fit
+// equally well, guessing would put focus somewhere the user never was.
+export function findByKey(key, candidates) {
+  if (!key) return null;
+  let hit = null;
+  for (const el of candidates || []) {
+    if (!matchesKey(key, el)) continue;
+    if (hit) return null;
+    hit = el;
+  }
+  return hit;
+}
+
+export function matchesKey(key, el) {
+  if (!key || !el) return false;
+  if (key.id) return el.id === key.id;
+  if (el.id || el.tagName !== key.tag) return false;
+  const d = stableData(el);
+  const ks = Object.keys(d);
+  return ks.length === Object.keys(key.data).length && ks.every(k => d[k] === key.data[k]);
+}
+
+// Where focus should go if the focused row disappears: the next row of the
+// same kind, then the previous one. Read BEFORE the repaint, while the list
+// order still includes the row being deleted - afterwards there is no way to
+// tell where it was. "Same kind" is the same tag and data-act, so a deleted
+// task's open button hands over to the next task's open button, never to a
+// tick or a tab. Controls with an id are one-offs, not rows: no siblings.
+export function siblingKeys(el, candidates) {
+  const own = focusKey(el);
+  if (!own || own.id) return [];
+  const rows = [...(candidates || [])].filter(c =>
+    !c.id && c.tagName === own.tag && stableData(c).act === own.data.act);
+  const i = rows.indexOf(el);
+  if (i < 0) return [];
+  const pick = list => {
+    const c = list.find(r => !matchesKey(own, r));
+    return c ? focusKey(c) : null;
+  };
+  return [pick(rows.slice(i + 1)), pick(rows.slice(0, i).reverse())].filter(Boolean);
+}
+
+// True when nothing meaningful holds focus: it fell to <body> because the
+// focused node was rebuilt or removed. Anything else was put there on purpose
+// and must be left alone.
+export function focusLost(doc = typeof document === 'undefined' ? null : document) {
+  const a = doc?.activeElement;
+  return !a || a === doc.body || a.isConnected === false;
+}

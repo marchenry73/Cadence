@@ -21,13 +21,21 @@ export const EN = {
   'nav.goals': 'Goals', 'nav.team': 'Team', 'nav.settings': 'Settings',
   'nav.review': 'Review',
 
-  'app.today': 'Today', 'app.tomorrow': 'Tomorrow', 'app.now': 'Now',
+  'app.today': 'Today', 'app.tomorrow': 'Tomorrow', 'app.yesterday': 'Yesterday', 'app.now': 'Now',
+  'app.skip': 'Skip to content',
+  // n is always 2 or more, but plural forms differ past that (Russian 2-4
+  // vs 5+), so the number sits after a label instead of before "days".
+  'app.streakToast': 'Day streak: {n} — keep it alive',
   'app.offline': 'Offline', 'app.syncing': 'Syncing', 'app.synced': 'Synced',
   'app.pending': '{n} waiting to sync', 'app.loading': 'Loading',
   'app.dropped': '{n} not saved', 'app.syncError': 'Sync failed',
   'app.droppedTitle': 'Changes that could not be saved',
   'app.droppedBody': 'The server refused these, so they were not kept. Nothing here is recoverable — if you still want them, make the change again.',
+  // An acknowledgement (got it), not a word for discard. The changes are already
+  // gone, and a word meaning "throw away" reads as if tapping deletes them.
   'app.droppedAck': 'Dismiss',
+  'boot.failOffline': 'Cadence could not load while offline. It will start by itself once you are back online.',
+  'boot.failBody': 'Cadence could not start. Check your connection and try again.',
 
   'common.add': 'Add', 'common.save': 'Save', 'common.cancel': 'Cancel',
   'common.delete': 'Delete', 'common.close': 'Close', 'common.done': 'Done',
@@ -43,6 +51,8 @@ export const EN = {
   'today.freeTime': 'Free time', 'today.suggest': 'Fill this gap',
   'today.empty': 'A clear day. Add a block or pull a task in.',
   'today.in': 'in {t}', 'today.nowRunning': 'Running now',
+  // Time remaining in the running block ("25m left") on the hero card.
+  'today.left': '{t} left',
   'today.planDay': 'Plan this day',
   'today.streak': 'Day streak', 'today.todayLower': 'today',
   // Deliberately names the three things that count, because opening the
@@ -69,9 +79,12 @@ export const EN = {
   'goal.checkins': 'Check-ins', 'goal.addCheckin': 'Add check-in',
   'goal.empty': 'No goals yet', 'goal.stale': 'No check-in in two weeks',
   'goal.nextStep': 'Next step', 'goal.toTask': 'Make it a task',
+  // Hours booked against a goal this week, on each goal card ("3h this week").
+  'goal.thisWeek': '{t} this week',
 
   'cal.week': 'Week', 'cal.month': 'Month', 'cal.agenda': 'Agenda',
   'cal.today': 'Today', 'cal.empty': 'Nothing scheduled',
+  'cal.agendaEmpty': 'Nothing scheduled in the next three weeks.',
   'cal.prevWeek': 'Previous week', 'cal.nextWeek': 'Next week',
   'today.markDone': 'Mark done', 'today.markNotDone': 'Mark not done',
   'task.markDone': 'Mark done', 'task.markNotDone': 'Mark not done',
@@ -120,6 +133,21 @@ export const EN = {
   'auth.noAccount': 'Create an account', 'auth.tagline': 'Plan your day, see your week.',
   'auth.checking': 'Checking', 'auth.taken': 'Taken', 'auth.free': 'Available',
   'auth.continueGuest': 'Continue as guest',
+  'auth.or': 'or', 'auth.google': 'Continue with Google',
+  'auth.checkEmail': 'Check your email',
+  'auth.confirmEmail': 'Check your email to confirm, then sign in',
+
+  // The search sheet. It had no t() at all, so it was English in every pack.
+  'search.hint': 'Search events, routines, tasks and goals.',
+  'search.none': 'Nothing matches “{q}”.',
+  'search.placeholder': 'Find anything…', 'search.results': 'Search results',
+  'search.task': 'Task', 'search.goal': 'Goal',
+  'search.noDue': 'No due date', 'search.noTarget': 'No target date',
+
+  // Ticket thread labels: who wrote each message.
+  // (Not 'sup.sent': it is defined above, and a second definition here
+  // silently replaced the longer toast text.)
+  'sup.fromSupport': 'Support', 'sup.fromCustomer': 'Customer',
 
   'sug.when': 'When should I do this?', 'sug.find': 'Find me a time',
   'sug.none': 'No open slot big enough in the next week — try a shorter estimate.',
@@ -148,6 +176,8 @@ export const EN = {
   'msg.queued': 'Saved on this device. It will sync when you are back online.',
   'msg.imageTooBig': 'That image is over 5 MB',
   'msg.badImage': 'Only JPEG, PNG, WebP or HEIC images',
+  'msg.imageHeic': 'This device can’t open HEIC photos. Choose a JPEG or PNG instead.',
+  'msg.imageOffline': 'Adding an image needs a connection. Try again when you’re back online.',
   'msg.confirmDelete': 'Delete this?', 'msg.somethingWrong': 'Something went wrong',
   'msg.confirmDeleteSeries': 'Delete this and every other time it repeats?',
   'board.failed': 'Could not load the board just now.',
@@ -192,6 +222,121 @@ export const EN = {
   'eff.coachProgress': 'Real progress, uneven days. Confirm your blocks as you go and this gets easier to read.',
   'eff.coachProgressGap': 'Real progress, uneven days. Protect two {cat} blocks next week and this jumps.',
   'eff.coachRough': 'Rough week — everyone has them. Pick one block for tomorrow and confirm it; that is the whole trick.',
+
+  // The Ideal-self editor (ideal.js) and its card on Review.
+  'ideal.titleNew': 'Define your ideal self', 'ideal.titleEdit': 'Your ideal self',
+  'ideal.intro': 'This is the person the week gets measured against. Write it once — you can revise it any time.',
+  'ideal.who': 'Who do you want to be?',
+  'ideal.whoPlaceholder': 'A calm, present parent who ships real work and trains four times a week.',
+  'ideal.hoursHead': 'Hours each area deserves',
+  'ideal.blankHint': 'Leave an area blank if it is not part of this season of your life.',
+  'ideal.perWeek': 'h / week', 'ideal.identity': 'I am someone who…',
+  'ideal.part.morning': 'Morning', 'ideal.part.afternoon': 'Afternoon',
+  'ideal.part.evening': 'Evening', 'ideal.part.any': 'Any time',
+  'ideal.needCategory': 'Add a category first',
+  'ideal.needHours': 'Give at least one area some hours',
+  'ideal.saved': 'Ideal self saved',
+  'rev.idealIntro': 'Describe the person you want to be and how many hours each part of your life deserves. Every week gets measured against that, not against a stranger’s idea of productive.',
+  'rev.defineIdeal': 'Define my ideal self', 'rev.reviseIdeal': 'Revise my ideal self',
+  // The category name sits in a slot rather than being lower-cased into
+  // the sentence: lower-casing is wrong for German nouns and for names.
+  'rev.idealPct': '{pct}% of the hours you wanted for {cat}',
+  'rev.idealWhen': 'Preferred time: {part}',
+  'rev.logged': 'Review logged — +30 points',
+
+  // Goal ideas (onboarding.js). The interest names and the suggested goals
+  // themselves are still English; they are content, not chrome.
+  'onb.titleFirst': 'What matters to you?', 'onb.ideas': 'Goal ideas',
+  'onb.pick': 'Pick a few areas — I’ll suggest goals for each.',
+  'onb.skip': 'Skip for now', 'onb.show': 'Show ideas', 'onb.pickOne': 'Pick at least one',
+  'onb.tapAny': 'Tap any that resonate — you can edit them later.',
+  'onb.ready': 'You’re set — add your first block on Today',
+
+  'block.goal': 'Serves which goal?', 'block.goalHint': 'Hours land in your weekly review',
+  'block.protect': 'Protect this time', 'block.protectHint': 'Nothing else can be booked over it',
+  'task.noSlotToday': 'No free slot long enough today',
+  'goal.emptyBody': 'Goals turn scattered days into a direction. Start with one — or borrow an idea.',
+  'goal.showIdeas': 'Show me ideas',
+  'goal.milestoneHint': 'Small enough to finish in one sitting works best.',
+  // The quick-add parser only understands English, so the example phrase
+  // is passed in untranslated: a translated example would not parse.
+  'task.nothingOpen': 'Nothing open',
+  'task.nothingOpenBody': 'Type what needs doing in the bar on Today — {ex} — and it lands here.',
+  'today.nlLabel': 'Add an event or task in plain language',
+  'today.nlHint': 'Try {a} or {b}',
+
+  // Settings (pass 13), the last screen that was English in every pack.
+  'nav.main': 'Main',
+  'set.focusStart': 'Focus hours start', 'set.focusEnd': 'Focus hours end',
+  'set.suggestions': 'Suggestions', 'set.alertsHead': 'Reminders & alerts',
+  'set.leadTime': 'Alert me before a block starts',
+  'set.leadMin': '{n} min', 'set.onTime': 'On time',
+  'set.tone': 'Alert tone', 'set.tonePreview': '(tap to preview)',
+  'set.enableNotifs': 'Turn on notifications',
+  'set.shade': 'Keep today’s tasks in the notification shade',
+  'set.notifsOn': 'Notifications on',
+  'set.permDenied': 'Notifications are blocked — allow them in your device settings',
+  'set.calShare': 'Import & share calendars',
+  'set.calHint': 'Google Calendar syncs on its own in the background once connected. Outlook and Apple Calendar come in through .ics files.',
+  'set.gcalSync': 'Sync Google Calendar now',
+  'set.icsImport': 'Import a calendar (.ics)', 'set.icsExport': 'Export / share my calendar (.ics)',
+  'set.icsDownloaded': 'Calendar file downloaded',
+  'set.progressHead': 'Progress & the weekly board',
+  'set.noStatement': 'No statement written yet.',
+  'set.boardGuest': 'Create an account to join the weekly board — it needs somewhere to save your score.',
+  'set.nickname': 'Leaderboard nickname',
+  'set.nicknameHint': 'The only thing other people see. Leave it empty to stay off the board.',
+  'set.showOnBoard': 'Show me on the weekly board',
+  'set.nickSaved': 'Nickname saved', 'set.offBoard': 'You are off the board',
+  // Counts sit after a label: t() has no plurals ("1 events").
+  'ics.imported': 'Events imported: {n}',
+  'ics.importedSkipped': 'Events imported: {n} · all-day events skipped: {s}',
+  'ics.allDayOnly': 'Nothing imported — all-day events are not supported yet (skipped: {n})',
+  'ics.nothing': 'Nothing to import',
+  'gsync.grant': 'Grant calendar access to sync',
+  'gsync.expired': 'Google session expired — sign in with Google again',
+  'gsync.synced': 'Events synced from Google: {n}', 'gsync.upToDate': 'Already up to date',
+  'upd.available': 'Update available — v{v}', 'upd.download': 'Download v{v}',
+  'upd.soon': 'Download link coming soon.', 'upd.openWith': 'Open with…',
+  'sup.kindHelp': 'Help', 'sup.kindIdea': 'Idea', 'sup.kindBug': 'Bug',
+  'sup.noSubject': '(no subject)', 'sup.answered': 'Answered',
+  'sup.noneYet': 'You have not written to us yet.',
+  'sup.conversation': 'Conversation', 'sup.reply': 'Write a reply',
+
+  // The public booking page (book.html). Its visitors are strangers, not app
+  // users, so the language comes from their browser rather than from prefs.
+  // Counts follow a label, as elsewhere, because t() has no plurals.
+  'book.title': 'Book a time',
+  'book.unreachTitle': 'Couldn’t load this page',
+  'book.unreachBody': 'Check your connection and try again. Nothing has been booked.',
+  // {example} is a sample address, inserted as code.
+  'book.noSlugTitle': 'No link specified',
+  'book.noSlugBody': 'This page needs a booking link, like {example}.',
+  'book.notFoundTitle': 'Link not found',
+  'book.notFoundBody': 'This booking link does not exist or is no longer active.',
+  'book.duration': '{n} min',
+  'book.dayGroup': 'Day', 'book.timeGroup': 'Start time',
+  'book.dayOpen': '{date}, open times: {n}', 'book.dayNone': '{date}, no open times',
+  'book.noneThisDay': 'No open times this day. Try another.',
+  'book.selected': 'Selected', 'book.when': '{date} at {time}',
+  'book.name': 'Your name',
+  // A placeholder name; use one that looks ordinary in the language.
+  'book.namePh': 'Alex Morgan',
+  'book.email': 'Email',
+  'book.note': 'Anything they should know? (optional)',
+  'book.confirm': 'Confirm booking', 'book.booking': 'Booking…',
+  'book.needName': 'Enter your name.',
+  'book.needEmail': 'Enter a valid email, like you@example.com.',
+  'book.tooSoon': 'That time is now too close to book. Pick a later one.',
+  'book.taken': 'Someone just booked that time. Pick another.',
+  'book.netErr': 'Couldn’t reach the server. Check your connection and try again.',
+  'book.genericErr': 'Something went wrong. Try again.',
+  'book.booked': 'You’re booked',
+  'book.join': 'Join the meeting',
+  'book.saveLink': 'Save this link — you will need it at the meeting time.',
+  'book.sent': 'A confirmation was sent to {email}.',
+  // {app} is the word Cadence, as a link.
+  'book.foot': 'Scheduling by {app}',
 };
 
 let current = 'en';
@@ -213,7 +358,10 @@ export async function setLang(code) {
 
 export function t(key, vars) {
   let s = dicts[current]?.[key] ?? EN[key] ?? key;
-  if (vars) for (const k in vars) s = s.replace(new RegExp(`\\{${k}\\}`, 'g'), vars[k]);
+  // A function replacement, not a string: values can be user text (a search
+  // query), and in a replacement string "$&" or "$'" are patterns, so typing
+  // "$&" would echo the placeholder back instead of what was typed.
+  if (vars) for (const k in vars) s = s.replace(new RegExp(`\\{${k}\\}`, 'g'), () => String(vars[k]));
   return s;
 }
 

@@ -12,14 +12,30 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="./css/app.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<!-- crossorigin makes this a CORS response the service worker can check and
+     cache (see SDK_URL in sw.js, which must match this URL exactly). -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin="anonymous"></script>
 </head>
 <body>
 <div id="app"><div class="boot"><span class="boot-row"><i class="boot-mark"></i>Cadence</span></div></div>
+<!-- The app's only live region. Outside #app so re-rendering the shell never
+     removes it; written through announce() in js/util.js. -->
+<div id="srStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <script type="module" src="./js/app.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    // On a first visit the language pack is imported before the worker
+    // controls the page, so it never reaches the cache and the first offline
+    // launch would be English. Ask for it again once the worker takes over;
+    // that fetch goes through the worker, which caches it. Later builds
+    // carry it forward on install (see carryLangPacks in sw.js).
+    if (!navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        const lang = document.documentElement.lang;
+        if (/^[a-z]{2}$/.test(lang) && lang !== 'en') fetch('./js/lang/' + lang + '.js').catch(() => {});
+      }, { once: true });
+    }
   }
 </script>
 </body>

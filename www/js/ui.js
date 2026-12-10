@@ -4,7 +4,7 @@
 // transitions, haptics, and a keyboard-safe viewport.
 import { S } from './state.js';
 import { t } from './i18n.js';
-import { esc } from './util.js';
+import { esc, announce, moveFocus, focusKey, findByKey } from './util.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -147,6 +147,10 @@ export function toast(msg, kind = 'info') {
   if (!host) return;
   host.className = 'toast on ' + kind;
   host.textContent = msg;
+  // The toast was never a live region, so no toast was ever spoken. Its host
+  // is now aria-hidden and the text goes through the shared region instead,
+  // which also repeats an identical message (a second "Saved").
+  announce(msg);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => host.classList.remove('on'), 2600);
 }
@@ -164,6 +168,13 @@ export function openSheet({ title = '', body = '', footer = '', onMount, dismiss
   // stay lit over a sheet that is no longer there.
   const below = sheetStack[sheetStack.length - 1];
   const replacing = !!below && below.wrap === wrap;
+  // Who opened this, so closing can hand focus back. Read BEFORE the layer
+  // underneath goes inert (that blurs the Delete button that opened a
+  // confirm) and before the markup is replaced. A replaced sheet keeps the
+  // original opener: the focused node is inside the sheet being rewritten.
+  const active = document.activeElement;
+  const opener = replacing ? below.opener
+    : active && active !== document.body && !wrap.contains(active) ? active : null;
   // The layer underneath goes inert, so the tab order and a screen reader
   // cannot wander into a form that is currently buried under a dialog.
   if (below && !replacing) below.wrap.inert = true;
@@ -184,7 +195,8 @@ export function openSheet({ title = '', body = '', footer = '', onMount, dismiss
     wrap.style.transition = reduceMotion ? 'none' : 'transform .26s cubic-bezier(.2,.8,.2,1)';
     wrap.style.transform = 'translateY(0)';
   });
-  const entry = { wrap, dismissable, onDismiss };
+  const entry = { wrap, dismissable, onDismiss, opener,
+    openerKey: replacing ? below.openerKey : focusKey(opener) };
   if (replacing) sheetStack[sheetStack.length - 1] = entry;
   else sheetStack.push(entry);
   installSheetGlobals();
@@ -224,9 +236,44 @@ export function closeSheet() {
   // Whatever is left on the stack becomes reachable again.
   const below = sheetStack[sheetStack.length - 1];
   if (below) below.wrap.inert = false;
+  returnFocus(top);
   // Fires for every close, including a scrim tap or Escape - which is the
   // whole point: those used to leave the awaited promise dangling forever.
   top.onDismiss?.();
+}
+
+// The sheet is emptied on close, so focus used to fall to <body> and a
+// keyboard user started again from the top of the page. Hand it back to the
+// control that opened the sheet - or, if a save already re-rendered the
+// screen, to that control's rebuilt twin.
+//
+// Only when focus is still in the closing sheet or already lost. If it is
+// anywhere else, something moved it on purpose (an action that navigated
+// before closing focused the new heading), and that must win. Callers that
+// close and THEN navigate, like a search result, are fine too: go() moves
+// focus on to the heading straight after this.
+function returnFocus(entry) {
+  const active = document.activeElement;
+  if (active && active !== document.body && !entry.wrap.contains(active)) return;
+  if (entry.opener?.isConnected && !entry.opener.closest('[inert]')) {
+    if (focusable(entry.opener)) moveFocus(entry.opener);
+    return;
+  }
+  refocusByKey(entry.openerKey);
+}
+
+// Never pull the on-screen keyboard up by itself: on touch, a text field is
+// left alone. Buttons are fine - a focused button shows nothing on touch.
+function focusable(el) {
+  return !(matchMedia('(pointer: coarse)').matches && el.matches('input,textarea,select'));
+}
+
+// Focus the control `key` describes, if exactly one in `root` fits and it is
+// reachable. Shared by closing a sheet and by the same-route repaint.
+export function refocusByKey(key, root = document) {
+  const el = findByKey(key, root.querySelectorAll('[id],[data-act]'));
+  if (!el || el.closest('[inert]') || !focusable(el)) return false;
+  return moveFocus(el);
 }
 
 // A sheet must always have a way out: tap the scrim, press Escape, hit ✕,

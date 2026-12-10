@@ -3,11 +3,12 @@
 // each area deserves, and when in the day it belongs. Everything after that
 // is measured against it — the app never guesses what "better" means for you.
 import { S, savePrefs, categories, catById, categoryTotals, occurrencesOn, isBlockDone, mine } from './state.js';
-import { esc, fmtDur, todayISO } from './util.js';
+import { esc, fmtDur, todayISO, localDay } from './util.js';
 import { t } from './i18n.js';
 import { openSheet, closeSheet, readForm, toast, haptic, field, $ } from './ui.js';
 
-export const PARTS = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['any', 'Any time']];
+// Labels come from t('ideal.part.' + key).
+export const PARTS = ['morning', 'afternoon', 'evening', 'any'];
 const partOf = min => min < 12 * 60 ? 'morning' : min < 17 * 60 ? 'afternoon' : 'evening';
 
 export function ideal() {
@@ -67,13 +68,13 @@ export function efficiency(days) {
       if (partOf(o.start) === want.part) inPlace += mins;
     }
     confirmed++;
-    const row = S.activity.find(a => a.kind === 'block-done'
+    const row = S.activity.find(a => a.user_id === S.user?.id && a.kind === 'block-done'
       && String(a.detail || '').startsWith(`${day}|${o.key}|`));
-    if (row && String(row.at || '').slice(0, 10) === day) onDay++;
+    if (row && localDay(row.at) === day) onDay++;
   }));
 
   const focusMin = S.activity
-    .filter(a => a.user_id === S.user?.id && a.kind === 'focus' && days.includes(String(a.at || '').slice(0, 10)))
+    .filter(a => a.user_id === S.user?.id && a.kind === 'focus' && days.includes(localDay(a.at)))
     .reduce((a, b) => a + (b.minutes || 0), 0);
 
   const targetWeek = ideal().areas.reduce((a, b) => a + (Number(b.hours) || 0), 0) * 60;
@@ -132,15 +133,15 @@ function areaRow(cat, existing) {
       <span class="ideal-hours">
         <input class="input sm mono" type="number" min="0" max="60" step="1"
                name="h_${cat.id}" value="${a.hours ?? ''}" placeholder="0" inputmode="numeric">
-        <span class="dim small">h / week</span>
+        <span class="dim small">${esc(t('ideal.perWeek'))}</span>
       </span>
     </div>
     <div class="segmented sm">
-      ${PARTS.map(([k, l]) => `<button type="button" class="seg-item${(a.part || 'any') === k ? ' on' : ''}"
-        data-act="idealPart" data-cat="${cat.id}" data-value="${k}">${l}</button>`).join('')}
+      ${PARTS.map(k => `<button type="button" class="seg-item${(a.part || 'any') === k ? ' on' : ''}"
+        data-act="idealPart" data-cat="${cat.id}" data-value="${k}">${esc(t('ideal.part.' + k))}</button>`).join('')}
     </div>
     <input type="hidden" name="p_${cat.id}" value="${a.part || 'any'}">
-    <input class="input" name="i_${cat.id}" placeholder="I am someone who…" value="${esc(a.identity || '')}">
+    <input class="input" name="i_${cat.id}" placeholder="${esc(t('ideal.identity'))}" value="${esc(a.identity || '')}">
   </div>`;
 }
 
@@ -148,19 +149,19 @@ export function openIdealSheet() {
   const cur = ideal();
   const existing = new Map(cur.areas.map(a => [a.category_id, a]));
   const cats = categories();
-  if (!cats.length) { toast('Add a category first', 'warn'); return; }
+  if (!cats.length) { toast(t('ideal.needCategory'), 'warn'); return; }
   openSheet({
-    title: cur.setAt ? 'Your ideal self' : 'Define your ideal self',
+    title: t(cur.setAt ? 'ideal.titleEdit' : 'ideal.titleNew'),
     full: true,
     body: `
-      <p class="sheet-msg">This is the person the week gets measured against. Write it once — you can revise it any time.</p>
-      ${field('Who do you want to be?', `<textarea class="input" name="statement" rows="3"
-        placeholder="A calm, present father who ships real work and trains four times a week.">${esc(cur.statement)}</textarea>`)}
-      <div class="section-head"><span class="eyebrow">Hours each area deserves</span></div>
-      <p class="dim small">Leave an area blank if it is not part of this season of your life.</p>
+      <p class="sheet-msg">${esc(t('ideal.intro'))}</p>
+      ${field(t('ideal.who'), `<textarea class="input" name="statement" rows="3"
+        placeholder="${esc(t('ideal.whoPlaceholder'))}">${esc(cur.statement)}</textarea>`)}
+      <div class="section-head"><span class="eyebrow">${esc(t('ideal.hoursHead'))}</span></div>
+      <p class="dim small">${esc(t('ideal.blankHint'))}</p>
       ${cats.map(c => areaRow(c, existing.get(c.id))).join('')}`,
-    footer: `<button class="btn ghost" data-act="sheetClose">Cancel</button>
-             <button class="btn primary" data-act="idealSave">Save</button>`
+    footer: `<button class="btn ghost" data-act="sheetClose">${esc(t('common.cancel'))}</button>
+             <button class="btn primary" data-act="idealSave">${esc(t('common.save'))}</button>`
   });
 }
 
@@ -179,11 +180,11 @@ export const idealActions = {
       part: f[`p_${c.id}`] || 'any',
       identity: (f[`i_${c.id}`] || '').trim()
     })).filter(a => a.hours > 0 || a.identity);
-    if (!areas.length) { toast('Give at least one area some hours', 'warn'); return; }
+    if (!areas.length) { toast(t('ideal.needHours'), 'warn'); return; }
     saveIdeal({ statement: (f.statement || '').trim(), areas });
     haptic('success');
     closeSheet();
-    toast('Ideal self saved', 'good');
+    toast(t('ideal.saved'), 'good');
     window.cadenceRerender();
   }
 };

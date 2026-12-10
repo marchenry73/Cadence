@@ -142,6 +142,16 @@ body{
   font-family:var(--font-body);
   font-size:1rem; line-height:1.4;
   user-select:none; -webkit-user-select:none;
+  /* A word longer than its line - a pasted URL, an email address, a German
+     compound - breaks instead of running out of its box. Nothing wrapped
+     before this except the support thread, and .screen-scroll clips
+     sideways, so on a 320px phone the overflow was not a scrollbar but text
+     and controls silently cut off at the right edge. break-word, not
+     anywhere: it only breaks a word that cannot fit on a line by itself.
+     Rows where the text is a FLEX ITEM need more than this, because a flex
+     item will not shrink below its longest word - see "user text in flex
+     rows" further down. Text set nowrap + ellipsis is unaffected. */
+  overflow-wrap:break-word;
 }
 input,textarea{ user-select:text; -webkit-user-select:text; }
 /* font-family was inherited but font-size was not, so every <button> fell
@@ -643,6 +653,26 @@ body.sheet-open{ overflow:hidden; }
 .rail-task, .rail-goal{ display:flex; align-items:center; gap:8px; padding:7px 0; font-size:0.8125rem; border-bottom:1px solid var(--border); }
 .rail-task:last-child, .rail-goal:last-child{ border-bottom:none; }
 
+/* -------- user text in flex rows --------
+   A flex item's minimum width is its longest word, so one unbroken title (a
+   URL, "Steuererklärungsunterlagen") made the item wider than the row and
+   shoved its neighbours - the percentage, the hours, the row's own edge -
+   past the screen, where .screen-scroll clipped them away. Two fixes, by
+   shape of markup:
+     the text has its own element:  min-width:0 lets it shrink, and the
+       body's break-word then breaks the word that no longer fits;
+     the text is a bare text node beside a dot or checkbox (an anonymous
+       flex item, which no selector can reach): overflow-wrap:anywhere on
+       the row, which is what lowers that item's minimum width.
+   tools/test-flex-wrap.js finds rows of both shapes in the views and fails
+   if one is missing from here. */
+.ttitle-mini, .member-main, .rv-label{ min-width:0; }
+.rv-label, .goal-next, .ms-row, .cat-row, .rail-task, .rail-goal,
+.wk-chip, .task-meta{ overflow-wrap:anywhere; }
+/* The figure beside a category bar stays whole and on one line; the label
+   gives up the room instead. It used to shrink in step with the label. */
+.rv-nums{ flex-shrink:0; white-space:nowrap; }
+
 @media (max-width:959px){
   .sidebar, .desktop-rail{ display:none; }
 }
@@ -909,6 +939,9 @@ body.sheet-open{ overflow:hidden; }
    way to tell where they were. :focus-visible means pointer users still
    never see a ring, so nothing is lost visually. */
 :focus{ outline:none; }
+/* The screen heading takes focus on navigation (go() in app.js) so the next
+   Tab lands in the new screen. It is not a control, so no ring. */
+#routeTitle:focus-visible{ outline:none; }
 :focus-visible{
   outline:2px solid var(--accent);
   outline-offset:2px;
@@ -929,6 +962,11 @@ body.sheet-open{ overflow:hidden; }
   background:var(--accent-solid); color:var(--on-accent); padding:10px 16px; border-radius:0 0 10px 0;
   font-size:0.8125rem; font-weight:700; }
 .skip-link:focus{ inset-inline-start:0; }
+/* Present to assistive tech, invisible on screen. Not display:none or
+   visibility:hidden, either of which removes it from the accessibility tree
+   and silences the live region it is used for (#srStatus). */
+.sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; border:0; }
 
 /* Touch targets. Guidance is ~44px; several controls sat at 33-39px, which
    is fine for a mouse and genuinely awkward with a thumb. Applied only on

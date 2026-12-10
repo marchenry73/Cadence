@@ -92,7 +92,7 @@ function hero(next, isToday, timer) {
     return `<div class="hero" style="--hero-a:${color}">
       <div class="hero-eyebrow"><i></i>${esc(t('today.nowRunning'))}</div>
       <div class="hero-title">${esc(next.title)}</div>
-      <div class="hero-time mono">${esc(fmtRange(next.start, next.end, S.prefs.clock24))} · ${esc(fmtDur(next.end - minutesNow()))} left</div>
+      <div class="hero-time mono">${esc(fmtRange(next.start, next.end, S.prefs.clock24))} · ${esc(t('today.left', { t: fmtDur(next.end - minutesNow()) }))}</div>
       <div class="hero-bar"><i style="width:${pct}%"></i></div>
       <div class="btn-row">
         <button class="btn ghost sm" data-act="startTimerQuick" data-minutes="25" data-label="${esc(next.title)}">${esc(t('today.startFocus'))}</button>
@@ -416,7 +416,7 @@ export default {
       <div class="today-main">
         <div class="nl-bar">
           <input class="input" id="nlInput" autocomplete="off" autocapitalize="sentences"
-                 aria-label="Add an event or task in plain language"
+                 aria-label="${esc(t('today.nlLabel'))}"
                  aria-describedby="nlPreview"
                  placeholder="Gym 6–7am · Draft brief tomorrow 45m">
           <button class="btn primary sm" data-act="nlCommit">${esc(t('common.add'))}</button>
@@ -494,7 +494,7 @@ export default {
 function commitNL() {
   const input = $('#nlInput');
   const p = parsePhrase(input?.value);
-  if (!p) { toast('Try "Gym 6–7am" or "Call mum tomorrow 30m"', 'warn'); return; }
+  if (!p) { toast(t('today.nlHint', { a: '“Gym 6–7am”', b: '“Call mum tomorrow 30m”' }), 'warn'); return; }
   if (p.type === 'block') {
     save('events', { title: p.title, day: p.day, start_min: p.start, end_min: p.end, category_id: p.category_id });
     toast(`${p.title} · ${fmtTime(p.start, S.prefs.clock24)}`, 'good');

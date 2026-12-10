@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Same URL as index.html, so the service worker's SDK cache serves both. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <style>
 :root{--ground:#FAFAF8;--surface:#FFFFFF;--surface2:#F4F4F1;--line:#E2E0DA;
 --ink:#1C1B1F;--muted:#6B6960;--dim:#8A8880;--signal:#4F46E5;--good:#0D9488;--warn:#DC5F35;--radius:4px}
@@ -26,12 +27,24 @@ h1{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
 .daybtn .n{font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:500;margin-top:2px}
 .daybtn.none{opacity:.4}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
+.daybtn,.slot{color:var(--ink);font:inherit}
 .slot{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:11px;text-align:center;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.daybtn:focus-visible,.slot:focus-visible,.btn:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 .slot:hover{border-color:var(--signal)}
 .slot.on{background:var(--signal);color:#fff;border-color:var(--signal)}
 label{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:14px 0 5px}
 input,textarea{width:100%;background:var(--ground);border:1px solid var(--line);color:var(--ink);border-radius:var(--radius);padding:10px 12px;font:inherit;font-size:14px}
-input:focus,textarea:focus{outline:none;border-color:var(--signal)}
+input:focus,textarea:focus{outline:none;border-color:var(--signal);box-shadow:0 0 0 2px rgba(79,70,229,.25)}
+input[aria-invalid="true"]{border-color:var(--warn)}
+h1:focus{outline:none}
+.notice{margin:0 0 12px;padding:10px 12px;border-radius:var(--radius);background:rgba(220,95,53,.08);color:#A63D1C;font-size:13px} /* --warn is ~3.4:1 here; this is ~6:1 */
+/* Phones: iOS zooms into any field under 16px on focus, and the desktop
+   padding wastes a fifth of a narrow screen. */
+@media (max-width:520px){
+  .wrap{padding:20px 12px 56px}
+  .card{padding:18px}
+  input,textarea{font-size:16px}
+}
 textarea{min-height:76px;resize:vertical}
 .btn{background:var(--signal);color:#fff;border:0;border-radius:var(--radius);padding:11px 18px;font:inherit;font-weight:600;cursor:pointer;font-size:14px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -45,11 +58,14 @@ textarea{min-height:76px;resize:vertical}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><p class="muted">Loading…</p></div>
+<!-- No words until the strings arrive: the visitor's language is not known yet. -->
+<div class="wrap" id="app"><p class="muted" aria-busy="true">…</p></div>
 <script>
 const SUPABASE_URL='https://eznsmotrmzeryduwkuuf.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV6bnNtb3RybXplcnlkdXdrdXVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMTk4MTMsImV4cCI6MjEwMTY5NTgxM30.bdAmERDDmZwl9Pve4Jz9zjBU9dtHqUHgjzvN_wDEd5k';
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+// The SDK comes from a CDN. If it did not load (offline, blocked), a bare
+// `supabase.createClient` threw here and the page sat on "Loading…" forever.
+const sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57,8 +73,62 @@ const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+b};
 const isoDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 function fmt12(m){const h=Math.floor(m/60)%24,mm=m%60,ap=h<12?'am':'pm',hh=h%12===0?12:h%12;return mm?`${hh}:${pad(mm)}${ap}`:`${hh}${ap}`}
 
-const slug=new URLSearchParams(location.search).get('u')||location.hash.replace('#','');
-let link=null, booked=[], selDay=0, selSlot=null, days=[];
+const params=new URLSearchParams(location.search);
+const slug=params.get('u')||location.hash.replace('#','');
+let link=null, booked=[], selDay=0, selSlot=null, days=[], notice='';
+
+// Strings come from the app's own packs (js/i18n.js and js/lang/*), so this
+// page is translated wherever the app is and check-i18n guards both. Until
+// they load, and if they cannot, T falls back to the English for the one card
+// that can be shown without them.
+const FALLBACK={'book.unreachTitle':'Couldn’t load this page',
+  'book.unreachBody':'Check your connection and try again. Nothing has been booked.',
+  'common.retry':'Retry','book.foot':'Scheduling by {app}'};
+let T=(k,v)=>{let s=FALLBACK[k]??k; if(v) for(const n in v) s=s.split(`{${n}}`).join(String(v[n])); return s};
+let LANG='en', stringsReady=false;
+// The visitor is a stranger with no saved preference. ?lang= wins (a host can
+// share a link in their client's language), then the browser's own list.
+function pickLang(known){
+  const want=[params.get('lang'),...(navigator.languages||[navigator.language])];
+  for(const w of want){ const c=String(w||'').toLowerCase().split('-')[0]; if(known.includes(c)) return c }
+  return 'en';
+}
+async function loadStrings(){
+  if(stringsReady) return true;
+  try{
+    const m=await import('./js/i18n.js');
+    // setLang falls back to English itself if the pack fails, and sets
+    // <html lang dir>, so Arabic lays out right to left.
+    LANG=await m.setLang(pickLang(m.LANGS.map(l=>l.code)));
+    T=m.t; stringsReady=true;
+    document.title=T('book.title');
+  }catch(e){ console.warn('Strings failed to load',e) }
+  return stringsReady;
+}
+// English keeps the app's compact "9:30am"; other languages get their own
+// clock (24-hour in most), from Intl rather than a table.
+function fmtTime(m){
+  if(LANG==='en') return fmt12(m);
+  const d=new Date(2024,0,1,Math.floor(m/60),m%60);
+  return new Intl.DateTimeFormat(LANG,{hour:'numeric',minute:'2-digit'}).format(d);
+}
+const longDate=d=>d.toLocaleDateString(LANG,{weekday:'long',month:'long',day:'numeric'});
+const foot=()=>`<p class="foot">${T('book.foot',{app:'<a href="./">Cadence</a>'})}</p>`;
+// supabase-js reports a dropped connection as an error object whose message
+// comes from fetch ("Failed to fetch", Safari's "Load failed").
+const isNetErr=e=>!e||/fetch|network|load failed/i.test(String(e.message||e));
+
+// A full-card message. Focus goes to its heading so a screen reader says what
+// happened instead of staying silent on a node that no longer exists.
+function card(title,body,retry){
+  $('#app').innerHTML=`<div class="card"${retry?' role="alert"':''}><h1 id="head" tabindex="-1">${title}</h1><p class="muted">${body}</p>${
+    retry?`<div style="margin-top:16px"><button type="button" class="btn" onclick="retry()">${T('common.retry')}</button></div>`:''}</div>${foot()}`;
+  $('#head').focus();
+}
+function unreachable(){ card(T('book.unreachTitle'),T('book.unreachBody'),true) }
+// Without the SDK or the strings there is nothing to retry in place; only a
+// reload fetches them again (a failed module import can stay failed).
+function retry(){ if(sb&&stringsReady) load(); else location.reload() }
 
 function busyOn(date){
   const dow=date.getDay(), key=isoDate(date), out=[];
@@ -95,61 +165,110 @@ function render(){
   if(!link) return;
   const dayList=days.map((d,i)=>{
     const n=slotsOn(d).length;
-    return `<button class="daybtn ${i===selDay?'on':''} ${n?'':'none'}" onclick="pickDay(${i})">
-      <div class="d">${d.toLocaleDateString([],{weekday:'short'})}</div>
-      <div class="n">${d.getDate()}</div>
+    const label=n?T('book.dayOpen',{date:longDate(d),n}):T('book.dayNone',{date:longDate(d)});
+    return `<button type="button" class="daybtn ${i===selDay?'on':''} ${n?'':'none'}" data-day="${i}" aria-pressed="${i===selDay}"
+      aria-label="${esc(label)}" onclick="pickDay(${i})">
+      <div class="d">${d.toLocaleDateString(LANG,{weekday:'short'})}</div>
+      <div class="n">${d.toLocaleDateString(LANG,{day:'numeric'})}</div>
       <div class="d" style="margin-top:3px">${n||'—'}</div></button>`;
   }).join('');
   const s=slotsOn(days[selDay]);
   $('#app').innerHTML=`<div class="card">
     <div class="eyebrow">${esc(link.host_name||'')}</div>
-    <h1>${esc(link.title)}</h1>
-    <p class="muted tiny" style="margin:2px 0 0">${esc(link.blurb||'')} · ${link.duration_min} minutes</p>
-    <div class="daynav">${dayList}</div>
-    ${s.length?`<div class="slots">${s.map((x,i)=>`<div class="slot ${selSlot===i?'on':''}" onclick="pickSlot(${i})">${fmt12(x.min)}</div>`).join('')}</div>`
-      :`<div class="empty">No openings this day. Try another.</div>`}
+    <h1 id="head" tabindex="-1">${esc(link.title)}</h1>
+    <p class="muted tiny" style="margin:2px 0 0">${link.blurb?esc(link.blurb)+' · ':''}${T('book.duration',{n:link.duration_min})}</p>
+    <div class="daynav" role="group" aria-label="${esc(T('book.dayGroup'))}">${dayList}</div>
+    ${notice?`<p class="notice" role="alert">${esc(notice)}</p>`:''}
+    ${s.length?`<div class="slots" role="group" aria-label="${esc(T('book.timeGroup'))}">${s.map((x,i)=>`<button type="button" class="slot ${selSlot===i?'on':''}" data-slot="${i}" aria-pressed="${selSlot===i}" onclick="pickSlot(${i})">${fmtTime(x.min)}</button>`).join('')}</div>`
+      :`<div class="empty">${T('book.noneThisDay')}</div>`}
     ${selSlot!==null&&s[selSlot]?`
-      <div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
-        <div class="eyebrow">Selected</div>
-        <div style="font-weight:600;margin:3px 0 6px">${days[selDay].toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} at ${fmt12(s[selSlot].min)}</div>
-        <label>Your name</label><input id="bName" placeholder="Alex Morgan">
-        <label>Email</label><input id="bEmail" type="email" placeholder="you@example.com">
-        <label>Anything they should know? (optional)</label><textarea id="bNote"></textarea>
-        <div style="margin-top:16px"><button class="btn" id="bGo" onclick="submit()">Confirm booking</button></div>
-        <div class="msg" id="bMsg"></div>
-      </div>`:''}
-  </div>
-  <p class="foot">Scheduling by <a href="./">Cadence</a></p>`;
+      <form id="bForm" onsubmit="event.preventDefault();submit()" novalidate style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
+        <div class="eyebrow">${T('book.selected')}</div>
+        <div style="font-weight:600;margin:3px 0 6px">${T('book.when',{date:longDate(days[selDay]),time:fmtTime(s[selSlot].min)})}</div>
+        <label for="bName">${T('book.name')}</label><input id="bName" autocomplete="name" placeholder="${esc(T('book.namePh'))}">
+        <label for="bEmail">${T('book.email')}</label><input id="bEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+        <label for="bNote">${T('book.note')}</label><textarea id="bNote"></textarea>
+        <div style="margin-top:16px"><button type="submit" class="btn" id="bGo">${T('book.confirm')}</button></div>
+        <div class="msg" id="bMsg" role="status" aria-live="polite"></div>
+      </form>`:''}
+  </div>${foot()}`;
 }
-function pickDay(i){ selDay=i; selSlot=null; render() }
-function pickSlot(i){ selSlot=i; render() }
+// Every render rebuilds the card, so the button that was pressed is gone.
+// Put focus back on its replacement or keyboard users land on <body>.
+function refocus(sel){ const el=$(sel); if(el) el.focus() }
+function pickDay(i){ selDay=i; selSlot=null; notice=''; render(); refocus(`[data-day="${i}"]`) }
+function pickSlot(i){
+  selSlot=i; notice=''; render(); refocus(`[data-slot="${i}"]`);
+  // On a phone the form opens below the fold; bring it into view.
+  const f=$('#bForm'); if(f&&f.scrollIntoView) f.scrollIntoView({block:'nearest'});
+}
+const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let busy=false;
 async function submit(){
-  const name=$('#bName').value.trim(), email=$('#bEmail').value.trim(), note=$('#bNote').value.trim();
+  if(busy) return;
+  const nameEl=$('#bName'), emailEl=$('#bEmail');
+  const name=nameEl.value.trim(), email=emailEl.value.trim(), note=$('#bNote').value.trim();
   const msg=$('#bMsg'); msg.className='msg';
-  if(!name||!email.includes('@')){ msg.className='msg err'; msg.textContent='Enter your name and a valid email.'; return }
+  const bad=!name?nameEl:!EMAIL.test(email)?emailEl:null;
+  nameEl.setAttribute('aria-invalid',String(bad===nameEl));
+  emailEl.setAttribute('aria-invalid',String(bad===emailEl));
+  if(bad){ msg.className='msg err'; msg.textContent=bad===nameEl?T('book.needName'):T('book.needEmail'); bad.focus(); return }
   const s=slotsOn(days[selDay])[selSlot]; if(!s) return;
-  $('#bGo').disabled=true; msg.textContent='Booking…';
-  const {error}=await sb.rpc('create_booking',{link_slug:slug,visitor_name:name,visitor_email:email,visitor_note:note||null,slot_start:s.at.toISOString()});
-  if(error){ msg.className='msg err'; msg.textContent=error.message; $('#bGo').disabled=false; return }
+  busy=true; $('#bGo').disabled=true; msg.textContent=T('book.booking');
+  let error;
+  try{ ({error}=await sb.rpc('create_booking',{link_slug:slug,visitor_name:name,visitor_email:email,visitor_note:note||null,slot_start:s.at.toISOString()})) }
+  catch(e){ error=e||new Error('network') }
+  busy=false;
+  if(error){
+    const m=String(error.message||'');
+    // Someone else took the slot, or it slid inside the lead time while the
+    // page sat open. Either way the visitor's list is stale: refresh it and
+    // say so above the times, rather than leave a dead slot selected.
+    if(/just taken|too soon/i.test(m)){
+      // rpc() returns a thenable builder with no .catch(), hence try/await.
+      try{ const {data:bk,error:bkErr}=await sb.rpc('public_booked_times',{link_slug:slug}); if(!bkErr) booked=bk||[] }catch(e){}
+      notice=/too soon/i.test(m)?T('book.tooSoon'):T('book.taken');
+      selSlot=null; render(); refocus('#head');
+      return;
+    }
+    msg.className='msg err';
+    // The server's own wording is English, so other languages get the
+    // generic line rather than a sentence they may not be able to read.
+    msg.textContent=isNetErr(error)?T('book.netErr'):(LANG==='en'&&m?m:T('book.genericErr'));
+    $('#bGo').disabled=false; return;
+  }
   $('#app').innerHTML=`<div class="card done">
-    <div class="check">✓</div>
-    <h1 style="font-size:20px">You're booked</h1>
-    <p class="muted" style="margin-top:6px">${days[selDay].toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} at ${fmt12(s.min)}</p>
-    ${link.meeting_url?`<div style="margin-top:16px"><a href="${esc(link.meeting_url)}" style="font-weight:600">Join the meeting</a><p class="tiny muted" style="margin-top:4px">Save this link — you will need it at the meeting time.</p></div>`:''}
-    <p class="tiny muted" style="margin-top:14px">A confirmation was sent to ${esc(email)}.</p></div>
-  <p class="foot">Scheduling by <a href="./">Cadence</a></p>`;
+    <div class="check" aria-hidden="true">✓</div>
+    <h1 id="head" tabindex="-1" style="font-size:20px">${T('book.booked')}</h1>
+    <p class="muted" style="margin-top:6px">${T('book.when',{date:longDate(days[selDay]),time:fmtTime(s.min)})}</p>
+    ${link.meeting_url?`<div style="margin-top:16px"><a href="${esc(link.meeting_url)}" style="font-weight:600">${T('book.join')}</a><p class="tiny muted" style="margin-top:4px">${T('book.saveLink')}</p></div>`:''}
+    <p class="tiny muted" style="margin-top:14px">${T('book.sent',{email:esc(email)})}</p></div>${foot()}`;
+  $('#head').focus();
 }
-(async function(){
-  if(!slug){ $('#app').innerHTML='<div class="card"><h1>No link specified</h1><p class="muted">This page needs a booking link, like <span class="mono">?u=yourname</span>.</p></div>'; return }
-  const {data,error}=await sb.rpc('public_booking_link',{link_slug:slug});
-  if(error||!data||!data.length){ $('#app').innerHTML='<div class="card"><h1>Link not found</h1><p class="muted">This booking link does not exist or is no longer active.</p></div>'; return }
-  link=data[0];
-  const {data:bk}=await sb.rpc('public_booked_times',{link_slug:slug});
-  booked=bk||[];
+async function load(){
+  // Without strings nothing below can be said, so it counts as a failed load.
+  if(!await loadStrings()){ unreachable(); return }
+  $('#app').innerHTML=`<p class="muted" role="status">${T('app.loading')}…</p>`;
+  if(!slug){ card(T('book.noSlugTitle'),T('book.noSlugBody',{example:'<span class="mono">?u=yourname</span>'})); return }
+  if(!sb){ unreachable(); return }
+  // Both together: one round trip instead of two. A failure of either is a
+  // failed load. Ignoring a failed booked-times call (as this page used to)
+  // showed already-booked times as open, and the visitor found out only when
+  // the booking was refused.
+  let res;
+  try{ res=await Promise.all([
+    sb.rpc('public_booking_link',{link_slug:slug}),
+    sb.rpc('public_booked_times',{link_slug:slug})
+  ]) }catch(e){ unreachable(); return }
+  const [{data,error},{data:bk,error:bkErr}]=res;
+  if(error||bkErr){ unreachable(); return }
+  if(!data||!data.length){ card(T('book.notFoundTitle'),T('book.notFoundBody')); return }
+  link=data[0]; booked=bk||[]; days=[]; selSlot=null; notice='';
   for(let i=0;i<link.horizon_days;i++){ const d=new Date(); d.setDate(d.getDate()+i); d.setHours(0,0,0,0); days.push(d) }
   const first=days.findIndex(d=>slotsOn(d).length); selDay=first>=0?first:0;
   render();
-})();
+}
+load();
 </script>
 </body>
 </html>

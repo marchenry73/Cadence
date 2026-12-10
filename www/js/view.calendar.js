@@ -315,9 +315,9 @@ function monthView() {
   }).join('');
 
   return `<div class="month-head">
-      <button class="icon-btn" data-act="monthShift" data-dir="-1" aria-label="Previous month">&lsaquo;</button>
+      <button class="icon-btn" data-act="monthShift" data-dir="-1" aria-label="${esc(t('cal.prevMonth'))}">&lsaquo;</button>
       <span class="month-label"><b>${esc(monthParts(S.day).month)}</b><span>${esc(monthParts(S.day).year)}</span></span>
-      <button class="icon-btn" data-act="monthShift" data-dir="1" aria-label="Next month">&rsaquo;</button>
+      <button class="icon-btn" data-act="monthShift" data-dir="1" aria-label="${esc(t('cal.nextMonth'))}">&rsaquo;</button>
     </div>
     <div class="month-dow">${dows.map(x => `<span>${esc(x)}</span>`).join('')}</div>
     <div class="month-grid">${cells}</div>
@@ -362,7 +362,7 @@ function agendaView() {
   if (!withStuff.length) {
     return `<div class="empty-state">
       <div class="es-title">${esc(t('cal.empty'))}</div>
-      <div class="es-body">Nothing scheduled in the next three weeks.</div>
+      <div class="es-body">${esc(t('cal.agendaEmpty'))}</div>
     </div>`;
   }
 
