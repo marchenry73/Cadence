@@ -202,7 +202,8 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     contentKeys.every(k => k in EN), contentKeys.filter(k => !(k in EN)).join(', '));
   check('onboarding: an area key has no goal past the count', !(`onb.g.${areas[0]}.${per}` in EN));
   check('onboarding: chips and suggestions go through t()',
-    /t\('onb\.i\.' \+ k\)/.test(onbSrc) && /t\(`onb\.g\.\$\{k\}\.\$\{i\}`\)/.test(onbSrc));
+    /t\('onb\.i\.' \+ k\)/.test(onbSrc) && /const key = `onb\.g\.\$\{k\}\.\$\{i\}`/.test(onbSrc)
+    && /title: t\(key\)/.test(onbSrc));
   check('onboarding: starter categories are named through t()', /name: t\(c\.key\)/.test(onbSrc));
   check('settings: a suggestion is hidden by its English name too', /EN\[s\.key\]\.toLowerCase\(\)/.test(settingsSrc));
   // A suggested goal is saved as the user's own text, so the pack's version

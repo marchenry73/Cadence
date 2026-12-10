@@ -134,6 +134,7 @@ export default {
   'onb.pick': 'いくつか分野を選んでください——それぞれに目標を提案します。',
   'onb.skip': '後で', 'onb.show': 'アイデアを見る', 'onb.pickOne': '少なくとも1つ選んでください',
   'onb.tapAny': '気になるものをタップ——後で編集できます。',
+  'onb.added': 'すでに目標に入っています',
   'onb.ready': '準備完了——「今日」で最初のブロックを追加しましょう',
   'onb.i.fitness': 'フィットネスと健康', 'onb.i.career': 'キャリアと仕事',
   'onb.i.learning': 'スキルを学ぶ', 'onb.i.finance': 'お金と家計',

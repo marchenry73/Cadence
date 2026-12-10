@@ -1358,3 +1358,60 @@ in all nine languages.
   - `tools/test-zz-tmp.js` is still there and untracked, and `npm test`
     counts it as one of the 13 files. Please delete it.
 
+## Pass 23: Goal ideas stops adding the same goal twice
+
+The top item is still UI clarity. The 320px harness needed approval for the
+ninth night (`node tools/phone-check.js`; the version that wrote a log to
+`%TEMP%` was refused for writing outside the project). So I took the bug
+pass 22 found.
+
+- **The bug:** Goals → Ideas offered the same 27 suggestions every time, with
+  nothing to show which ones the user already had. Tapping one again created
+  a duplicate goal. Also, after a tap the row was set `disabled`, which drops
+  keyboard focus to `<body>`, so the next Tab started from the top of the page.
+- **What changed:**
+  - `util.js`: new `hasGoalTitled(goals, ...titles)`. It ignores case,
+    surrounding space, runs of space and soft-deleted goals. It has no DOM, so
+    it can be tested.
+  - `onboarding.js`: each suggestion is checked against the user's goals, in
+    the current language and in English (pass 22 decided a tapped goal is
+    saved in the language active at the time). A taken idea shows ✓ and is
+    `aria-disabled`, with "Already one of your goals" for screen readers. The
+    tap handler checks `aria-disabled` itself, because the click layer skips
+    only `disabled`. It re-checks the goals before saving, so a goal that
+    arrives from another device while the sheet is open is not doubled. The
+    button now carries `data-key` instead of `data-title`, and the title is
+    looked up at save time.
+  - `app.css`: the row's inline style became `.goal-idea`, plus a dimmed taken
+    state. `text-align:left` became `start`, so Arabic rows align right.
+  - `i18n.js` and all nine packs: `onb.added`, so 462 keys now. Each pack
+    uses its own word for "goal" from `nav.goals` (Metas in es/pt, Ziele in de).
+- **Assumptions:**
+  - Any live goal counts as taken, completed ones included.
+  - The translations are model-written, as in earlier passes.
+  - Known limit, in the backlog and pinned by a test: an idea saved in a
+    third language (German, then the user switches to French) is offered
+    again. A full fix needs a column or loading every pack.
+- **Tests:**
+  - New `tools/test-goal-ideas.js`, 36 checks. It stubs `document` and
+    `matchMedia` the way `test-i18n-strings.js` does, imports the real
+    `onboarding.js`, and taps through `runAction('addSuggested')` against a
+    guest store. Tapping twice, reopening and tapping again, and tapping in
+    German after an English tap each leave one goal. It also checks the
+    matcher's edge cases, the label in all nine packs, and the wiring.
+  - `test-i18n-strings.js`: one regex updated for the new `const key` shape.
+- **Results:** `npm test` passes all 14 files. `npm run check` parses 41/41
+  files, and all nine packs are at 100% of 462 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):**
+  - the third-language limit above.
+  - `tools/test-zz-tmp.js` is **tracked** now. The pre-shift auto-checkpoint
+    `29c7abe` committed it, though its own header says "Not committed".
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`, with and without a log file;
+  - `node tools/test-goal-ideas.js` on its own (I ran it through `npm test`);
+  - one `node -e` script to add the pack lines (I used Edit, file by file);
+  - `git rm tools/test-zz-tmp.js`. Please run it.
+  - `tools/audit-a11y.js` was not tried, because running node directly had
+    just been refused.
+

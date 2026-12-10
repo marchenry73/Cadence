@@ -50,7 +50,8 @@
   and Google sync's push. Pass 22: approval an eighth time. The first-run
   sheet (interests, 27 suggested goals, starter categories) and Settings'
   suggested categories were English in every language; all nine packs now
-  carry them.)
+  carry them. Pass 23: approval a ninth time. Goal ideas no longer offers,
+  or adds a second time, a goal the user already has.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -275,10 +276,27 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   hides a suggestion whose English name already exists, so a user who
   onboarded in English and then switched language is not offered a
   duplicate. Test: `tools/test-i18n-strings.js`.
-- [ ] **Tapping a suggested goal twice adds it twice** (found in pass 22).
+- [x] **Tapping a suggested goal twice adds it twice** (found in pass 22).
   The button disables after a tap, but reopening Goals → Ideas offers the
   same suggestions again with no sign that one is already a goal. Mark those
-  whose title matches an existing goal (in the current language) as added.- [x] **(Split into the items above in pass 12.) About 35 more hardcoded English strings, found in pass 10.** This time
+  whose title matches an existing goal (in the current language) as added.
+  Fixed in pass 23: `hasGoalTitled()` in `util.js` matches the current
+  language and English, ignoring case and spacing. A taken idea shows ✓, is
+  spoken as "Already one of your goals" (`onb.added`, all nine packs), and is
+  `aria-disabled`. It is not `disabled`, so focus stays on it instead of
+  falling to `<body>`. The tap re-checks before saving.
+  Test: `tools/test-goal-ideas.js` (36 checks, runs the real action).
+- [ ] **Goal ideas: a goal saved in a third language is offered again**
+  (found in pass 23). Only the current language and English are compared. So
+  an idea tapped in German shows as new again after switching to French or
+  English. That is rare, and the cost is a duplicate the user can delete. A
+  full fix stores the suggestion key on the goal (a column, so a migration)
+  or compares against every pack (loads all nine).
+- [ ] **`tools/test-zz-tmp.js` is now tracked** (found in pass 23). The
+  pre-shift auto-checkpoint `29c7abe` committed it, though its header says
+  "Not committed". It is a no-op that `npm test` counts as a file.
+  `git rm tools/test-zz-tmp.js` needed approval.
+- [x] **(Split into the items above in pass 12.) About 35 more hardcoded English strings, found in pass 10.** This time
   they are in screens, not just the shell: `ideal.js` (the Ideal-self editor
   and its toasts), `onboarding.js` ('Show ideas', 'Pick at least one', the
   finish toast), `sheets.js` ('Protect this time', 'No free slot…'),
@@ -377,7 +395,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below. (Passes 16 to 20: still needed approval,
+  real-browser item below. (Passes 16 to 23: still needed approval,
   for both `node tools/phone-check.js` and `npm run check:phone`.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the

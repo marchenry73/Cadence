@@ -251,6 +251,7 @@ export const EN = {
   'onb.pick': 'Pick a few areas — I’ll suggest goals for each.',
   'onb.skip': 'Skip for now', 'onb.show': 'Show ideas', 'onb.pickOne': 'Pick at least one',
   'onb.tapAny': 'Tap any that resonate — you can edit them later.',
+  'onb.added': 'Already one of your goals',
   'onb.ready': 'You’re set — add your first block on Today',
   // The interests, and three suggested goals for each (onb.g.<area>.<0-2>).
   // A goal the user taps is saved in the language active at the time, as

@@ -655,6 +655,10 @@ body.sheet-open{ overflow:hidden; }
    nothing at all inside a display:block box. */
 .rail-task, .rail-goal{ display:flex; align-items:center; gap:8px; padding:7px 0; font-size:0.8125rem; border-bottom:1px solid var(--border); }
 .rail-task:last-child, .rail-goal:last-child{ border-bottom:none; }
+/* A Goal ideas suggestion. One the user already has stays visible and
+   focusable (aria-disabled, not disabled) but reads as done. */
+.rail-goal.goal-idea{ width:100%; text-align:start; background:var(--surface-2); border-radius:10px; padding:10px; }
+.rail-goal.goal-idea[aria-disabled="true"]{ opacity:.6; cursor:default; }
 
 /* -------- user text in flex rows --------
    A flex item's minimum width is its longest word, so one unbroken title (a

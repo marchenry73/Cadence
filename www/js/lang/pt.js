@@ -134,6 +134,7 @@ export default {
   'onb.pick': 'Escolha algumas áreas — vou sugerir metas para cada uma.',
   'onb.skip': 'Agora não', 'onb.show': 'Ver ideias', 'onb.pickOne': 'Escolha pelo menos uma',
   'onb.tapAny': 'Toque nas que fizerem sentido — dá para editar depois.',
+  'onb.added': 'Já é uma das suas metas',
   'onb.ready': 'Tudo pronto — adicione seu primeiro bloco em Hoje',
   'onb.i.fitness': 'Exercício e saúde', 'onb.i.career': 'Carreira e trabalho',
   'onb.i.learning': 'Aprender uma habilidade', 'onb.i.finance': 'Dinheiro e finanças',

@@ -134,6 +134,7 @@ export default {
   'onb.pick': '选几个领域——我会为每个领域推荐目标。',
   'onb.skip': '以后再说', 'onb.show': '查看灵感', 'onb.pickOne': '请至少选一个',
   'onb.tapAny': '点选你认同的——之后可以编辑。',
+  'onb.added': '已在你的目标中',
   'onb.ready': '准备好了——去“今天”添加第一个时间块吧',
   'onb.i.fitness': '健身与健康', 'onb.i.career': '职业与工作',
   'onb.i.learning': '学习新技能', 'onb.i.finance': '金钱与理财',
