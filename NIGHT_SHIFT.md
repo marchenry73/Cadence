@@ -33,7 +33,10 @@
   the browser needed approval. Pass 16: still could not run it (approval
   again), so it did UI clarity for the other nine languages instead. About a
   quarter of every screen's text was English in all nine packs; every pack is
-  now complete, and `npm run check` fails if one falls behind.)
+  now complete, and `npm run check` fails if one falls behind. Pass 17:
+  the harness needed approval a third time. The public booking page, the one
+  screen strangers see, was English-only; it now speaks the visitor's
+  language from the app's own packs.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -109,10 +112,31 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   column on `booking_links` (or the host's profile), filled by the app, and the
   page converting with `Intl`. That is a migration, so it is not a night-shift job.
   Same-zone visitors (most of them, today) are unaffected.
-- [ ] **The booking page is English-only.** It has its own inline script and
+- [x] **The booking page is English-only.** It has its own inline script and
   does not load `i18n.js`. Visitors are strangers whose language is unknown,
   so `navigator.language` should drive it. That means sharing the packs
-  with a page that is not the app.
+  with a page that is not the app. Fixed in pass 17: `book.html` loads
+  `js/i18n.js` by `import()`, picks `?lang=` then `navigator.languages`, and
+  takes 34 `book.*` keys (translated in all 9 packs, so `check-i18n --strict`
+  now guards this page too). Dates and non-English times come from Intl,
+  and Arabic is right to left. If the strings cannot load, it shows an English
+  "couldn't load" card with Retry. Test: `tools/test-book.js` (69 checks)
+  runs the real packs.
+- [ ] **Booking page: server error text is still English.** `create_booking`'s
+  own messages (other than "just taken" / "too soon", which are mapped) are
+  shown verbatim in English and replaced by a generic line in other
+  languages. Returning error codes from the RPC would let every language
+  say why. Needs a migration, so it is not a night-shift job.
+- [ ] **Language packs are not precached.** `js/lang/*.js` are absent from
+  `SHELL` in `sw.js`; they are cached only when first fetched online. After
+  a deploy the new build's cache starts without them, so an offline launch
+  before any online one falls back to English (app and booking page). Add the
+  nine packs to `SHELL`. That is about 9 × 25 KB per install, against
+  downloading only the chosen language; decide deliberately.
+- [ ] **Booking page day counts and the confirmation email.** The openings
+  count under each day stays in Latin digits while the date beside it uses
+  the locale's (Arabic-Indic in ar). The confirmation email the RPC sends,
+  if it sends one, is presumably English; its template is not in the repo.
 - [x] **Hardcoded English outside i18n.** In `app.js`: 'Check your email', 'Check
   your email to confirm…', 'Continue with Google', 'or', 'Skip to content', the
   'Search' aria-label, and the streak toast. In `search.js`: 'Done'/'Task'. In
@@ -255,7 +279,7 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   screen and the FAB sheet at 320px, listing anything cut off at the right
   edge. Running node, or the new npm script, needed approval tonight, so it
   has never run and may need fixes. Once it works, it also covers the
-  real-browser item below.
+  real-browser item below. (Passes 16 and 17: still needed approval.)
 - [x] **Hardcoded English that `check-i18n` cannot see** (fixed in pass 16 as
   `today.left` and `goal.thisWeek`): `· … left` in the
   hero's time line (`view.today.js`, running block), and `… this week` on each

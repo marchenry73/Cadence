@@ -938,3 +938,80 @@ A Spanish or Japanese user saw these in English on every screen.
   - redirecting a log outside the repo.
 - **Still there: `tools/test-zz-tmp.js`.** Please delete it.
 
+## Pass 17: the booking page speaks the visitor's language
+
+The top item is still UI clarity. `node tools/phone-check.js` needed
+approval for the third night running, so the 320px harness still has not run.
+Instead I took the backlog's highest-impact clarity item that could be done
+locally: `book.html`, the public booking page. It is the one screen
+strangers see, and it was English-only even after every app screen had been
+translated.
+
+- **What changed:**
+  - `book.html` now loads the app's own `js/i18n.js` with `import()` and
+    picks the language from `?lang=` first, then `navigator.languages`, then
+    English. `?lang=` exists so a host can send a client a link in that
+    client's language.
+  - Every visible and spoken string went through 34 `book.*` keys:
+    - cards and errors;
+    - the day and time groups and each day's label;
+    - the form, validation and both "slot gone" notices;
+    - the confirmation, the footer and the tab title.
+    The keys are translated in all nine packs, so `check-i18n --strict` now
+    guards this page as well as the app.
+  - Dates use the visitor's locale. Times stay "9:30am" in English, the
+    app's style, and use Intl elsewhere ("09:30" in German).
+    `setLang` sets `<html lang dir>`, so Arabic lays out right to left.
+  - The static markup used to say "Loading…" in English before any script
+    ran. It now shows a bare ellipsis, because the language is not known yet.
+- **Decisions and assumptions:**
+  - If the strings fail to load, that counts as a failed load. It shows the
+    existing "Couldn't load this page" card in English, from a three-entry
+    fallback, and Retry reloads the page. The alternative was raw keys. A
+    failed `import()` can stay failed in some browsers, so retrying in place
+    would not help.
+  - Server error text from `create_booking` (other than the mapped "just
+    taken" and "too soon") is English. It is still shown verbatim to English
+    visitors; other languages get a translated generic line instead of a
+    sentence they may not read. Logged in the backlog: error codes need a
+    migration.
+  - In Spanish and Portuguese, "at {time}" became a comma, because "a las"
+    and "às" are wrong at one o'clock. Counts follow a label, as elsewhere,
+    because `t()` has no plurals.
+  - The translations are model-written, like pass 16's, and not reviewed by
+    a native speaker. Russian keeps вы, French keeps vous, German keeps du,
+    and Chinese keeps 你, matching each pack.
+- **Tests:** `tools/test-book.js` runs the page's script in a `vm` context.
+  A `vm` script has no module loader, so the test points the page's single
+  `import()` at a function that imports the REAL `i18n.js` and packs. It
+  went from 45 to 69 checks:
+  - every `T()` key exists in EN, and no old English literal is left;
+  - a German visitor gets German at every step (list, form, network error,
+    confirmation, tab title), with the German clock and day names, and
+    nothing in English;
+  - Arabic sets `dir="rtl"`;
+  - `?lang=` beats the browser, an unknown first choice falls through to the
+    next, and with nothing known the page is English, left to right;
+  - English shows the server's reason, and Japanese gets its own generic line;
+  - with the strings blocked: an English card, no raw keys, nothing fetched,
+    and Retry reloads.
+  - The two clock checks match the format, not "9:00", because which slots
+    are left depends on the hour the test runs. My first version asserted
+    9:00 and failed at this time of day.
+- **Results:**
+  - `npm test`: 11/11 files pass.
+  - `npm run check`: 41/41 files parse, and all nine packs cover all 413
+    keys under `--strict`.
+  - Not run: `tools/phone-check.js` (approval). **Not seen in a real browser.**
+- **Found (backlog):** language packs are not precached by `sw.js`, so a
+  first launch offline after a deploy falls back to English. The day counts
+  on the booking page stay in Latin digits in Arabic.
+- **Permissions:** these each needed approval, so none happened:
+  - running `node tools/phone-check.js`;
+  - running a test file directly with `node tools/test-book.js` (I used
+    `npm test`);
+  - `python` for a batch of string replacements (I used Edit);
+  - a `for` loop in the shell;
+  - redirecting test output to a log after a `cd`.
+- **Still there: `tools/test-zz-tmp.js`.** Please delete it.
+

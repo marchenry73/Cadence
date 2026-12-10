@@ -20,13 +20,23 @@ process.env.TZ = 'America/Toronto';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pathToFileURL } = require('url');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'www', 'book.html'), 'utf8');
-const index = fs.readFileSync(path.join(__dirname, '..', 'www', 'index.html'), 'utf8');
-const sw = fs.readFileSync(path.join(__dirname, '..', 'www', 'sw.js'), 'utf8');
+const WWW = path.join(__dirname, '..', 'www');
+const html = fs.readFileSync(path.join(WWW, 'book.html'), 'utf8');
+const index = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+const sw = fs.readFileSync(path.join(WWW, 'sw.js'), 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 if (scripts.length !== 1) throw new Error('expected one inline script in book.html, found ' + scripts.length);
-const SRC = scripts[0];
+// The page loads its strings with import('./js/i18n.js'). A vm script has no
+// module loader, so that one call is pointed at a function that imports the
+// REAL module, resolved against book.html as a browser would.
+const IMPORTS = (scripts[0].match(/\bimport\(/g) || []).length;
+if (IMPORTS !== 1) throw new Error('expected one import() in book.html, found ' + IMPORTS);
+const SRC = scripts[0].replace(/\bimport\(/, '__import(');
+const realImport = spec => import(pathToFileURL(path.join(WWW, spec)).href);
+// setLang (in the real i18n.js, running in this context) sets lang/dir here.
+globalThis.document = { documentElement: {} };
 
 let pass = 0, fail = 0;
 function ok(cond, name) {
@@ -55,7 +65,7 @@ let page;
 // rpc returns a thenable with no .catch(), like postgrest-js's builder.
 const thenable = p => ({ then: (a, b) => p.then(a, b) });
 
-function boot({ sdk = true, slug = 'sam', rpc = {} } = {}) {
+function boot({ sdk = true, slug = 'sam', rpc = {}, langs = ['en-US'], query: extra = '', strings = true } = {}) {
   page = { app: '', focused: null, scrolled: null, reloaded: false, calls: [], els: {} };
   // Setting innerHTML builds fresh elements for exactly what the markup holds,
   // as a browser would: an element from the previous render is gone.
@@ -85,19 +95,28 @@ function boot({ sdk = true, slug = 'sam', rpc = {} } = {}) {
   };
   const ctx = {
     document: { querySelector: query },
-    location: { search: slug ? '?u=' + slug : '', hash: '', reload() { page.reloaded = true; } },
-    URLSearchParams, Date, Promise, String, Number, Math, Set, Error, console
+    location: { search: (slug ? '?u=' + slug : '?') + extra, hash: '', reload() { page.reloaded = true; } },
+    navigator: { languages: langs, language: langs[0] },
+    // strings:false is the language module failing to load (offline, blocked).
+    __import: strings ? realImport : () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
+    URLSearchParams, Date, Promise, String, Number, Math, Set, Error, Intl,
+    console: { ...console, warn() {} }  // the expected "strings failed" warning
   };
   ctx.window = sdk ? { supabase } : {};
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
   return ctx;
 }
-const tick = () => new Promise(r => setTimeout(r, 0));
+// The strings import is real; main() loads every module once up front so in
+// the boots it resolves from the module cache, and a short tick is enough.
+const tick = () => new Promise(r => setTimeout(r, 5));
 const linkOk = () => ({ data: [LINK], error: null });
 const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetch' } });
 
 (async () => {
+  const { EN, LANGS } = await realImport('./js/i18n.js');
+  for (const l of LANGS) if (l.code !== 'en') await realImport(`./js/lang/${l.code}.js`);
+
   console.log('SDK URL');
   {
     const url = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
@@ -110,7 +129,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
   {
     const ctx = boot({ sdk: false });
     await tick();
-    ok(/Couldn't load this page/.test(page.app), 'shows an error card, not an endless "Loading…"');
+    ok(/Couldn’t load this page/.test(page.app), 'shows an error card, not an endless "Loading…"');
     ok(/role="alert"/.test(page.app) && page.focused === 'head', 'the error is an alert and its heading takes focus');
     ctx.retry();
     ok(page.reloaded, 'Try again reloads the page (the only way to fetch the SDK again)');
@@ -120,7 +139,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
   {
     boot({ rpc: { public_booking_link: netErr, public_booked_times: () => ({ data: [], error: null }) } });
     await tick(); await tick();
-    ok(/Couldn't load this page/.test(page.app), 'says it could not load');
+    ok(/Couldn’t load this page/.test(page.app), 'says it could not load');
     ok(!/Link not found/.test(page.app), 'does not claim the link does not exist');
     ok(/Nothing has been booked/.test(page.app), 'reassures that nothing was booked');
     ok(/onclick="retry\(\)"/.test(page.app), 'offers Try again');
@@ -134,7 +153,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
       public_booked_times: () => ({ data: [], error: null })
     } });
     await tick(); await tick();
-    ok(/Couldn't load/.test(page.app), 'first load fails');
+    ok(/Couldn’t load/.test(page.app), 'first load fails');
     up = true;
     ctx.retry();
     await tick(); await tick();
@@ -145,7 +164,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
   {
     boot({ rpc: { public_booking_link: linkOk, public_booked_times: netErr } });
     await tick(); await tick();
-    ok(/Couldn't load this page/.test(page.app), 'does not render times it cannot vouch for');
+    ok(/Couldn’t load this page/.test(page.app), 'does not render times it cannot vouch for');
   }
 
   console.log('Link not found');
@@ -172,7 +191,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
     ok(!/<div class="slot[ "]/.test(page.app) && /<button type="button" class="slot/.test(page.app), 'slots are buttons, not divs');
     ok(/aria-pressed="false"[^>]*onclick="pickSlot/.test(page.app), 'slots expose pressed state');
     ok(/data-day="\d+" aria-pressed="true"/.test(page.app), 'the selected day is pressed');
-    ok(/aria-label="[^"]+: (\d+ openings?|no openings)"/.test(page.app), 'day buttons say how many openings');
+    ok(/aria-label="[^"]+, (open times: \d+|no open times)"/.test(page.app), 'day buttons say how many open times');
     const firstSlot = page.app.match(/data-slot="(\d+)"/)[1];
     ctx.pickSlot(Number(firstSlot));
     ok(page.focused === 'slot' + firstSlot, 'picking a slot keeps focus on that slot after the repaint');
@@ -232,7 +251,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
     ctx.pickSlot(0);
     page.els.bName.value = 'Alex'; page.els.bEmail.value = 'alex@example.com';
     await ctx.submit();
-    ok(/Couldn't reach the server/.test(page.els.bMsg.textContent), 'explains the connection failed, not "TypeError: Failed to fetch"');
+    ok(/Couldn’t reach the server/.test(page.els.bMsg.textContent), 'explains the connection failed, not "TypeError: Failed to fetch"');
     ok(page.els.bGo.disabled === false, 'the button is usable again');
     ok(/id="bForm"/.test(page.app), 'and what they typed is still there');
   }
@@ -244,7 +263,7 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
     ctx.pickSlot(0);
     page.els.bName.value = 'Alex'; page.els.bEmail.value = 'alex@example.com';
     await ctx.submit();
-    ok(/Couldn't reach the server/.test(page.els.bMsg.textContent), 'a rejected promise is handled the same way');
+    ok(/Couldn’t reach the server/.test(page.els.bMsg.textContent), 'a rejected promise is handled the same way');
     ok(page.els.bGo.disabled === false, 'and does not leave the button stuck disabled');
   }
 
@@ -257,8 +276,103 @@ const netErr = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
     page.els.bName.value = ' Alex '; page.els.bEmail.value = 'alex@example.com';
     await ctx.submit();
     ok(sent && sent.visitor_name === 'Alex' && sent.visitor_note === null, 'sends trimmed name and a null empty note');
-    ok(/You're booked/.test(page.app) && page.focused === 'head', 'confirms, with focus on the confirmation');
+    ok(/You’re booked/.test(page.app) && page.focused === 'head', 'confirms, with focus on the confirmation');
     ok(/Join the meeting/.test(page.app), 'shows the meeting link');
+  }
+
+  console.log('Every string the page asks for exists');
+  {
+    const keys = [...new Set([...SRC.matchAll(/\bT\('([\w.]+)'/g)].map(m => m[1]))];
+    const missing = keys.filter(k => !(k in EN));
+    ok(keys.length >= 30, `book.html asks for ${keys.length} keys`);
+    ok(!missing.length, 'all of them are in EN' + (missing.length ? ': ' + missing.join(', ') : ''));
+    // The old literals, so a hardcoded English line cannot creep back in.
+    const OLD = ['Couldn\'t load this page', 'Link not found', 'No openings this day', 'Your name<',
+      'Confirm booking<', "You're booked", 'Join the meeting<', 'Scheduling by <a', 'Enter your name.\''];
+    const left = OLD.filter(s => SRC.includes(s));
+    ok(!left.length, 'no English literal is left in the script' + (left.length ? ': ' + left.join(' | ') : ''));
+  }
+
+  // Booking flow in one language: load, pick the first slot, fail on the
+  // network, then succeed. Returns what each step showed.
+  async function flow(opts) {
+    let fails = 1;
+    const ctx = boot({ ...opts, rpc: {
+      public_booking_link: linkOk, public_booked_times: () => ({ data: [], error: null }),
+      create_booking: () => (fails-- > 0 ? netErr() : { data: 'id', error: null })
+    } });
+    await tick(); await tick();
+    const list = page.app;
+    ctx.pickSlot(0);
+    const form = page.app;
+    page.els.bName.value = 'Alex'; page.els.bEmail.value = 'alex@example.com';
+    await ctx.submit();
+    const netMsg = page.els.bMsg.textContent;
+    await ctx.submit();
+    return { list, form, netMsg, done: page.app, title: ctx.document.title };
+  }
+
+  console.log('German visitor');
+  {
+    const r = await flow({ langs: ['de-DE', 'en'] });
+    const de = (await realImport('./js/lang/de.js')).default;
+    ok(globalThis.document.documentElement.lang === 'de', 'the browser\'s language picks the pack');
+    ok(r.title === de['book.title'], 'the tab title is translated: ' + r.title);
+    ok(r.list.includes(de['book.timeGroup']) && r.list.includes(de['book.foot'].split('{app}')[0]), 'labels and footer are German');
+    // Which slots are left depends on the hour the test runs, so check the
+    // format: the German clock pads the hour, the English one says am/pm.
+    ok(/class="slot[^>]*>\d\d:\d\d</.test(r.list) && !/\d(am|pm)</.test(r.list), 'times use the German clock (09:00), not 9am');
+    ok(/aria-label="(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)/.test(r.list), 'day names are German');
+    ok(r.form.includes(de['book.confirm']) && r.form.includes(de['book.name']), 'the form is German');
+    ok(r.netMsg === de['book.netErr'], 'the network error is German');
+    ok(r.done.includes(de['book.booked']) && r.done.includes('alex@example.com'), 'so is the confirmation, with the email filled in');
+    ok(!/Couldn’t|Confirm booking|Your name|open times|You’re booked/.test(r.list + r.form + r.done), 'no English on any step');
+  }
+
+  console.log('Arabic visitor');
+  {
+    const r = await flow({ langs: ['ar-EG'] });
+    const ar = (await realImport('./js/lang/ar.js')).default;
+    ok(globalThis.document.documentElement.dir === 'rtl', 'the page is laid out right to left');
+    ok(r.done.includes(ar['book.booked']), 'and confirms in Arabic');
+  }
+
+  console.log('Language choice');
+  {
+    await flow({ langs: ['ja-JP'], query: '&lang=fr' });
+    ok(globalThis.document.documentElement.lang === 'fr', '?lang= beats the browser (a host can pick for their client)');
+    await flow({ langs: ['xx-YY', 'es-MX'] });
+    ok(globalThis.document.documentElement.lang === 'es', 'an unknown first choice falls through to the next');
+    const r = await flow({ langs: ['xx'] });
+    ok(globalThis.document.documentElement.lang === 'en' && globalThis.document.documentElement.dir === 'ltr', 'nothing known: English, left to right');
+    ok(/class="slot[^>]*>\d{1,2}(:\d\d)?(am|pm)</.test(r.list), 'English keeps the app\'s compact 9am');
+  }
+
+  console.log('Server wording only in English');
+  {
+    const run = async langs => {
+      const ctx = boot({ langs, rpc: { public_booking_link: linkOk, public_booked_times: () => ({ data: [], error: null }),
+        create_booking: () => ({ data: null, error: { message: 'Bookings are paused for this link' } }) } });
+      await tick(); await tick();
+      ctx.pickSlot(0);
+      page.els.bName.value = 'Alex'; page.els.bEmail.value = 'alex@example.com';
+      await ctx.submit();
+      return page.els.bMsg.textContent;
+    };
+    ok(await run(['en']) === 'Bookings are paused for this link', 'English shows the server\'s reason');
+    const ja = (await realImport('./js/lang/ja.js')).default;
+    ok(await run(['ja']) === ja['book.genericErr'], 'Japanese gets its own generic line, not an English sentence');
+  }
+
+  console.log('Strings fail to load');
+  {
+    const ctx = boot({ strings: false });
+    await tick(); await tick();
+    ok(/Couldn’t load this page/.test(page.app) && /role="alert"/.test(page.app), 'an English error card, not "…" forever or raw keys');
+    ok(!/book\.|common\./.test(page.app), 'no raw key shows');
+    ok(page.calls.length === 0, 'and nothing is fetched');
+    ctx.retry();
+    ok(page.reloaded, 'Try again reloads (a failed module import can stay failed)');
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

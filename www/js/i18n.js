@@ -300,6 +300,41 @@ export const EN = {
   'sup.noSubject': '(no subject)', 'sup.answered': 'Answered',
   'sup.noneYet': 'You have not written to us yet.',
   'sup.conversation': 'Conversation', 'sup.reply': 'Write a reply',
+
+  // The public booking page (book.html). Its visitors are strangers, not app
+  // users, so the language comes from their browser rather than from prefs.
+  // Counts follow a label, as elsewhere, because t() has no plurals.
+  'book.title': 'Book a time',
+  'book.unreachTitle': 'Couldn’t load this page',
+  'book.unreachBody': 'Check your connection and try again. Nothing has been booked.',
+  // {example} is a sample address, inserted as code.
+  'book.noSlugTitle': 'No link specified',
+  'book.noSlugBody': 'This page needs a booking link, like {example}.',
+  'book.notFoundTitle': 'Link not found',
+  'book.notFoundBody': 'This booking link does not exist or is no longer active.',
+  'book.duration': '{n} min',
+  'book.dayGroup': 'Day', 'book.timeGroup': 'Start time',
+  'book.dayOpen': '{date}, open times: {n}', 'book.dayNone': '{date}, no open times',
+  'book.noneThisDay': 'No open times this day. Try another.',
+  'book.selected': 'Selected', 'book.when': '{date} at {time}',
+  'book.name': 'Your name',
+  // A placeholder name; use one that looks ordinary in the language.
+  'book.namePh': 'Alex Morgan',
+  'book.email': 'Email',
+  'book.note': 'Anything they should know? (optional)',
+  'book.confirm': 'Confirm booking', 'book.booking': 'Booking…',
+  'book.needName': 'Enter your name.',
+  'book.needEmail': 'Enter a valid email, like you@example.com.',
+  'book.tooSoon': 'That time is now too close to book. Pick a later one.',
+  'book.taken': 'Someone just booked that time. Pick another.',
+  'book.netErr': 'Couldn’t reach the server. Check your connection and try again.',
+  'book.genericErr': 'Something went wrong. Try again.',
+  'book.booked': 'You’re booked',
+  'book.join': 'Join the meeting',
+  'book.saveLink': 'Save this link — you will need it at the meeting time.',
+  'book.sent': 'A confirmation was sent to {email}.',
+  // {app} is the word Cadence, as a link.
+  'book.foot': 'Scheduling by {app}',
 };
 
 let current = 'en';
