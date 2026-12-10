@@ -43,7 +43,11 @@
   and removing an image then cancelling no longer deletes the file. Pass 20:
   approval a sixth time. The block editor no longer offers an image a
   repeating block would silently drop; it says why instead, and warns on an
-  image that saving would remove. The add-image control is now a real button.)
+  image that saving would remove. The add-image control is now a real button.
+  Pass 21: approval a seventh time. An image removed offline is now deleted
+  from Storage later instead of never, and fixing it exposed a bug in
+  `idb.js`: a missing key read as an object, which broke cross-device images
+  and Google sync's push.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Discovered Backlog
@@ -186,11 +190,34 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   (found in pass 20). Once the block repeats there is no add button for the ✕
   to hand focus to. Minor: fall back to the image field's note or the
   heading.
-- [ ] **Removing an image while offline leaves the file in Storage** (found in
+- [x] **Removing an image while offline leaves the file in Storage** (found in
   pass 19). `deleteImage()` clears the local cache and calls Storage only
   when `navigator.onLine`. A removal saved offline is never retried, so the
   file stays in Storage and counts against the user's storage forever. It
   needs a deletion queue that the outbox flushes.
+  Fixed in pass 21. A removal that cannot reach Storage (offline, or a
+  dropped connection while "online") is queued in `meta.imageDeletes`.
+  `flushImageDeletes()` retries it on `online`, when the app comes back into
+  view, at launch, and before sign-out wipes IndexedDB. Queue writes are
+  serialised. A refusal is dropped after 5 tries. Test:
+  `tools/test-image-deletes.js` (25 checks).
+- [x] **`idb.js` returned the IDBRequest for a missing key (found in pass 21).**
+  `tx()` resolved `out.result !== undefined ? out.result : out`, so reading a
+  key never written gave a truthy request object and `metaGet`/`cacheGet`
+  never used their fallback. Effects, per the IndexedDB spec (not seen on a
+  device): `imageUrl()` passed it to `createObjectURL`, which throws, so an
+  image not cached on this device (uploaded elsewhere, or after a reinstall)
+  never showed. `google.js` iterated it in `pushLocalChanges` and threw, so
+  every Google sync pass failed before pushing local changes or saving marks
+  (`queueGoogleDelete` threw too). Fixed: resolve `out.result`.
+- [ ] **Verify Google two-way sync on a device after the idb fix.** Push
+  probably never ran before pass 21 (see above). Once it does, months of
+  local edits to Google-linked events may be pushed on the first pass, and
+  `marks` start persisting for the first time. Watch the first sync on a
+  real account for duplicate events or surprising overwrites.
+- [ ] **Account deletion drops queued image removals.** `deleteAccount()` wipes IndexedDB without flushing the image
+  queue. That is fine only if `delete_my_account` removes the user's Storage
+  folder server-side. Check that read-only.
 - [ ] **Booking page day counts and the confirmation email.** The openings
   count under each day stays in Latin digits while the date beside it uses
   the locale's (Arabic-Indic in ar). The confirmation email the RPC sends,

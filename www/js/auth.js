@@ -4,6 +4,7 @@ import { sb, rpc, flush } from './net.js';
 import { CONFIG } from './config.js';
 import { S, notify } from './state.js';
 import { idb, metaSet } from './idb.js';
+import { flushImageDeletes } from './images.js';
 
 export async function currentSession() {
   const { data: { session } } = await sb.auth.getSession();
@@ -89,6 +90,8 @@ export async function saveProfile(patch) {
 export async function signOut() {
   // Never drop queued work on the floor: push it before the session dies.
   try { await flush(); } catch {}
+  // Queued image removals live in IndexedDB too, and wipe() below takes them.
+  try { await flushImageDeletes(); } catch {}
   await metaSet('lastPull', null);
   await idb.wipe();
   await sb.auth.signOut();

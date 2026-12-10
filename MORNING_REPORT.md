@@ -1219,3 +1219,80 @@ data loss, and it is fixable without a migration.
     I ran the full `npm test` instead.
   - `tools/test-zz-tmp.js` is still there. Please `git rm` it.
 
+## Pass 21: removed images are deleted later, not never, and missing keys read as missing
+
+The top item is still UI clarity. The 320px harness needed approval for the
+seventh night (`timeout 150 node tools/phone-check.js --shots …`). So I took the
+backlog item where an image removed offline is never deleted from Storage, and
+found a worse bug underneath it.
+
+- **The logged bug:** `deleteImage()` cleared the local copy and called
+  Storage only if `navigator.onLine` was true, and nothing ever retried. An
+  image removed offline, or on a connection that dropped (the `.catch()`
+  swallowed that too), stayed in Storage for good. It counted against the
+  user's storage with nothing pointing at it.
+- **What changed (`images.js`):**
+  - `deleteImage()` still tries Storage at once, so a browser with no
+    IndexedDB still deletes whenever it is online. If Storage cannot be
+    reached, the path is queued in `meta.imageDeletes`, deduplicated.
+  - `flushImageDeletes()` retries the queue and stops at the first network
+    failure. A refusal (RLS, a bad path) counts a try and is dropped after 5,
+    so it cannot cost a request on every reconnect forever.
+  - Every queue read-modify-write runs one at a time. Deleting a block fires
+    several `deleteImage()` calls at once, and without that they would
+    overwrite each other's entries.
+  - The retry rule is the pure `nextDeleteQueue()`.
+  - `app.js` flushes the queue on `online`, when the app comes back into
+    view, and once at launch. `auth.js` flushes it on sign-out before
+    `idb.wipe()`, which would otherwise erase it.
+- **The worse bug, found by the new test (`idb.js`):** `tx()` resolved
+  `out.result !== undefined ? out.result : out`. For a key never written, the
+  IndexedDB spec gives `result === undefined`, so the call resolved to the
+  IDBRequest object itself, which is truthy. `metaGet`/`cacheGet` therefore
+  never returned their fallback. That was harmless where callers check
+  `Array.isArray`, but not elsewhere:
+  - `imageUrl()`: an image not cached on this device (uploaded from another
+    device, or after a reinstall) went into `URL.createObjectURL(request)`,
+    which throws, so the image never appeared.
+  - `google.js`: `pushLocalChanges` did `for (… of pending)` on the request
+    and threw "not iterable". So every Google sync pass failed after
+    importing and before pushing local changes or saving marks.
+    `queueGoogleDelete` threw on `.includes`. Two-way sync has probably only
+    ever worked one way.
+  - Fix: resolve `out.result`. Every `tx()` caller returns an IDBRequest.
+  - **Assumption:** this follows from the spec and the code. It was not seen
+    on a device. I could not run a browser.
+  - **Risk logged:** once push starts working, the first Google pass may push
+    a backlog of local edits to Google-linked events. Watch the first sync on
+    a real account.
+- **Tests:** new `tools/test-image-deletes.js`, 25 checks. It runs the real
+  `images.js` and `idb.js` against a small in-memory IndexedDB and a stubbed
+  Storage client. It covers:
+  - idb fallbacks: a missing key gives the fallback, a stored `0` stays `0`,
+    and a missing image is falsy;
+  - an online removal goes at once;
+  - an offline removal is queued once and kept through an offline flush,
+    then removed when back online;
+  - a dropped connection, thrown or returned, is queued;
+  - four removals fired at once are all queued;
+  - a flush stops at the first network failure and keeps the rest;
+  - a refusal is dropped after 5 tries;
+  - the pure rule;
+  - the wiring in `app.js` and `auth.js` (online, view, sign-out before wipe).
+  I meant to check the idb cases against the old `idb.js`, but swapping the
+  file in a compound command needed approval. By reading the code: the old
+  `tx()` resolves the fake's `{result: undefined}` object, so those checks
+  would fail.
+- **Results:** `npm test` 13/13 files pass. `npm run check` 41/41 files parse,
+  and all nine packs are at 100% of 417 keys under `--strict`.
+  **Not tried in a real browser or on a phone.**
+- **Found (backlog):** verify Google two-way sync on a device now that push
+  can run. Check that `delete_my_account` removes the user's Storage folder,
+  because account deletion wipes the queue without flushing it.
+- **Permissions:** these needed approval, so none happened:
+  - `node tools/phone-check.js`;
+  - running the new test file on its own (so the 25 is counted from the source);
+  - a compound command to run the tests against the old `idb.js`;
+  - appending to this report with a shell heredoc (I used Edit).
+  - `tools/test-zz-tmp.js` is still there and untracked. Please delete it.
+
