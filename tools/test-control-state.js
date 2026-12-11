@@ -204,6 +204,25 @@ function group(n, role = null) {
   check('checklist: Enter in the add field adds the step',
     /onMount:[\s\S]{0,200}#chkInput[\s\S]{0,200}e\.key !== 'Enter' \|\| e\.isComposing[\s\S]{0,120}sheetActions\.chkAdd\(\)/.test(taskSheet));
 
+  // Pass 27: category swatches were named by hex ("#E8604A", spelled out
+  // character by character), and accent names were English in every language.
+  const { CATEGORY_COLORS, ACCENTS, COLOR_KEYS } = await import(mod('config.js'));
+  const { EN } = await import(mod('i18n.js'));
+  const { colorName } = await import(mod('ui.js'));
+  const unnamed = [...CATEGORY_COLORS, ...ACCENTS].filter(c => !COLOR_KEYS[c] || !EN[COLOR_KEYS[c]]);
+  check('swatches: every palette colour has a translated name', !unnamed.length, unnamed.join(', '));
+  const names = [...new Set([...CATEGORY_COLORS, ...ACCENTS])].map(colorName);
+  check('swatches: no two colours share a name', new Set(names).size === names.length, names.join(', '));
+  check('swatches: colorName() speaks a name, not the hex',
+    colorName('#3E8E7E') === 'Teal' && colorName('#e8604a') === 'Coral');
+  check('swatches: an unknown colour falls back to its hex', colorName('#123456') === '#123456' && colorName(null) === '');
+  check('swatches: the category sheet names each swatch',
+    /data-act="catColor"[^>]*aria-label="\$\{esc\(colorName\(p\)\)\}"/.test(sheets) && !/aria-label="\$\{p\}"/.test(sheets));
+  check('swatches: the category colour group is labelled, not as "Accent"',
+    /id="catColorLabel">\$\{esc\(t\('set\.catColor'\)\)\}[\s\S]{0,120}role="group" aria-labelledby="catColorLabel"/.test(sheets));
+  check('swatches: Settings accents use colorName()',
+    /data-act="prefColor"[^>]*aria-label="\$\{esc\(colorName\(c\)\)\}"/.test(read('view.settings.js')));
+
   const app = read('app.js');
   check('tabs: aria-current is updated with the highlight',
     /function \$\$tabsSync[\s\S]{0,600}setAttribute\('aria-current'/.test(app));

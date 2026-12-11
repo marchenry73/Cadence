@@ -60,3 +60,63 @@ which is the same path as the button.
   that backlog item is closed. Steps cannot be edited or reordered; that went
   to the backlog.
 - Not run: a real browser or phone. `tools/phone-check.js` still needs approval.
+
+## 2026-12-11 · Pass 27: colour swatches have names in every language
+
+### 1. Proposal & competitor benchmark
+In the category sheet, a screen reader reads each colour swatch as its hex
+code, character by character ("hash E 8 6 0 4 A"). The row above them is
+labelled "Accent", which is the Settings theme word, not what a category's
+colour is. Settings' accent swatches do have names, but `ACCENT_NAMES` is an
+English table, so they are English in all nine languages.
+Proposal: one table from hex to an i18n key for every colour either palette
+offers, and one `colorName()` helper used by both swatch sets. Label the
+category row "Colour" and make it the swatch group's name.
+Benchmark: Apple Calendar names calendar colours ("Red", "Orange"…) for
+VoiceOver, and Google Calendar names its event colours ("Tomato",
+"Flamingo", "Sage") in every UI language. Both are already in
+`COMPETITIVE-SCORECARD.md`'s list.
+
+### 2. Devil's advocate
+- *Clutter:* nothing new on screen. The names are spoken only. The one
+  visible change is "Accent" becoming "Colour" over the category swatches.
+- *ES/FR length:* "Couleur" and "Color" are short. The longest name,
+  "Verde azulado" or "Bleu canard", is an aria-label, never drawn.
+- *Dark mode / 360px:* no CSS and no colour values changed.
+- *Fussy names:* "Teal" against "Moss", "Rust" against "Brick". Sighted users
+  never see them. A screen reader user needs them to tell 8 swatches apart,
+  and a test now fails if two colours share a name.
+- *Tests/ids/sync:* the stored colour is still the hex. `data-value`,
+  `data-act="catColor"` and `prefColor` are unchanged. `ACCENT_NAMES` had
+  one importer, which now uses `colorName()`.
+- *Key namespace:* `cat.*` means "a starter category name" here. I first
+  used `cat.color`, then renamed it to `set.catColor`, so no one later lists
+  `cat.*` keys and gets "Colour" as a suggested category.
+- *A simpler option:* name only the category swatches, in English, like the
+  accents. That keeps the English-in-French problem the benchmark says to fix.
+
+### 3. Refined solution
+Kept, with the key renamed. `COLOR_KEYS` in `config.js` replaces
+`ACCENT_NAMES`. `colorName()` in `ui.js` falls back to the hex for a
+colour neither palette offers. It matches case-insensitively.
+
+### 4. Implement
+- `www/js/config.js`: `COLOR_KEYS` (11 colours).
+- `www/js/ui.js`: `colorName()`.
+- `www/js/sheets.js`: `openCategorySheet()`. The swatches get names; the
+  row is `set.catColor` and labels a `role="group"`.
+- `www/js/view.settings.js`: the accent swatches use `colorName()`.
+- `www/js/i18n.js` and all nine packs: 12 keys.
+- `tools/test-control-state.js`: 7 checks.
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 15/15 files pass (`test-control-state` 44/44).
+- `npm run check`: 41/41 parse; 493 keys, all nine packs at 100% under strict.
+- Re-read the diff. No import cycle: `config.js` imports nothing. `esc()`
+  wraps every name, in case a translation ever holds a quote.
+- Edge cases: a lower-case hex is matched. `null` gives an empty label, not
+  "undefined". An unknown colour falls back to its hex.
+- Found: Settings' suggested "Admin" category is `#8A7E70`, which the
+  category palette does not offer. Editing it shows no swatch selected.
+  Its colour is kept on save. Sent to the backlog.
+- Not run: a real browser or phone.

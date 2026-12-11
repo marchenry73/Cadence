@@ -1608,3 +1608,37 @@ audited the whole app for the same gap.
   - a `python -` heredoc to insert the pack keys (I used Edit).
   - The phone harness was not attempted this pass.
 
+## Pass 27 (2026-12-11): colour swatches have names in every language
+
+- **What changed:**
+  - The category sheet's colour swatches were read aloud as hex codes
+    ("hash E 8 6 0 4 A"). They now have names: Coral, Teal, Violet, Blue,
+    Amber, Rose, Olive and Rust.
+  - Settings' accent names (Coral, Amber, Plum, Moss, Brick) were English
+    in every language. They are now translated.
+  - One map (`COLOR_KEYS` in `config.js`) and one helper (`colorName()` in
+    `ui.js`) serve both palettes. `ACCENT_NAMES` is gone.
+  - The category sheet labelled its colour row "Accent". It now says
+    "Colour", and that label names the swatch group.
+- **Why:** Apple Calendar and Google Calendar both name their colours for
+  screen readers, in every UI language.
+- **Tests:**
+  - `npm test`: 15/15 files pass. `test-control-state` has 7 new checks,
+    44/44. It fails if a palette colour is added without a name, or if two
+    colours share one.
+  - `npm run check`: 41/41 parse. 493 keys, all nine packs at 100% under
+    strict.
+  - **Not tried in a real browser or on a phone.**
+- **Rejected:**
+  - English-only names for the category swatches, copying the accents. It
+    would have left the English-in-French problem in place.
+  - The key name `cat.color`. `cat.*` means a starter category name in
+    this codebase, so I renamed it `set.catColor`.
+- **Found (backlog):** the suggested "Admin" category's colour
+  (`#8A7E70`) is not in the category palette. Editing that category shows
+  no swatch selected. The colour is kept on save, so nothing is lost.
+- **Permissions:** these needed approval, so none happened:
+  - `sed -i` for the import edits (I used Edit);
+  - redirecting `npm test` output to `/tmp` (I ran it without the
+    redirect).
+

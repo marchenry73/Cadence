@@ -4,7 +4,7 @@ import { S, save, remove, catById, categories, freeGaps, overlapsOn, protectedCl
 import { CATEGORY_COLORS } from './config.js';
 import { t, dateLabel, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, todayISO, addDays, clamp } from './util.js';
-import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked, switchRow, setSwitch, pickOne } from './ui.js';
+import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked, switchRow, setSwitch, pickOne, colorName } from './ui.js';
 import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete, blockKeepsImage } from './images.js';
 import { startTimer } from './timer.js';
 import { suggestTimes } from './suggest.js';
@@ -293,10 +293,10 @@ export function openCategorySheet(catId = null) {
     title: c ? t('common.edit') : t('set.addCategory'),
     body: `
       ${field(t('block.title'), `<input class="input" name="name" value="${esc(c?.name || '')}" autocomplete="off">`)}
-      <div class="field"><span class="field-label">${esc(t('set.accent'))}</span>
-        <div class="swatches" data-seg="color">
+      <div class="field"><span class="field-label" id="catColorLabel">${esc(t('set.catColor'))}</span>
+        <div class="swatches" data-seg="color" role="group" aria-labelledby="catColorLabel">
           ${palette.map(p => `<button type="button" class="swatch${p === draft.color ? ' on' : ''}" aria-pressed="${p === draft.color}"
-            style="background:${p}" data-act="catColor" data-value="${p}" aria-label="${p}"></button>`).join('')}
+            style="background:${p}" data-act="catColor" data-value="${p}" aria-label="${esc(colorName(p))}"></button>`).join('')}
         </div>
       </div>`,
     footer: `

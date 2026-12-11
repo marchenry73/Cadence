@@ -5,9 +5,17 @@
 import { S } from './state.js';
 import { t } from './i18n.js';
 import { esc, announce, moveFocus, focusKey, findByKey } from './util.js';
+import { COLOR_KEYS } from './config.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+// The spoken name of a swatch colour, in the user's language. Falls back to
+// the hex for a colour neither palette offers (one saved by an older build).
+export const colorName = hex => {
+  const k = COLOR_KEYS[String(hex || '').toUpperCase()];
+  return k ? t(k) : String(hex || '');
+};
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

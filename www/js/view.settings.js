@@ -3,7 +3,7 @@
 import { S, savePrefs, categories, save, remove } from './state.js';
 import { t, EN, LANGS, setLang, dayNames } from './i18n.js';
 import { esc } from './util.js';
-import { ACCENTS, ACCENT_NAMES } from './config.js';
+import { ACCENTS } from './config.js';
 import { signOut, deleteAccount, saveProfile, requestGoogleCalendarAccess } from './auth.js';
 import { openCategorySheet } from './sheets.js';
 import { submitTicket, myTickets, isAdmin, allTickets, setTicketStatus, ticketThread, replyToTicket } from './support.js';
@@ -13,7 +13,7 @@ import { googleConnected, syncGoogleCalendar, googleSyncBlockedReason, resetGoog
 import { downloadICS, pickICSFile, parseICS, importICSEvents } from './ics.js';
 import { TONES, toneLabel, playTone, requestNotifications, notificationsAllowed, canNotify, shadeEnabled, shadeSupported, setShade } from './notify.js';
 import { CONFIG } from './config.js';
-import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, guestBlocked, switchRow, pickOne } from './ui.js';
+import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, guestBlocked, switchRow, pickOne, colorName } from './ui.js';
 import { checkForUpdate } from './update.js';
 import { droppedWrites, ackDropped } from './net.js';
 
@@ -54,7 +54,7 @@ export default {
           ${['system', 'light', 'dark'].map(th => `<button class="seg-item${S.prefs.theme === th ? ' on' : ''}" aria-pressed="${S.prefs.theme === th}" data-act="prefSeg" data-name="theme" data-value="${th}">${esc(t('set.' + th))}</button>`).join('')}
         </div>
         <div class="row-label">${esc(t('set.accent'))}</div>
-        <div class="swatches" role="radiogroup" aria-label="${esc(t('set.accent'))}">${ACCENTS.map(c => `<button class="swatch${S.prefs.accent === c ? ' on' : ''}" style="background:${c}" data-act="prefColor" data-value="${c}" role="radio" aria-checked="${S.prefs.accent === c}" aria-label="${esc(ACCENT_NAMES[c] || c)}"></button>`).join('')}</div>
+        <div class="swatches" role="radiogroup" aria-label="${esc(t('set.accent'))}">${ACCENTS.map(c => `<button class="swatch${S.prefs.accent === c ? ' on' : ''}" style="background:${c}" data-act="prefColor" data-value="${c}" role="radio" aria-checked="${S.prefs.accent === c}" aria-label="${esc(colorName(c))}"></button>`).join('')}</div>
         <div class="row-label">${esc(t('set.density'))}</div>
         <div class="segmented">
           ${['comfortable', 'compact'].map(d => `<button class="seg-item${S.prefs.density === d ? ' on' : ''}" aria-pressed="${S.prefs.density === d}" data-act="prefSeg" data-name="density" data-value="${d}">${esc(t('set.' + d))}</button>`).join('')}

@@ -59,7 +59,9 @@
   its state (switches, segments, day strip, chips, swatches, milestones,
   checklist), the tabs' "current page" follows navigation, and ticking a
   task step no longer drops focus to `<body>`. Pass 26: the task sheet's
-  steps block is translated and labelled, and Enter adds a step.)
+  steps block is translated and labelled, and Enter adds a step. Pass 27:
+  colour swatches (category and accent) have translated spoken names, and
+  the category sheet's colour row is no longer labelled "Accent".)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Competitor Benchmark
@@ -361,10 +363,23 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   when it was added. Todoist and Things both allow edit-in-place, and
   reorder with a drag (or long-press on a phone). Low priority. If it is
   done, move buttons beat drag for keyboard and screen reader users.
-- [ ] **Category colour swatches are named by hex** (found in pass 25).
+- [x] **Category colour swatches are named by hex** (found in pass 25).
   `openCategorySheet()` labels each swatch `#E8604A`; a screen reader spells
   out the code. Settings' accent swatches use `ACCENT_NAMES`; the category
   palette needs names too (translated).
+  Fixed in pass 27, and widened: `ACCENT_NAMES` was English in every
+  language too. One map, `COLOR_KEYS` in `config.js`, gives all 11 colours
+  a `color.*` key (nine packs); `colorName()` in `ui.js` reads it for both
+  swatch sets. The category sheet's colour row said "Accent"; it is now
+  `set.catColor` ("Colour") and labels the swatch group. Test:
+  `tools/test-control-state.js` (44 checks; fails if a palette colour is
+  added without a name, or two colours share one).
+- [ ] **Suggested "Admin" category's colour is not in the palette** (found
+  in pass 27). Settings' suggestion list gives `cat.admin` `#8A7E70`, which
+  `CATEGORY_COLORS` does not offer. Editing that category shows no swatch
+  selected (its colour is kept on save, so nothing is lost). Either add a
+  neutral to the palette (with a `color.*` name) or pick a palette colour
+  for the suggestion. The latter changes nothing already saved.
 - [ ] **Goal ideas: a goal saved in a third language is offered again**
   (found in pass 23). Only the current language and English are compared. So
   an idea tapped in German shows as new again after switching to French or
