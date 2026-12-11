@@ -61,7 +61,9 @@
   task step no longer drops focus to `<body>`. Pass 26: the task sheet's
   steps block is translated and labelled, and Enter adds a step. Pass 27:
   colour swatches (category and accent) have translated spoken names, and
-  the category sheet's colour row is no longer labelled "Accent".)
+  the category sheet's colour row is no longer labelled "Accent". Pass 28:
+  the suggested "Admin" colour is now a palette swatch, "Stone", so an Admin
+  category opens with its colour picked.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Competitor Benchmark
@@ -374,12 +376,22 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   `set.catColor` ("Colour") and labels the swatch group. Test:
   `tools/test-control-state.js` (44 checks; fails if a palette colour is
   added without a name, or two colours share one).
-- [ ] **Suggested "Admin" category's colour is not in the palette** (found
+- [x] **Suggested "Admin" category's colour is not in the palette** (found
   in pass 27). Settings' suggestion list gives `cat.admin` `#8A7E70`, which
   `CATEGORY_COLORS` does not offer. Editing that category shows no swatch
   selected (its colour is kept on save, so nothing is lost). Either add a
   neutral to the palette (with a `color.*` name) or pick a palette colour
   for the suggestion. The latter changes nothing already saved.
+  Fixed in pass 28 the first way, because that also fixes Admin categories
+  already saved: `#8A7E70` is a ninth swatch, "Stone" (`color.stone`, all
+  nine packs), appended so onboarding's index picks are unchanged. Test:
+  `tools/test-control-state.js` (47 checks; fails if a suggested colour
+  leaves the palette).
+- [ ] **The category sheet matches a saved colour case-sensitively** (found
+  in pass 28). `p === draft.color` in `openCategorySheet()`. Every write
+  path stores the palette's upper-case hex, so nothing hits this today. A
+  colour imported or written in lower case would open with no swatch
+  picked. Compare upper-cased, the way `colorName()` does.
 - [ ] **Goal ideas: a goal saved in a third language is offered again**
   (found in pass 23). Only the current language and English are compared. So
   an idea tapped in German shows as new again after switching to French or

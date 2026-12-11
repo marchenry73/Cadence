@@ -222,6 +222,18 @@ function group(n, role = null) {
     /id="catColorLabel">\$\{esc\(t\('set\.catColor'\)\)\}[\s\S]{0,120}role="group" aria-labelledby="catColorLabel"/.test(sheets));
   check('swatches: Settings accents use colorName()',
     /data-act="prefColor"[^>]*aria-label="\$\{esc\(colorName\(c\)\)\}"/.test(read('view.settings.js')));
+  // Pass 28: suggested "Admin" was #8A7E70, which the category sheet did not
+  // offer, so editing it showed no swatch selected. Every suggested or
+  // starter colour must be one the sheet can show as picked.
+  const settingsSrc = read('view.settings.js');
+  const suggested = settingsSrc.slice(settingsSrc.indexOf('const SUGGESTED_CATS'), settingsSrc.indexOf('function suggestedCats'));
+  const suggestedHex = suggested.match(/#[0-9A-Fa-f]{6}/g) || [];
+  const offPalette = suggestedHex.filter(h => !CATEGORY_COLORS.includes(h));
+  check('swatches: every suggested category colour is in the palette',
+    suggestedHex.length === 8 && !offPalette.length, offPalette.join(', ') || `${suggestedHex.length} found`);
+  check('swatches: onboarding starter colours still index the original palette',
+    CATEGORY_COLORS.slice(0, 8).join() === '#E8604A,#3E8E7E,#8670B3,#4F86C6,#C97A3A,#C15B7C,#8FA84E,#B54A42');
+  check('swatches: the neutral is named "Stone"', colorName('#8A7E70') === 'Stone');
 
   const app = read('app.js');
   check('tabs: aria-current is updated with the highlight',

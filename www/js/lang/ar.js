@@ -241,7 +241,7 @@ export default {
   'set.catColor':'اللون',
   'color.coral': 'مرجاني', 'color.amber': 'كهرماني', 'color.plum': 'برقوقي', 'color.moss': 'طحلبي',
   'color.brick': 'قرميدي', 'color.teal': 'أزرق مخضر', 'color.violet': 'بنفسجي', 'color.blue': 'أزرق',
-  'color.rose': 'وردي', 'color.olive': 'زيتوني', 'color.rust': 'صدئي',
+  'color.rose': 'وردي', 'color.olive': 'زيتوني', 'color.rust': 'صدئي', 'color.stone': 'حجري',
   'task.markDone': 'وضع علامة كمنجزة', 'task.markNotDone': 'إزالة علامة الإنجاز',
   'block.repeats': 'التكرار', 'block.repeatsHint': 'اختر أيامًا لتجعل هذه الفترة روتينًا',
   'cal.prevMonth': 'الشهر السابق', 'cal.nextMonth': 'الشهر التالي',

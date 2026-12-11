@@ -243,7 +243,7 @@ export default {
   'set.catColor':'रंग',
   'color.coral': 'मूंगा', 'color.amber': 'अंबर', 'color.plum': 'बेर', 'color.moss': 'काई',
   'color.brick': 'ईंट', 'color.teal': 'हरा-नीला', 'color.violet': 'बैंगनी', 'color.blue': 'नीला',
-  'color.rose': 'गुलाबी', 'color.olive': 'जैतूनी', 'color.rust': 'जंग',
+  'color.rose': 'गुलाबी', 'color.olive': 'जैतूनी', 'color.rust': 'जंग', 'color.stone': 'पत्थर',
   'task.markDone': 'पूरा चिह्नित करें', 'task.markNotDone': 'अधूरा चिह्नित करें',
   'block.repeats': 'दोहराएँ', 'block.repeatsHint': 'इसे नियमित बनाने के लिए दिन चुनें',
   'cal.prevMonth': 'पिछला महीना', 'cal.nextMonth': 'अगला महीना',

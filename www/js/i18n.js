@@ -93,7 +93,7 @@ export const EN = {
   'set.catColor': 'Colour',
   'color.coral': 'Coral', 'color.amber': 'Amber', 'color.plum': 'Plum', 'color.moss': 'Moss',
   'color.brick': 'Brick', 'color.teal': 'Teal', 'color.violet': 'Violet', 'color.blue': 'Blue',
-  'color.rose': 'Rose', 'color.olive': 'Olive', 'color.rust': 'Rust',
+  'color.rose': 'Rose', 'color.olive': 'Olive', 'color.rust': 'Rust', 'color.stone': 'Stone',
   'task.markDone': 'Mark done', 'task.markNotDone': 'Mark not done',
   'block.repeats': 'Repeats', 'block.repeatsHint': 'Pick days to make this a routine',
   'cal.prevMonth': 'Previous month', 'cal.nextMonth': 'Next month',

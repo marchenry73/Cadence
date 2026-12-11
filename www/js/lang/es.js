@@ -241,7 +241,7 @@ export default {
   'set.catColor':'Color',
   'color.coral': 'Coral', 'color.amber': 'Ámbar', 'color.plum': 'Ciruela', 'color.moss': 'Musgo',
   'color.brick': 'Ladrillo', 'color.teal': 'Verde azulado', 'color.violet': 'Violeta', 'color.blue': 'Azul',
-  'color.rose': 'Rosa', 'color.olive': 'Oliva', 'color.rust': 'Óxido',
+  'color.rose': 'Rosa', 'color.olive': 'Oliva', 'color.rust': 'Óxido', 'color.stone': 'Piedra',
   'task.markDone': 'Marcar como hecha', 'task.markNotDone': 'Marcar como no hecha',
   'block.repeats': 'Se repite', 'block.repeatsHint': 'Elige días para convertirlo en rutina',
   'cal.prevMonth': 'Mes anterior', 'cal.nextMonth': 'Mes siguiente',

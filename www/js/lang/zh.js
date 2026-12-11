@@ -241,7 +241,7 @@ export default {
   'set.catColor':'颜色',
   'color.coral': '珊瑚色', 'color.amber': '琥珀色', 'color.plum': '梅子色', 'color.moss': '苔藓绿',
   'color.brick': '砖红色', 'color.teal': '青绿色', 'color.violet': '紫罗兰色', 'color.blue': '蓝色',
-  'color.rose': '玫瑰色', 'color.olive': '橄榄色', 'color.rust': '铁锈色',
+  'color.rose': '玫瑰色', 'color.olive': '橄榄色', 'color.rust': '铁锈色', 'color.stone': '岩灰色',
   'task.markDone': '标为完成', 'task.markNotDone': '标为未完成',
   'block.repeats': '重复', 'block.repeatsHint': '选择日期，让它成为例行时段',
   'cal.prevMonth': '上个月', 'cal.nextMonth': '下个月',

@@ -120,3 +120,56 @@ colour neither palette offers. It matches case-insensitively.
   category palette does not offer. Editing it shows no swatch selected.
   Its colour is kept on save. Sent to the backlog.
 - Not run: a real browser or phone.
+
+## 2026-12-11 · Pass 28: the suggested "Admin" colour is now a palette colour
+
+### 1. Proposal & competitor benchmark
+Settings suggests an "Admin" category coloured `#8A7E70`, a warm grey. The
+category sheet offers eight colours and that is not one of them. Editing an
+Admin category opens with no swatch picked, so it looks as if the category
+has no colour, and a screen reader hears eight unpressed swatches.
+Proposal: add `#8A7E70` to the palette as a ninth swatch called "Stone"
+(`color.stone`, all nine packs). Then every suggested category's colour is
+one the sheet can show as picked.
+Benchmark: Google Calendar's event and calendar palettes include a neutral
+("Graphite"), and Apple Calendar offers "Brown". Both give admin-type entries
+a colour that stays out of the way.
+
+### 2. Devil's advocate
+- *A simpler option:* give the Admin suggestion a palette colour instead.
+  Rust (`#B54A42`) is the only one no other suggestion uses, but it sits
+  next to Coral, which Deep work uses, so the two would be hard to tell
+  apart in the week view. It would also do nothing for categories already
+  saved as `#8A7E70`. Those would still open with no swatch picked.
+- *Clutter:* one more swatch, nine instead of eight. At 360px the 44px
+  swatches already wrap onto two rows, and that stays true. On desktop the
+  30px swatches fit one row.
+- *Dark mode:* this colour has been in use since the suggestion was added,
+  on both themes. Nothing new is drawn on a background.
+- *ES/FR length:* "Piedra" and "Gris pierre" are spoken names only. Plain
+  "Pierre" was rejected because it reads as a man's name.
+- *Index-based callers:* onboarding picks starter colours by index
+  (`CATEGORY_COLORS[0]`, `[3]`…). Appending keeps those indices, and a
+  test now pins the first eight.
+- *Tests/ids/sync:* the stored value is still a hex. `data-act`,
+  `data-value` and the schema are unchanged. No migration.
+
+### 3. Refined solution
+Kept. The colour is appended, not inserted. The French name is "Gris
+pierre".
+
+### 4. Implement
+- `www/js/config.js`: `#8A7E70` added to `CATEGORY_COLORS` and `COLOR_KEYS`.
+- `www/js/i18n.js` and all nine packs: `color.stone`.
+- `tools/test-control-state.js`: 3 checks. Every colour in `SUGGESTED_CATS`
+  is in the palette. The first eight are unchanged. The neutral is named.
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 15/15 files pass (`test-control-state` 47/47).
+- `npm run check`: 41/41 parse. 494 keys, all nine packs at 100% under strict.
+- Re-read the diff. The existing "no two colours share a name" check covers
+  Stone too.
+- Edge cases: a category saved in lower case (`#8a7e70`) would still show
+  no swatch picked, because the sheet compares exactly. Every write path
+  stores the palette's upper-case value, so I left it.
+- Not run: a real browser or phone.

@@ -1642,3 +1642,31 @@ audited the whole app for the same gap.
   - redirecting `npm test` output to `/tmp` (I ran it without the
     redirect).
 
+## Pass 28 (2026-12-11): the suggested "Admin" colour is in the palette
+
+- **What changed:**
+  - Settings suggests an "Admin" category in a warm grey (`#8A7E70`), but the
+    category sheet did not offer that colour. Editing an Admin category
+    opened with no colour picked.
+  - That grey is now a ninth swatch, "Stone", with its name translated in
+    all nine languages. Existing Admin categories now open with it picked.
+- **Why:** Google Calendar (Graphite) and Apple Calendar (Brown) both offer
+  a neutral for admin-type entries. Fixing the palette also fixes Admin
+  categories people have already saved, which changing the suggestion
+  would not.
+- **Tests:**
+  - `npm test`: 15/15 files pass. `test-control-state` has 3 new checks,
+    47/47.
+  - `npm run check`: 41/41 parse. 494 keys, all nine packs at 100% under
+    strict.
+  - **Not tried in a real browser or on a phone.**
+- **Rejected:**
+  - Recolouring the Admin suggestion to Rust. It is too close to Deep
+    work's Coral, and it would leave saved Admin categories unmatched.
+  - "Pierre" as the French name. It reads as a man's name, so it is
+    "Gris pierre".
+- **Permissions:** these needed approval, so none happened:
+  - a `node -e` script to insert the key into the ten packs (I used Edit);
+  - a heredoc append to the log files, and a chained command that logged
+    test output to files (I used Edit, and ran each command on its own).
+

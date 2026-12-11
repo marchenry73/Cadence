@@ -16,9 +16,11 @@ export const CONFIG = {
 
 // Chosen to read clearly on both dawn (paper) and dusk (deep plum)
 // surfaces, since a category keeps one color across both themes.
+// Stone (last) is the one neutral, for admin-type categories; Settings'
+// suggested "Admin" uses it. Append new colours: onboarding picks by index.
 export const CATEGORY_COLORS = [
   '#E8604A', '#3E8E7E', '#8670B3', '#4F86C6',
-  '#C97A3A', '#C15B7C', '#8FA84E', '#B54A42'
+  '#C97A3A', '#C15B7C', '#8FA84E', '#B54A42', '#8A7E70'
 ];
 
 // Daybreak's accent family: coral by default, warmed toward its
@@ -33,5 +35,6 @@ export const COLOR_KEYS = {
   '#E8604A': 'color.coral', '#C97A3A': 'color.amber', '#6E5A8C': 'color.plum',
   '#5E8563': 'color.moss', '#B0473F': 'color.brick',
   '#3E8E7E': 'color.teal', '#8670B3': 'color.violet', '#4F86C6': 'color.blue',
-  '#C15B7C': 'color.rose', '#8FA84E': 'color.olive', '#B54A42': 'color.rust'
+  '#C15B7C': 'color.rose', '#8FA84E': 'color.olive', '#B54A42': 'color.rust',
+  '#8A7E70': 'color.stone'
 };

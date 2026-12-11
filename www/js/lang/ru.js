@@ -241,7 +241,7 @@ export default {
   'set.catColor':'Цвет',
   'color.coral': 'Коралловый', 'color.amber': 'Янтарный', 'color.plum': 'Сливовый', 'color.moss': 'Моховой',
   'color.brick': 'Кирпичный', 'color.teal': 'Бирюзовый', 'color.violet': 'Фиолетовый', 'color.blue': 'Синий',
-  'color.rose': 'Розовый', 'color.olive': 'Оливковый', 'color.rust': 'Ржавый',
+  'color.rose': 'Розовый', 'color.olive': 'Оливковый', 'color.rust': 'Ржавый', 'color.stone': 'Каменный',
   'task.markDone': 'Отметить выполненной', 'task.markNotDone': 'Снять отметку',
   'block.repeats': 'Повтор', 'block.repeatsHint': 'Выберите дни, чтобы сделать блок рутиной',
   'cal.prevMonth': 'Предыдущий месяц', 'cal.nextMonth': 'Следующий месяц',
