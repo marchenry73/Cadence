@@ -12,6 +12,14 @@ import { playCue } from './notify.js';
 import { streakNow } from './gamify.js';
 import { packOverlaps, laneStyle, revealMinute, openingMinute, capDensity, overflowW, typeScale, GAP_PX, offHoursBand, inFocusMin, placeInGrid } from './layout.js';
 
+// A glyph that marks a block (lock = protected, ↻ = routine). The block is a
+// button whose spoken name comes from its content, so a bare glyph was read
+// as "locked, clockwise open circle arrow". role="img" with a translated
+// label makes it say "Protected" / "Routine"; title is the same word for a
+// mouse hover. Pass 30.
+const flag = (cls, key, glyph) =>
+  `<span class="${cls}" role="img" aria-label="${esc(t(key))}" title="${esc(t(key))}">${glyph}</span>`;
+
 const pxPerHour = () => S.prefs.density === 'compact' ? 52 : 68;
 
 // The waking window. Free time only means anything inside it: a night
@@ -238,8 +246,8 @@ function spine() {
         ${h > 46 * scale ? `<span class="block-time">${esc(fmtRange(o.start, o.end, S.prefs.clock24))}</span>` : ''}
       </span>
       ${o.image_path ? `<img class="block-img" data-img="${esc(o.image_path)}" alt="">` : ''}
-      ${o.protected ? '<span class="protect-flag" title="Protected">\u{1F512}</span>' : ''}
-      ${o.kind === 'routine' ? '<span class="block-flag" title="Routine">\u21bb</span>' : ''}
+      ${o.protected ? flag('protect-flag', 'block.protected', '\u{1F512}') : ''}
+      ${o.kind === 'routine' ? flag('block-flag', 'block.routine', '\u21bb') : ''}
     </button>`;
   }).join('');
 

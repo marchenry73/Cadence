@@ -65,7 +65,9 @@
   the suggested "Admin" colour is now a palette swatch, "Stone", so an Admin
   category opens with its colour picked. Pass 29 (audit): passes 26–28
   re-checked with no regression; "Find me a time" reasons and its "Best"
-  badge were English in every language and are now translated.)
+  badge were English in every language and are now translated. Pass 30:
+  Today's lock and ↻ flags on blocks speak "Protected" / "Routine" in the
+  chosen language instead of glyph names and English tooltips.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Competitor Benchmark
@@ -394,12 +396,18 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   hardcoded the "Best" badge. Fixed in pass 29: `sug.best` and `sug.why*`
   in all nine packs. Test: `tools/test-i18n-strings.js` calls
   `suggestTimes()` in Spanish and French and checks the reasons.
-- [ ] **Today's block flags are English tooltips and spoken as glyphs**
+- [x] **Today's block flags are English tooltips and spoken as glyphs**
   (found in pass 29). `view.today.js` ~241–242: `title="Protected"` 🔒 and
   `title="Routine"` ↻ inside the block button, so the button's spoken name
-  ends "locked, clockwise open circle arrow". Give each `role="img"` and a
-  translated `aria-label`/`title` (`block.routine` exists; add
-  `block.protected`).
+  ends "locked, clockwise open circle arrow". Fixed in pass 30: one
+  `flag()` helper draws both as `role="img"` with a translated
+  `aria-label` and `title` (`block.routine`, new `block.protected` in all
+  nine packs). Test: `tools/test-i18n-strings.js` (8 checks).
+- [ ] **The protected-time clash toast is English** (found in pass 30).
+  `sheets.js` ~537: `` toast(`🔒 ${clash.title} is protected ${fmtRange(…)}`) ``
+  is the message shown when a save is refused because it would overlap
+  protected time — the moment the feature explains itself. Needs a
+  `block.clashProtected` key with `{title}` and `{time}` slots.
 - [ ] **`check-i18n` misses English inside single-quoted HTML, `title=`
   attributes and `return` values** (found in pass 29). This is how the
   suggestion strings and the block flags slipped through. Widen the scan

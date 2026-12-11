@@ -271,3 +271,74 @@ caller reads is unchanged.
    like "Cadence", the English-only quick-add examples). *For:* this is the
    fourth pass to find strings by hand. An allow-list keeps it honest.
    **Survives**, after item 1 so it has fewer known hits to allow.
+
+## Pass 30 — Today's block flags: glyph names and English tooltips
+
+(Housekeeping first: pass 29 was complete but uncommitted when the last
+session ended. Re-ran `npm test` and `npm run check` on it unchanged — both
+green — and committed it as `d3ece88`.)
+
+### 1. Proposal & competitor benchmark
+Each Today block is a `<button>` whose accessible name is its content. A
+protected block ends with `<span title="Protected">🔒</span>`, a routine
+with `<span title="Routine">↻</span>`. So a screen reader announces "Gym,
+6:00–7:00, locked, clockwise open circle arrow", and the hover tooltip is
+English in every language.
+Proposal: one `flag(cls, key, glyph)` helper rendering
+`role="img" aria-label=t(key) title=t(key)`; reuse `block.routine`, add
+`block.protected` to all ten packs.
+Benchmark: Google Calendar and Fantastical announce recurring events as
+"repeats" / "recurring" in the UI language rather than reading an icon;
+Apple's guidance is that decorative symbols with meaning get a text label.
+Nobody leaves glyph names in an event's spoken name.
+
+### 2. Devil's advocate
+- *Just `aria-hidden` the glyphs.* Two attributes, no keys. But
+  "protected" is real state — it is why a drag or overlapping save gets
+  refused — and "routine" tells you editing may affect a series. Hiding it
+  takes information away from exactly the users who cannot see the lock.
+- *Clutter / length:* the label is never drawn; only the hover tooltip
+  shows it. Visual layout, dark mode and 360px are byte-for-byte the same
+  (same classes, same glyph, no CSS change). ES/FR words ("Protegido",
+  "Protégé") are one word, and spoken length does not matter at 360px.
+- *Does `role="img"` inside a button work?* Yes: name-from-content takes an
+  `img`'s `aria-label`, and children of `role="img"` are presentational, so
+  the glyph itself is no longer read.
+- *Ids, data-act, sync, tests:* no ids or actions change; the classes the
+  CSS uses (`protect-flag`, `block-flag`) are kept; nothing stored.
+- *Stale language:* Today re-renders on language change like every other
+  string in the spine.
+
+### 3. Refined solution
+Kept as proposed. The helper is local to `view.today.js` (the only place
+the flags are drawn; Week has none).
+
+### 4. Implement
+- `www/js/view.today.js`: `flag()` helper; both call sites use it.
+- `www/js/i18n.js` + nine packs: `block.protected`.
+- `tools/test-i18n-strings.js`: 8 checks — no hardcoded English titles,
+  the helper is `role="img"` with `aria-label=t(key)`, each call site uses
+  the right key, and `block.protected` is translated in ES/FR and reads
+  "Protected" in English.
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 15/15 files pass; the first new check fails on the old code.
+- `npm run check`: 41/41 parse, 503 keys, nine packs at 100% under strict.
+- Re-read the diff: label is escaped (`esc(t(key))`), glyphs unchanged,
+  classes unchanged. A block that is both protected and a routine gets
+  both labels, in DOM order, as before.
+- Long/odd input: no user text goes into the flag. Arabic: label inherits
+  `dir`; the CSS already uses `inset-inline-*`.
+- Not run: a real screen reader, browser or phone. Inline `node -e` and
+  single-file `node tools/…` runs needed approval, so I used Edit and
+  `npm test`.
+
+### New ideas debated
+1. **The protected-clash toast is English** (`sheets.js` ~537,
+   `` `🔒 ${clash.title} is protected ${range}` ``). It is the line that
+   explains why a save was refused. *Against:* a toast, briefly seen.
+   *For:* it is the feature's only explanation at the moment it bites.
+   **Survives** — added to the backlog.
+2. **Show "Protected" as visible text on tall blocks.** *Against:* the lock
+   is understood, and words would crowd the title on 360px in French.
+   **Killed.**

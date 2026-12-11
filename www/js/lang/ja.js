@@ -173,6 +173,7 @@ export default {
   'cat.errands': '用事', 'cat.rest': '休息',
   'block.goal': 'どの目標のため？', 'block.goalHint': '時間は週の振り返りに反映されます',
   'block.protect': 'この時間を確保する', 'block.protectHint': 'ほかの予定を重ねて入れられなくなります',
+  'block.protected': '確保済み',
   'task.noSlotToday': '今日は十分な長さの空き時間がありません',
   'goal.emptyBody': '目標があれば、ばらばらの毎日に方向が生まれます。まず1つ——またはアイデアを借りましょう。',
   'goal.showIdeas': 'アイデアを見る',

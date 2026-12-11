@@ -173,6 +173,7 @@ export default {
   'cat.errands': 'مشاوير', 'cat.rest': 'راحة',
   'block.goal': 'أي هدف يخدم؟', 'block.goalHint': 'تظهر الساعات في مراجعتك الأسبوعية',
   'block.protect': 'احمِ هذا الوقت', 'block.protectHint': 'لا يمكن حجز أي شيء آخر فوقه',
+  'block.protected': 'محمي',
   'task.noSlotToday': 'لا توجد فترة فارغة طويلة بما يكفي اليوم',
   'goal.emptyBody': 'الأهداف تحوّل الأيام المتفرقة إلى اتجاه. ابدأ بواحد — أو استعر فكرة.',
   'goal.showIdeas': 'اعرض عليّ أفكاراً',

@@ -296,6 +296,27 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
       enPicks.map(p => p.why).join(' | '));
   }
 
+  // --- Today's block flags (pass 30) ---
+  // The lock and ↻ glyphs sit inside the block <button>, whose spoken name
+  // is its content. Bare glyphs read as "locked, clockwise open circle
+  // arrow", and their tooltips were English.
+  const today_ = read('view.today.js');
+  check('block flags: no hardcoded English title', !/title="(Protected|Routine)"/.test(today_));
+  const flagDef = today_.match(/const flag = \([^)]*\) =>\s*`([^`]*)`/);
+  check('block flags: one helper draws both', !!flagDef);
+  check('block flags: helper is an image with a translated label',
+    !!flagDef && /role="img"/.test(flagDef[1]) && /aria-label="\$\{esc\(t\(key\)\)\}"/.test(flagDef[1]),
+    flagDef ? flagDef[1] : '');
+  check('block flags: lock uses block.protected', /flag\('protect-flag', 'block\.protected'/.test(today_));
+  check('block flags: routine uses block.routine', /flag\('block-flag', 'block\.routine'/.test(today_));
+  for (const code of ['es', 'fr']) {
+    await setLang(code);
+    check(`${code}: block.protected is translated`, t('block.protected') !== EN['block.protected'] && t('block.protected') !== 'block.protected',
+      t('block.protected'));
+  }
+  await setLang('en');
+  check('en: block.protected reads "Protected"', t('block.protected') === 'Protected');
+
   console.log(failed ? `\n${failed} check(s) failed.` : '\nAll checks passed.');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -306,6 +306,7 @@ export const EN = {
 
   'block.goal': 'Serves which goal?', 'block.goalHint': 'Hours land in your weekly review',
   'block.protect': 'Protect this time', 'block.protectHint': 'Nothing else can be booked over it',
+  'block.protected': 'Protected',
   'task.noSlotToday': 'No free slot long enough today',
   'goal.emptyBody': 'Goals turn scattered days into a direction. Start with one — or borrow an idea.',
   'goal.showIdeas': 'Show me ideas',

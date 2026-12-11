@@ -173,6 +173,7 @@ export default {
   'cat.errands': 'Recados', 'cat.rest': 'Descanso',
   'block.goal': '¿A qué objetivo sirve?', 'block.goalHint': 'Las horas aparecen en tu revisión semanal',
   'block.protect': 'Proteger este tiempo', 'block.protectHint': 'No se podrá reservar nada encima',
+  'block.protected': 'Protegido',
   'task.noSlotToday': 'Hoy no hay un hueco libre lo bastante largo',
   'goal.emptyBody': 'Los objetivos convierten días dispersos en una dirección. Empieza con uno — o toma prestada una idea.',
   'goal.showIdeas': 'Muéstrame ideas',

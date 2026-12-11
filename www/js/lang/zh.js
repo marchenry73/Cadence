@@ -173,6 +173,7 @@ export default {
   'cat.errands': '杂事', 'cat.rest': '休息',
   'block.goal': '服务于哪个目标？', 'block.goalHint': '时长会计入每周回顾',
   'block.protect': '保护这段时间', 'block.protectHint': '其他安排不能占用这段时间',
+  'block.protected': '受保护',
   'task.noSlotToday': '今天没有足够长的空闲时段',
   'goal.emptyBody': '目标能把零散的日子变成一个方向。先定一个——或者借用一个灵感。',
   'goal.showIdeas': '给我一些灵感',

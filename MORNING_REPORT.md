@@ -1696,4 +1696,29 @@ audited the whole app for the same gap.
   English tooltips and are read aloud as "locked, clockwise open circle
   arrow" (next up). The translation checker should catch this kind of
   string so it stops being found by hand.
+- **Note:** pass 29 was finished but not committed when the previous session
+  ended. This session re-ran `npm test` (15/15) and `npm run check` (41/41,
+  100% strict) on it unchanged and committed it as `d3ece88`.
+
+### Pass 30 — Today's block icons now speak in your language
+- **What changed:** a protected block shows a lock and a routine shows ↻.
+  A screen reader read them as "locked, clockwise open circle arrow" as
+  part of the block's name, and the hover tooltips said "Protected" and
+  "Routine" in English. Both now say "Protected" / "Routine" in the chosen
+  language (Spanish "Protegido", French "Protégé"…), aloud and on hover.
+  Nothing looks different.
+- **Why:** every block on Today is read out this way, so the noise was on
+  the app's most-used screen.
+- **Tests:** `npm test` 15/15 files (8 new checks in
+  `tools/test-i18n-strings.js`; the first fails on the old code).
+  `npm run check`: 41/41 parse, 503 keys, nine packs at 100%.
+  **Not tried with a real screen reader, browser or phone.**
+- **Rejected:** hiding the icons from screen readers (`aria-hidden`).
+  Simpler, but "protected" is real information — it is why a drag gets
+  refused — so a blind user should hear it too.
+- **Commands not permitted:** inline `node -e` scripts and running a single
+  test file with `node tools/…` asked for approval, so I used Edit and
+  `npm test` instead.
+- **Added to the backlog:** the toast shown when a save is refused because
+  it overlaps protected time is still English.
 
