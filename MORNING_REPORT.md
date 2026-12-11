@@ -1670,3 +1670,30 @@ audited the whole app for the same gap.
   - a heredoc append to the log files, and a chained command that logged
     test output to files (I used Edit, and ran each command on its own).
 
+### Pass 29 — audit: "Find me a time" spoke English in every language
+- **Audit:** re-ran everything and re-read tonight's three commits (task
+  steps, colour names, Stone). Tests and the strict translation check
+  passed before any change, and I found no regression in them.
+- **What changed:** the task sheet's "Find me a time" list gives each slot a
+  reason ("inside your focus hours"…) and marks the first "Best". All of
+  that was English whatever language was chosen. It is now translated in
+  all nine languages.
+- **Why:** it was the most serious problem the audit found. A whole feature
+  was untranslated, and the reason line is the part meant to make people
+  trust a suggestion.
+- **Tests:**
+  - `npm test`: 15/15 files pass. A new test asks for suggestions in
+    Spanish and French, the way the app does, and checks every reason
+    comes back in that language. It fails on the old code.
+  - `npm run check`: 41/41 parse. 502 keys, nine packs at 100% under strict.
+  - **Not tried in a real browser or on a phone.**
+- **Rejected:**
+  - Dropping the reason line instead of translating it. It is the point of
+    the feature.
+  - Translating the admin-only support ticket screen. Only the admin sees
+    it, in English.
+- **Added to the backlog:** Today's lock and repeat icons on blocks have
+  English tooltips and are read aloud as "locked, clockwise open circle
+  arrow" (next up). The translation checker should catch this kind of
+  string so it stops being found by hand.
+

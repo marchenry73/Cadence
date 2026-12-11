@@ -63,7 +63,9 @@
   colour swatches (category and accent) have translated spoken names, and
   the category sheet's colour row is no longer labelled "Accent". Pass 28:
   the suggested "Admin" colour is now a palette swatch, "Stone", so an Admin
-  category opens with its colour picked.)
+  category opens with its colour picked. Pass 29 (audit): passes 26–28
+  re-checked with no regression; "Find me a time" reasons and its "Best"
+  badge were English in every language and are now translated.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Competitor Benchmark
@@ -387,6 +389,27 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   nine packs), appended so onboarding's index picks are unchanged. Test:
   `tools/test-control-state.js` (47 checks; fails if a suggested colour
   leaves the palette).
+- [x] **"Find me a time" was English in every language** (found in pass 29).
+  `explain()` in `suggest.js` returned seven English reasons and `sheets.js`
+  hardcoded the "Best" badge. Fixed in pass 29: `sug.best` and `sug.why*`
+  in all nine packs. Test: `tools/test-i18n-strings.js` calls
+  `suggestTimes()` in Spanish and French and checks the reasons.
+- [ ] **Today's block flags are English tooltips and spoken as glyphs**
+  (found in pass 29). `view.today.js` ~241–242: `title="Protected"` 🔒 and
+  `title="Routine"` ↻ inside the block button, so the button's spoken name
+  ends "locked, clockwise open circle arrow". Give each `role="img"` and a
+  translated `aria-label`/`title` (`block.routine` exists; add
+  `block.protected`).
+- [ ] **`check-i18n` misses English inside single-quoted HTML, `title=`
+  attributes and `return` values** (found in pass 29). This is how the
+  suggestion strings and the block flags slipped through. Widen the scan
+  with an allow-list (brand "Cadence", the English-only quick-add examples
+  in `view.today.js`, admin-only ticket labels).
+- [ ] **Settings' accent row is a `radiogroup` with no arrow keys** (found
+  in pass 29). Each radio is tabbable and arrows do nothing, unlike a
+  native radio group. The category sheet's colour row uses `aria-pressed`
+  buttons instead. Pick one pattern; `aria-pressed` buttons need no key
+  handling. Low priority.
 - [ ] **The category sheet matches a saved colour case-sensitively** (found
   in pass 28). `p === draft.color` in `openCategorySheet()`. Every write
   path stores the palette's upper-case hex, so nothing hits this today. A

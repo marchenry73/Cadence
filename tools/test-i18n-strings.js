@@ -262,8 +262,39 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['view.today.js', '))} left<'], ['view.goals.js', '))))} this week<'],
     // Pass 26: the task sheet's checklist.
     ['sheets.js', '>Steps<'], ['sheets.js', 'placeholder="Add a step"'],
+    // Pass 29: "Find me a time" - the badge and every reason line.
+    ['sheets.js', '>Best<'], ['suggest.js', "'inside your focus hours'"],
+    ['suggest.js', "'your next real opening'"], ['suggest.js', "before it’s due'"],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));
+
+  // --- pass 29: suggestions explain themselves in the user's language ---
+  // Called the way sheets.js calls it, after setLang, and the answer read
+  // back: a source scan alone cannot tell a translated reason from a key.
+  let suggest = null;
+  try {
+    suggest = await import(pathToFileURL(path.join(JS, 'suggest.js')).href);
+  } catch (e) {
+    check('suggest.js imports off-device', false, e.message);
+  }
+  if (suggest) {
+    const WHY = ['sug.whyDue', 'sug.whyFocus', 'sug.whyDaypart', 'sug.whyRoom', 'sug.whySoon', 'sug.whyMostlyFocus', 'sug.whyNext'];
+    const tomorrow = util.addDays(today, 1);
+    for (const code of ['es', 'fr']) {
+      await setLang(code);
+      const picks = suggest.suggestTimes({ title: 'Informe', estMin: 30, dueDate: tomorrow, categoryId: null });
+      const allowed = WHY.map(k => t(k));
+      check(`${code}: suggestions come back for an empty calendar`, picks.length > 0, String(picks.length));
+      check(`${code}: every reason is the pack's text, not English or a key`,
+        picks.length > 0 && picks.every(p => allowed.includes(p.why) && !WHY.some(k => EN[k] === p.why)),
+        picks.map(p => p.why).join(' | '));
+      check(`${code}: the "Best" badge is translated`, t('sug.best') !== EN['sug.best'] && t('sug.best') !== 'sug.best');
+    }
+    await setLang('en');
+    const enPicks = suggest.suggestTimes({ title: 'Report', estMin: 30, dueDate: null, categoryId: null });
+    check('en: reasons still read as before', enPicks.length > 0 && enPicks.every(p => WHY.some(k => EN[k] === p.why)),
+      enPicks.map(p => p.why).join(' | '));
+  }
 
   console.log(failed ? `\n${failed} check(s) failed.` : '\nAll checks passed.');
   process.exit(failed ? 1 : 0);

@@ -9,6 +9,7 @@
 // decides what to do with them.
 import { S, freeGaps, protectedClash } from './state.js';
 import { todayISO, addDays, minutesNow, fromISO, snap } from './util.js';
+import { t } from './i18n.js';
 
 const DEFAULT_HORIZON = 7;
 
@@ -162,12 +163,14 @@ export function suggestTimes({
 
 // The single most compelling true reason this slot won, so the suggestion
 // can justify itself instead of being a black box.
+// Translated: this line is shown under every suggestion, and was English in
+// every language until pass 29.
 function explain(parts, day, dueDate) {
-  if (dueDate && day <= dueDate && parts.soon >= 1) return 'comfortably before it’s due';
-  if (parts.focus >= 0.99) return 'inside your focus hours';
-  if (parts.daypart >= 0.95) return 'good time of day for this';
-  if (parts.elbow >= 0.8) return 'plenty of room around it';
-  if (parts.soon >= 0.8) return 'soonest sensible slot';
-  if (parts.focus > 0.5) return 'mostly inside your focus hours';
-  return 'your next real opening';
+  if (dueDate && day <= dueDate && parts.soon >= 1) return t('sug.whyDue');
+  if (parts.focus >= 0.99) return t('sug.whyFocus');
+  if (parts.daypart >= 0.95) return t('sug.whyDaypart');
+  if (parts.elbow >= 0.8) return t('sug.whyRoom');
+  if (parts.soon >= 0.8) return t('sug.whySoon');
+  if (parts.focus > 0.5) return t('sug.whyMostlyFocus');
+  return t('sug.whyNext');
 }

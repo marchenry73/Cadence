@@ -664,7 +664,7 @@ export const sheetActions = {
           <span class="sug-when">${esc(dateLabel(p.day, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${esc(fmtTime(p.start, S.prefs.clock24))}</span>
           <span class="sug-why">${esc(p.why)}</span>
         </span>
-        ${i === 0 ? '<span class="sug-best">Best</span>' : ''}
+        ${i === 0 ? `<span class="sug-best">${esc(t('sug.best'))}</span>` : ''}
       </button>`).join('')}</div>`;
     haptic('light');
   },

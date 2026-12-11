@@ -159,6 +159,11 @@ export const EN = {
   'sug.when': 'When should I do this?', 'sug.find': 'Find me a time',
   'sug.none': 'No open slot big enough in the next week — try a shorter estimate.',
   'sug.scheduled': 'Scheduled {d} at {t}',
+  'sug.best': 'Best',
+  'sug.whyDue': 'comfortably before it’s due', 'sug.whyFocus': 'inside your focus hours',
+  'sug.whyDaypart': 'good time of day for this', 'sug.whyRoom': 'plenty of room around it',
+  'sug.whySoon': 'soonest sensible slot', 'sug.whyMostlyFocus': 'mostly inside your focus hours',
+  'sug.whyNext': 'your next real opening',
 
   'gsync.paused': 'Google Calendar sync paused',
   'gsync.pausedWhy': 'Google signs you out of calendar access after about an hour. Your changes are saved and will sync as soon as you reconnect.',

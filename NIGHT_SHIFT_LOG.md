@@ -173,3 +173,101 @@ pierre".
   no swatch picked, because the sheet compares exactly. Every write path
   stores the palette's upper-case value, so I left it.
 - Not run: a real browser or phone.
+
+## Pass 29 — adversarial audit: "Find me a time" was English in every language
+
+Audit of everything on `night-shift-2026-12-11` since it left `511f8f7`
+(passes 26–28). `npm test` 15/15 and `npm run check` (41/41 parse, nine
+packs at 100% strict) both passed before any change. Re-read the full code
+diff line by line:
+- Pass 26 (steps): Enter handler skips IME composition, `preventDefault`
+  stops a form submit, an empty field is a no-op, focus stays put. Fine.
+- Pass 27 (colour names): `colorName()` upper-cases before lookup, falls
+  back to the hex, `esc()` on output. Fine. Settings' accent row is a
+  `radiogroup` of tabbable radios with no arrow-key handling, while the
+  category row is a group of `aria-pressed` buttons. Inconsistent but both
+  announce state; noted, not fixed.
+- Pass 28 (Stone): nine swatches wrap to two rows at 360px (44px each) and
+  fit one row on desktop (30px). Category colours are used as fills and
+  `--evc`, never as text on a surface, so no new contrast risk.
+No regression found in tonight's commits. A wider sweep for visible English
+that `check-i18n` cannot see (strings inside single-quoted HTML, return
+values) found three. The worst is the one below.
+
+### 1. Proposal & competitor benchmark
+The task sheet's "Find me a time" list shows up to three slots, each with a
+reason line ("inside your focus hours", "your next real opening"…), and the
+first has a "Best" badge. All eight strings were hardcoded: `explain()` in
+`suggest.js` returned English, and `sheets.js` wrote `<span class="sug-best">Best</span>`.
+So a Spanish or French user got a whole feature in English, and it is the
+feature that is meant to justify itself.
+Proposal: eight keys (`sug.best`, `sug.why*`) in all nine packs; `explain()`
+returns `t(key)`; the badge goes through `t()`.
+Benchmark: Motion and Reclaim both explain auto-scheduling in the UI
+language; Google Calendar's "Find a time" suggestions are fully localized.
+An untranslated reason line is exactly the "unfinished" signal the
+scorecard warns about.
+
+### 2. Devil's advocate
+- *Just drop the reason line.* Simpler, but the reason is the feature's
+  point: it is what makes a suggestion trustworthy rather than a black box.
+  Removing it is a product regression to dodge eight strings.
+- *ES/FR length:* "casi todo dentro de tus horas de concentración" is
+  about 45% longer than English. `.sug-why` wraps (no `nowrap`), and
+  `.sug-main` has `min-width:0`, so at 360px it takes a second line rather
+  than pushing the badge out. The badge is `flex-shrink:0`, so it never
+  wraps mid-word; translations were kept to one short word ("Mejor",
+  "Idéal", "Top") for that reason.
+- *Pure engine:* `suggest.js` "writes nothing" and is otherwise logic.
+  Importing `t` adds a dependency. Alternative: return a key and translate
+  in `sheets.js`. Rejected: it changes the return shape (`why`) that the
+  caller and any future caller read, for no gain; `i18n.js` has no imports,
+  so there is no cycle.
+- *Stale language:* the list is rebuilt on every tap, so a language change
+  is picked up the next time it is opened. No caching to invalidate.
+- *Dark mode, ids, sync:* no colours, ids, `data-act` values or stored data
+  change.
+
+### 3. Refined solution
+Kept as proposed. `why` stays a string (now translated); the shape the
+caller reads is unchanged.
+
+### 4. Implement
+- `www/js/suggest.js`: imports `t`; `explain()` returns `t('sug.why…')`.
+- `www/js/sheets.js`: the badge is `t('sug.best')`, escaped.
+- `www/js/i18n.js` and all nine packs: 8 keys.
+- `tools/test-i18n-strings.js`: 4 literal scans, plus a behavioural test
+  that calls `suggestTimes()` the way `sheets.js` does after `setLang('es')`
+  and `setLang('fr')` and asserts every returned `why` is that pack's text
+  and none is English; and that English still reads as before.
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 15/15 files pass (the 11 new `test-i18n-strings` checks pass).
+- `npm run check`: 41/41 parse. 502 keys, nine packs at 100% under strict.
+- Re-read the diff. The behavioural test would have failed before the fix
+  (the reasons came back English), so it is not a tautology. It uses
+  tomorrow as the due date, so it still finds slots when run late at night.
+- Edge cases: overdue due date (cap dropped, `whyDue` cannot fire — same as
+  before); empty calendar; Arabic RTL (plain text, inherits `dir`).
+- Not run: a real browser or phone.
+
+### New ideas debated
+1. **Today's block flags read as glyphs.** `view.today.js` draws
+   `<span title="Protected">🔒</span>` and `<span title="Routine">↻</span>`
+   inside the block button. The tooltips are English, and a screen reader
+   folds the glyphs into the block's name ("Gym, 6–7, locked, clockwise
+   open circle arrow"). *Against:* tiny visual elements; a fix adds a role.
+   *For:* every user sees Today, and the name is spoken on every block.
+   `role="img"` plus a translated `aria-label`/`title` (`block.routine`
+   exists; `block.protected` is new) is a two-line fix. **Survives** — top
+   of the backlog.
+2. **Admin ticket sheet labels are English** (`Name`, `Customer`, `Mark
+   handled`…, `view.settings.js` ~377–394). *Against:* only the admin sees
+   it, and the admin reads English; ten keys × nine packs for one reader.
+   **Killed.**
+3. **Make `check-i18n` catch these.** It missed a `'<span…>Best</span>'`
+   inside single quotes, `title="…"` attributes and English `return`
+   values. *Against:* a broader regex means false positives (brand names
+   like "Cadence", the English-only quick-add examples). *For:* this is the
+   fourth pass to find strings by hand. An allow-list keeps it honest.
+   **Survives**, after item 1 so it has fewer known hits to allow.
