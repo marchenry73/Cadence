@@ -260,6 +260,8 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['view.settings.js', 'marc_h'],
     // Pass 16: two literals glued after a duration, invisible to check-i18n.
     ['view.today.js', '))} left<'], ['view.goals.js', '))))} this week<'],
+    // Pass 26: the task sheet's checklist.
+    ['sheets.js', '>Steps<'], ['sheets.js', 'placeholder="Add a step"'],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));
 

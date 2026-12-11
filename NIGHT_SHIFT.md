@@ -58,8 +58,24 @@
   eleventh time. Every on/off and pick-one control now tells a screen reader
   its state (switches, segments, day strip, chips, swatches, milestones,
   checklist), the tabs' "current page" follows navigation, and ticking a
-  task step no longer drops focus to `<body>`.)
+  task step no longer drops focus to `<body>`. Pass 26: the task sheet's
+  steps block is translated and labelled, and Enter adds a step.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
+
+## Competitor Benchmark
+Full evidence is in `COMPETITIVE-SCORECARD.md` (Fantastical, Notion Calendar,
+Amie, Structured, Sunsama, Akiflow, Motion, Google and Apple Calendar). This
+is the short version each cycle checks against:
+- **Capture is one keystroke.** Todoist, Things and Structured all add a
+  subtask or step on Enter and keep the field open for the next one. Any
+  "add" field in Cadence should behave the same.
+- **Every language, every string.** Google and Apple Calendar ship no English
+  leftovers in their localized builds. A single English label in a French
+  sheet reads as unfinished.
+- **Accessible state.** Apple and Google expose switch and selection state to
+  VoiceOver and TalkBack. Cadence matched this in pass 25.
+- **Dense days stay readable.** The field mostly fails here (lanes shrink
+  with no floor). Cadence's collapse is a strength to keep.
 
 ## Discovered Backlog
 Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
@@ -330,11 +346,21 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   opt-out pref no longer needs two taps. Ticking or removing a checklist step
   keeps focus on the list. Test: `tools/test-control-state.js` (35 checks,
   including a scan that fails on the next stateful button with no aria).
-- [ ] **Task sheet "Steps" and "Add a step" are English in every language**
+- [x] **Task sheet "Steps" and "Add a step" are English in every language**
   (found in pass 25). `openTaskSheet()` in `sheets.js` hardcodes both, and
   the add field has only a placeholder, no label. Add `task.steps` and
   `task.addStep` to all nine packs, tie the label to `#chkInput`, and add
   both literals to `tools/test-i18n-strings.js`.
+  Fixed in pass 26. The steps block is a named group, the field carries
+  `aria-label`, and Enter in the field now adds the step, keeping focus
+  there for the next one. Before, Enter did nothing. It skips an IME's
+  composing Enter. Tests: `test-i18n-strings.js`, `test-control-state.js`
+  (37 checks).
+- [ ] **Steps cannot be reordered or edited in place** (found in pass 26).
+  A step's text can only be removed and typed again, and order is fixed by
+  when it was added. Todoist and Things both allow edit-in-place, and
+  reorder with a drag (or long-press on a phone). Low priority. If it is
+  done, move buttons beat drag for keyboard and screen reader users.
 - [ ] **Category colour swatches are named by hex** (found in pass 25).
   `openCategorySheet()` labels each swatch `#E8604A`; a screen reader spells
   out the code. Settings' accent swatches use `ACCENT_NAMES`; the category
@@ -345,7 +371,8 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   English. That is rare, and the cost is a duplicate the user can delete. A
   full fix stores the suggestion key on the goal (a column, so a migration)
   or compares against every pack (loads all nine).
-- [ ] **`tools/test-zz-tmp.js` is now tracked** (found in pass 23). The
+- [x] **`tools/test-zz-tmp.js` is now tracked** (found in pass 23; removed
+  upstream in `a960dce`, confirmed gone in pass 26). The
   pre-shift auto-checkpoint `29c7abe` committed it, though its header says
   "Not committed". It is a no-op that `npm test` counts as a file.
   `git rm tools/test-zz-tmp.js` needed approval.

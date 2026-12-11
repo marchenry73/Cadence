@@ -196,6 +196,13 @@ function group(n, role = null) {
   check('checklist: no handler repaints the list by hand any more',
     acts.length > 0 && !/checklistList'\)\.innerHTML/.test(acts) && (acts.match(/repaintChecklist\(/g) || []).length === 3);
   check('checklist: repaint puts focus back', /function repaintChecklist[\s\S]{0,700}\.focus\(\{ preventScroll: true \}\)/.test(sheets));
+  // Pass 26: the add field had only an English placeholder (no name once
+  // typed in) and Enter did nothing.
+  check('checklist: the add field has a translated name',
+    /id="chkInput"[^>]*aria-label="\$\{esc\(t\('task\.addStep'\)\)\}"/.test(sheets));
+  const taskSheet = sheets.slice(sheets.indexOf('export function openTaskSheet'), sheets.indexOf('const rangeInput'));
+  check('checklist: Enter in the add field adds the step',
+    /onMount:[\s\S]{0,200}#chkInput[\s\S]{0,200}e\.key !== 'Enter' \|\| e\.isComposing[\s\S]{0,120}sheetActions\.chkAdd\(\)/.test(taskSheet));
 
   const app = read('app.js');
   check('tabs: aria-current is updated with the highlight',

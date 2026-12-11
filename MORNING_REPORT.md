@@ -1574,3 +1574,37 @@ audited the whole app for the same gap.
   - a `python -` one-liner and a heredoc append to this report (I used Edit).
   - `tools/test-zz-tmp.js` is still tracked. `git rm` it.
 
+## Pass 26 (2026-12-11): the task sheet's steps block, translated, and Enter adds a step
+
+- **What changed:**
+  - In the task sheet, "Steps" and "Add a step" are now `task.steps` and
+    `task.addStep`, in all nine packs.
+  - The add field has a real name (`aria-label`), and the block is a named
+    group.
+  - Enter in the field adds the step and keeps focus there. Before, Enter
+    did nothing, so every step took a trip to the Add button and back.
+    An IME's composing Enter is ignored.
+- **Why:** the task sheet is the last place pass 25 found English in other
+  languages. Adding on Enter is how Todoist, Things and Structured all work.
+- **Tests:**
+  - `npm test`: 15/15 files pass. `test-control-state` has 2 new checks,
+    37/37.
+  - `test-i18n-strings` now also fails if either old literal returns.
+  - `npm run check`: 41/41 parse. 481 keys, all nine packs at 100% under
+    strict.
+  - **Not tried in a real browser or on a phone.**
+- **Rejected:** `enterkeyhint="done"`, because some Android keyboards close
+  on it. Also rejected: translating without fixing Enter (it left the
+  clumsy part in place).
+- **Housekeeping:**
+  - `tools/test-zz-tmp.js` was already removed upstream (`a960dce`); the
+    item is closed. That is why the test file count is 15, not 16.
+  - New: a `NIGHT_SHIFT_LOG.md` cycle log, and a Competitor Benchmark
+    section in `NIGHT_SHIFT.md`.
+- **Found (backlog):** steps cannot be edited in place or reordered.
+- **Permissions:** these needed approval, so none happened:
+  - a chained `npm test; echo; npm run check` with log files (I ran each
+    on its own);
+  - a `python -` heredoc to insert the pack keys (I used Edit).
+  - The phone harness was not attempted this pass.
+

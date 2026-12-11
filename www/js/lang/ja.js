@@ -237,6 +237,7 @@ export default {
   'today.left': '残り {t}',
   'cal.prevWeek': '前の週', 'cal.nextWeek': '次の週',
   'today.markDone': '完了にする', 'today.markNotDone': '未完了に戻す',
+  'task.steps': 'ステップ', 'task.addStep': 'ステップを追加',
   'task.markDone': '完了にする', 'task.markNotDone': '未完了に戻す',
   'block.repeats': '繰り返し', 'block.repeatsHint': '曜日を選ぶとルーティンになります',
   'cal.prevMonth': '前の月', 'cal.nextMonth': '次の月',

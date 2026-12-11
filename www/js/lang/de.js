@@ -237,6 +237,7 @@ export default {
   'today.left': 'noch {t}',
   'cal.prevWeek': 'Vorige Woche', 'cal.nextWeek': 'Nächste Woche',
   'today.markDone': 'Als erledigt markieren', 'today.markNotDone': 'Als nicht erledigt markieren',
+  'task.steps': 'Schritte', 'task.addStep': 'Schritt hinzufügen',
   'task.markDone': 'Als erledigt markieren', 'task.markNotDone': 'Als nicht erledigt markieren',
   'block.repeats': 'Wiederholt sich', 'block.repeatsHint': 'Wähl Tage aus, um daraus eine Routine zu machen',
   'cal.prevMonth': 'Voriger Monat', 'cal.nextMonth': 'Nächster Monat',

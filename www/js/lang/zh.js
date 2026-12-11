@@ -237,6 +237,7 @@ export default {
   'today.left': '剩余 {t}',
   'cal.prevWeek': '上一周', 'cal.nextWeek': '下一周',
   'today.markDone': '标为完成', 'today.markNotDone': '标为未完成',
+  'task.steps': '步骤', 'task.addStep': '添加步骤',
   'task.markDone': '标为完成', 'task.markNotDone': '标为未完成',
   'block.repeats': '重复', 'block.repeatsHint': '选择日期，让它成为例行时段',
   'cal.prevMonth': '上个月', 'cal.nextMonth': '下个月',

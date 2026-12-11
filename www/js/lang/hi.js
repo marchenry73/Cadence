@@ -239,6 +239,7 @@ export default {
   'today.left': '{t} बाकी',
   'cal.prevWeek': 'पिछला सप्ताह', 'cal.nextWeek': 'अगला सप्ताह',
   'today.markDone': 'पूरा चिह्नित करें', 'today.markNotDone': 'अधूरा चिह्नित करें',
+  'task.steps': 'चरण', 'task.addStep': 'एक चरण जोड़ें',
   'task.markDone': 'पूरा चिह्नित करें', 'task.markNotDone': 'अधूरा चिह्नित करें',
   'block.repeats': 'दोहराएँ', 'block.repeatsHint': 'इसे नियमित बनाने के लिए दिन चुनें',
   'cal.prevMonth': 'पिछला महीना', 'cal.nextMonth': 'अगला महीना',

@@ -237,6 +237,7 @@ export default {
   'today.left': 'متبقٍ {t}',
   'cal.prevWeek': 'الأسبوع السابق', 'cal.nextWeek': 'الأسبوع التالي',
   'today.markDone': 'وضع علامة كمنجز', 'today.markNotDone': 'إزالة علامة الإنجاز',
+  'task.steps': 'الخطوات', 'task.addStep': 'أضف خطوة',
   'task.markDone': 'وضع علامة كمنجزة', 'task.markNotDone': 'إزالة علامة الإنجاز',
   'block.repeats': 'التكرار', 'block.repeatsHint': 'اختر أيامًا لتجعل هذه الفترة روتينًا',
   'cal.prevMonth': 'الشهر السابق', 'cal.nextMonth': 'الشهر التالي',

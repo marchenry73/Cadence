@@ -217,17 +217,26 @@ export function openTaskSheet(taskId = null) {
         <div id="sugList"></div>
       </div>
       ${field(t('block.notes'), `<textarea class="input" name="notes" rows="2">${esc(task?.notes || '')}</textarea>`)}
-      <div class="field">
-        <span class="field-label">Steps</span>
+      <div class="field" role="group" aria-labelledby="chkHead">
+        <span class="field-label" id="chkHead">${esc(t('task.steps'))}</span>
         <div id="checklistList">${checklistHTML(draft.checklist)}</div>
         <div class="field-row" style="margin-top:6px">
-          <input class="input" id="chkInput" placeholder="Add a step" autocomplete="off">
+          <input class="input" id="chkInput" placeholder="${esc(t('task.addStep'))}" aria-label="${esc(t('task.addStep'))}" autocomplete="off">
           <button type="button" class="btn ghost sm" data-act="chkAdd">${esc(t('common.add'))}</button>
         </div>
       </div>`,
     footer: `
       ${task ? `<button class="btn ghost danger-text" data-act="taskDelete">${esc(t('common.delete'))}</button>` : ''}
-      <button class="btn primary" data-act="taskSave">${esc(t('common.save'))}</button>`
+      <button class="btn primary" data-act="taskSave">${esc(t('common.save'))}</button>`,
+    // Enter adds the step and leaves the field focused for the next one;
+    // before, it did nothing. isComposing: an IME's Enter confirms a word.
+    onMount: root => {
+      $('#chkInput', root)?.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        sheetActions.chkAdd();
+      });
+    }
   });
 }
 

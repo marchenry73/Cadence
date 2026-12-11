@@ -89,6 +89,7 @@ export const EN = {
   'cal.agendaEmpty': 'Nothing scheduled in the next three weeks.',
   'cal.prevWeek': 'Previous week', 'cal.nextWeek': 'Next week',
   'today.markDone': 'Mark done', 'today.markNotDone': 'Mark not done',
+  'task.steps': 'Steps', 'task.addStep': 'Add a step',
   'task.markDone': 'Mark done', 'task.markNotDone': 'Mark not done',
   'block.repeats': 'Repeats', 'block.repeatsHint': 'Pick days to make this a routine',
   'cal.prevMonth': 'Previous month', 'cal.nextMonth': 'Next month',

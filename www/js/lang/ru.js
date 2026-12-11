@@ -237,6 +237,7 @@ export default {
   'today.left': 'осталось {t}',
   'cal.prevWeek': 'Предыдущая неделя', 'cal.nextWeek': 'Следующая неделя',
   'today.markDone': 'Отметить выполненным', 'today.markNotDone': 'Снять отметку',
+  'task.steps': 'Шаги', 'task.addStep': 'Добавить шаг',
   'task.markDone': 'Отметить выполненной', 'task.markNotDone': 'Снять отметку',
   'block.repeats': 'Повтор', 'block.repeatsHint': 'Выберите дни, чтобы сделать блок рутиной',
   'cal.prevMonth': 'Предыдущий месяц', 'cal.nextMonth': 'Следующий месяц',
