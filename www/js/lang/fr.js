@@ -92,7 +92,7 @@ export default {
   'timer.focus': 'Focus', 'timer.start': 'Démarrer', 'timer.pause': 'Pause',
   'timer.reset': 'Réinitialiser', 'timer.finished': 'Focus terminé',
 
-  'msg.saved': 'Enregistré', 'msg.deleted': 'Supprimé', 'msg.copied': 'Copié',
+  'msg.saved': 'Enregistré', 'msg.deleted': 'Supprimé', 'msg.restored': 'Restauré', 'common.undo': 'Annuler','msg.copied': 'Copié',
   'msg.queued': 'Enregistré sur cet appareil. La synchronisation se fera au retour du réseau.',
   'msg.imageTooBig': 'Cette image dépasse 5 Mo',
   'msg.badImage': 'Uniquement des images JPEG, PNG, WebP ou HEIC',

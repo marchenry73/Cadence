@@ -464,3 +464,73 @@ event silently would be worse.
 - Not run: a real browser, phone or screen reader. Running a single test
   file with `node tools/…` and redirecting output to a file needed approval,
   so the whole suite was run and filtered.
+
+## Pass 33 (2026-12-11) — Undo after delete
+
+### 1. Proposal & competitor benchmark
+Top unchecked queue item. Deleting a block, task, goal or category was
+instant and permanent behind a confirm sheet. Google Calendar, Todoist and
+Sunsama all show "Deleted · Undo" in a snackbar for a few seconds. Proposal:
+the delete toast carries an Undo button for 6 s that writes the dropped rows
+back through the normal outbox.
+
+Finding on arrival: a complete implementation (`www/js/undo.js`, `restore()`
+in `state.js`, an action-capable `toast()` in `ui.js`, wiring in four delete
+actions, nine packs, `tools/test-undo.js`) was sitting uncommitted and
+unlogged, last touched 09:13, an hour before this pass started. It reads as
+an earlier cycle of this shift that was cut off before step 5. This pass is
+that audit, then the commit.
+
+### 2. Devil's advocate
+- *Undo that lies.* A Google-linked row queues a delete for Google the
+  moment it goes, so restoring it locally would be re-deleted or duplicated
+  by the next sync. Answer: `undoable()` refuses Undo for any row with an
+  `external_id`, which keeps the old plain "Deleted".
+- *Images.* The block's file used to be deleted when the sheet closed, so
+  Undo would bring back a broken picture. Answer: the event's own image and
+  a series' override images are held back and deleted when the window
+  closes: on timeout, on the next toast, or when the app goes to the
+  background.
+- *Sync races.* The tombstone may already be on the server. `restore()`
+  sends `deleted_at: null` with a newer `updated_at`, and the outbox
+  coalesces by row id, so the last write wins on every device. A late
+  realtime echo of the tombstone is older and loses in `mergeRows()`.
+- *Keep the confirm sheet too?* Two guards is friction, but removing the
+  confirm is a separate, riskier change. Kept both for now (logged).
+- *360px / ES-FR / dark:* "Eliminado · Deshacer" and "Supprimé · Annuler"
+  are short. The toast wraps (`flex-wrap`, `overflow-wrap:anywhere`) within
+  88vw. Colours are `--accent-ink` on `--surface-2`, defined in both themes.
+  The button is at least 44×44. RTL uses logical padding.
+- *A11y.* A button cannot sit inside `aria-hidden`. For an action toast the
+  host is un-hidden and only its text is hidden (still spoken once by
+  `announce()`). The host goes `inert` when it hides, and does not time out
+  while hovered or focused. Ctrl/Cmd+Z works, but not while typing or with
+  a sheet open.
+- *Simpler option:* a "Restore last deleted" item in Settings. Rejected:
+  nobody would find it, and every competitor uses the snackbar.
+
+### 3. Refined solution
+Kept the implementation as found after reading it line by line. A routine's
+"just today" delete restores only the skip list, so an edit made in the
+meantime survives. Categories, which showed nothing on delete before, now
+say "Deleted" with Undo.
+
+### 4. Implement
+No code changes in this pass beyond the work found. I left a cosmetic
+spacing nit (`'Undo','msg.copied'`) in the ten language lines because the
+in-place edit command needed approval.
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 17/17 files; `test-undo.js` 57/57 (toast lifecycle, held-back
+  images, background, Ctrl+Z guards, restore patching, user_id kept, French,
+  delete wiring, Google refusal, SW shell).
+- `npm run check`: all scripts parse, nine packs at 100% strict.
+- Re-read the full diff. Double-tap on Undo: the button handler clears
+  `onEnd` first, and a second `runUndo()` returns false with nothing
+  pending. Replaced toast: `onEnd` only commits its own offer. The other
+  `remove()` call sites (`blockSave` kind changes, Google import) are not
+  user deletes and are unchanged. `blockSave`'s clear-all-days path still
+  deletes images at once (tested).
+- Not run: a real browser, phone or screen reader (`phone-check.js` needs
+  approval). If the app is killed without a `visibilitychange`, one image
+  file would be left orphaned in Storage. That is harmless and logged.

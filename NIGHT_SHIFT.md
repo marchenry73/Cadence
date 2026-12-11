@@ -74,7 +74,9 @@
 - [x] **Protected time holds on every route** (gap analysis, pass 32). Drag on
   Today and Week, and both quick-add surfaces, now refuse a booking over
   protected time with the translated toast, as the block sheet did.
-- [ ] **Undo after delete** (gap analysis). Deleting a block, task or goal is
+- [x] **Undo after delete** (gap analysis, pass 33: done for blocks, series,
+  "just today" skips, tasks, goals and categories; Google-linked rows keep a
+  plain "Deleted"). Deleting a block, task or goal is
   instant and permanent; the confirm sheet is the only guard. A toast with
   an Undo button that re-saves the removed row(s) locally is the Google
   Calendar / Todoist / Sunsama pattern, and replaces "are you sure?" friction
@@ -125,6 +127,12 @@ plugin install and a device).
 ## Discovered Backlog
 Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 `caya-checkin/` is a separate app and was not audited.
+
+- [ ] **Drop the delete confirm sheet now that Undo exists?** (pass 33) Two
+  guards is the friction competitors avoid. Decide after Undo has been tried
+  on a phone; Google-linked rows would still need the confirm.
+- [ ] **Spacing nit in `msg.deleted` lines** (pass 33): `'Undo','msg.copied'`
+  in `i18n.js` and the language packs. Cosmetic.
 
 - [x] **Evening activity counted toward tomorrow.** `at`/`done_at` are UTC ISO
   strings, but streaks, daily points, the month challenge, the 14-day strip and

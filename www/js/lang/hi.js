@@ -92,7 +92,7 @@ export default {
   'timer.focus': 'फ़ोकस', 'timer.start': 'शुरू', 'timer.pause': 'रोकें',
   'timer.reset': 'रीसेट', 'timer.finished': 'फ़ोकस पूरा',
 
-  'msg.saved': 'सहेजा गया', 'msg.deleted': 'हटा दिया', 'msg.copied': 'कॉपी हो गया',
+  'msg.saved': 'सहेजा गया', 'msg.deleted': 'हटा दिया', 'msg.restored': 'वापस लाया गया', 'common.undo': 'पूर्ववत करें','msg.copied': 'कॉपी हो गया',
   'msg.queued': 'इस डिवाइस पर सहेजा गया। ऑनलाइन होने पर सिंक हो जाएगा।',
   'msg.imageTooBig': 'यह चित्र 5 MB से बड़ा है',
   'msg.badImage': 'केवल JPEG, PNG, WebP या HEIC चित्र',

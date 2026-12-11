@@ -184,7 +184,7 @@ export const EN = {
   'timer.resume': 'Resume', 'timer.paused': 'Paused — hold to reset',
   'timer.resumed': 'Back on',
 
-  'msg.saved': 'Saved', 'msg.deleted': 'Deleted', 'msg.copied': 'Copied', 'common.copy': 'Copy', 'common.you': 'you',
+  'msg.saved': 'Saved', 'msg.deleted': 'Deleted', 'msg.restored': 'Restored', 'common.undo': 'Undo','msg.copied': 'Copied', 'common.copy': 'Copy', 'common.you': 'you',
   'msg.queued': 'Saved on this device. It will sync when you are back online.',
   'msg.imageTooBig': 'That image is over 5 MB',
   'msg.badImage': 'Only JPEG, PNG, WebP or HEIC images',

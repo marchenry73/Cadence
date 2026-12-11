@@ -92,7 +92,7 @@ export default {
   'timer.focus': 'Фокус', 'timer.start': 'Старт', 'timer.pause': 'Пауза',
   'timer.reset': 'Сброс', 'timer.finished': 'Фокус завершён',
 
-  'msg.saved': 'Сохранено', 'msg.deleted': 'Удалено', 'msg.copied': 'Скопировано',
+  'msg.saved': 'Сохранено', 'msg.deleted': 'Удалено', 'msg.restored': 'Восстановлено', 'common.undo': 'Отменить','msg.copied': 'Скопировано',
   'msg.queued': 'Сохранено на этом устройстве. Синхронизируется, когда появится сеть.',
   'msg.imageTooBig': 'Изображение больше 5 МБ',
   'msg.badImage': 'Только JPEG, PNG, WebP или HEIC',

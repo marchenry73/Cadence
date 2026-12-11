@@ -149,18 +149,88 @@ export function revealFound(root, ms = 2600) {
 // ---------------------------------------------------------------- toast
 
 let toastTimer = null;
+let toastEnd = null;      // the current toast's onEnd, called once
+let toastHold = false;    // pointer over it or focus in it: do not time out
 
-export function toast(msg, kind = 'info') {
+// `action` ({ label, run }) adds one button, for Undo. A toast with a button
+// stays longer (`ms`), does not time out while the pointer or keyboard focus
+// is on it, and calls `onEnd` once whenever it goes - timed out, replaced
+// by the next toast, or hidden - so its owner knows the offer is over.
+export function toast(msg, kind = 'info', { action = null, ms = 2600, onEnd = null } = {}) {
   const host = $('#toast');
   if (!host) return;
-  host.className = 'toast on ' + kind;
-  host.textContent = msg;
+  endToast();
+  host.className = 'toast on ' + kind + (action ? ' has-action' : '');
   // The toast was never a live region, so no toast was ever spoken. Its host
-  // is now aria-hidden and the text goes through the shared region instead,
-  // which also repeats an identical message (a second "Saved").
+  // is aria-hidden and the text goes through the shared region instead,
+  // which also repeats an identical message (a second "Saved"). A button
+  // cannot live inside aria-hidden, so a toast with one un-hides the host
+  // and hides just its text: the words are still spoken once, by announce().
+  if (action) {
+    host.removeAttribute('aria-hidden');
+    host.innerHTML = `<span class="toast-msg" aria-hidden="true">${esc(msg)}</span><button type="button" class="toast-act">${esc(action.label)}</button>`;
+    host.querySelector('.toast-act').addEventListener('click', () => {
+      // The button is about to vanish; leave focus somewhere real.
+      const hadFocus = host.contains(document.activeElement);
+      // Hiding ends the offer (onEnd), so let go of it first: the action
+      // IS the end of this offer, and onEnd would close it before it ran.
+      toastEnd = null;
+      hideToast();
+      action.run();
+      if (hadFocus) moveFocus($('#routeTitle'));
+    });
+    host.inert = false;
+    installToastHold();
+  } else {
+    host.setAttribute('aria-hidden', 'true');
+    host.textContent = msg;
+  }
+  toastEnd = onEnd;
   announce(msg);
+  toastHold = false;
+  armToast(ms);
+}
+
+function armToast(ms) {
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => host.classList.remove('on'), 2600);
+  toastTimer = setTimeout(() => { if (!toastHold) hideToast(); }, ms);
+}
+
+function endToast() {
+  const fn = toastEnd;
+  toastEnd = null;
+  if (fn) { try { fn(); } catch (e) { console.warn(e); } }
+}
+
+export function hideToast() {
+  clearTimeout(toastTimer);
+  const host = $('#toast');
+  if (host) {
+    host.classList.remove('on');
+    // An invisible button must not stay in the tab order.
+    if (host.classList.contains('has-action')) {
+      host.inert = true;
+      host.setAttribute('aria-hidden', 'true');
+    }
+  }
+  endToast();
+}
+
+// Pause while someone is reaching for the button, resume when they leave.
+function installToastHold() {
+  const host = $('#toast');
+  if (!host || host.dataset.hold) return;
+  host.dataset.hold = '1';
+  const hold = () => { toastHold = true; clearTimeout(toastTimer); };
+  const release = () => {
+    if (host.matches(':hover') || host.contains(document.activeElement)) return;
+    toastHold = false;
+    if (host.classList.contains('on') && host.classList.contains('has-action')) armToast(2000);
+  };
+  host.addEventListener('pointerenter', hold);
+  host.addEventListener('focusin', hold);
+  host.addEventListener('pointerleave', release);
+  host.addEventListener('focusout', () => setTimeout(release));
 }
 
 // ---------------------------------------------------------------- sheets

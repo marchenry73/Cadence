@@ -22,7 +22,8 @@ const mod = f => pathToFileURL(path.join(JS, f)).href;
 
 // Inputs the actions read, and the toast host, by selector.
 const nodes = {
-  '#toast': { className: '', textContent: '', classList: { remove() {} } },
+  '#toast': { className: '', textContent: '', classList: { remove() {}, contains: () => false },
+    setAttribute() {}, removeAttribute() {} },
   '#nlInput': { value: '' },
   'input[name=phrase]': { value: '' }
 };

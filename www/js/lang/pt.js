@@ -92,7 +92,7 @@ export default {
   'timer.focus': 'Foco', 'timer.start': 'Iniciar', 'timer.pause': 'Pausar',
   'timer.reset': 'Reiniciar', 'timer.finished': 'Foco concluído',
 
-  'msg.saved': 'Salvo', 'msg.deleted': 'Excluído', 'msg.copied': 'Copiado',
+  'msg.saved': 'Salvo', 'msg.deleted': 'Excluído', 'msg.restored': 'Restaurado', 'common.undo': 'Desfazer','msg.copied': 'Copiado',
   'msg.queued': 'Salvo neste dispositivo. Vai sincronizar quando você voltar a ficar online.',
   'msg.imageTooBig': 'Essa imagem passa de 5 MB',
   'msg.badImage': 'Somente imagens JPEG, PNG, WebP ou HEIC',

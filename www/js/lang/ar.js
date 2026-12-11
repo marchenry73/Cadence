@@ -92,7 +92,7 @@ export default {
   'timer.focus': 'تركيز', 'timer.start': 'ابدأ', 'timer.pause': 'إيقاف مؤقت',
   'timer.reset': 'تصفير', 'timer.finished': 'انتهى التركيز',
 
-  'msg.saved': 'تم الحفظ', 'msg.deleted': 'تم الحذف', 'msg.copied': 'تم النسخ',
+  'msg.saved': 'تم الحفظ', 'msg.deleted': 'تم الحذف', 'msg.restored': 'تمت الاستعادة', 'common.undo': 'تراجع','msg.copied': 'تم النسخ',
   'msg.queued': 'حُفظ على هذا الجهاز، وستتم المزامنة عند عودة الاتصال.',
   'msg.imageTooBig': 'حجم الصورة يتجاوز 5 ميغابايت',
   'msg.badImage': 'صور JPEG أو PNG أو WebP أو HEIC فقط',

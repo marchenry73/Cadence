@@ -92,7 +92,7 @@ export default {
   'timer.focus': '专注', 'timer.start': '开始', 'timer.pause': '暂停',
   'timer.reset': '重置', 'timer.finished': '专注结束',
 
-  'msg.saved': '已保存', 'msg.deleted': '已删除', 'msg.copied': '已复制',
+  'msg.saved': '已保存', 'msg.deleted': '已删除', 'msg.restored': '已恢复', 'common.undo': '撤销','msg.copied': '已复制',
   'msg.queued': '已保存在本设备，联网后会自动同步。',
   'msg.imageTooBig': '图片超过 5 MB',
   'msg.badImage': '仅支持 JPEG、PNG、WebP 或 HEIC 图片',

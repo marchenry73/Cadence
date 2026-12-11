@@ -1765,3 +1765,27 @@ audited the whole app for the same gap.
 - **Commands not permitted:** running one test file directly and redirecting
   output to a file both needed approval, so I ran the whole suite instead.
 
+### Pass 33 (2026-12-11) — Undo after delete
+- **What changed:** deleting a block, a repeating series, a "just today"
+  occurrence, a task, a goal or a category now shows "Deleted · Undo" for
+  six seconds. Undo puts it back and it syncs like any other edit. Ctrl/Cmd+Z
+  does the same on desktop. Rows linked to Google keep a plain "Deleted",
+  because Google is told about the delete straight away and an Undo there
+  would not really work.
+- **Worth knowing:** the code was already in the working tree, uncommitted
+  and unlogged, from an earlier cycle that stopped before testing. I audited
+  it line by line (sync races, images, accessibility, double taps) and
+  committed it unchanged.
+- **Tests:** `npm test` 17/17 files, `test-undo.js` 57/57. `npm run check`:
+  everything parses, nine packs at 100%. **Not tried in a real browser or on
+  a phone.**
+- **Rejected:** removing the "are you sure?" sheet now that Undo exists.
+  That is a separate decision, best made after Undo has been used on a phone.
+  Also rejected: a "restore last deleted" item in Settings, which nobody
+  would find.
+- **Found:** a missing space after `'Undo',` in the ten language lines
+  (cosmetic). An image file can be orphaned if the app is killed during the
+  six seconds.
+- **Commands not permitted:** `sed -i` for the spacing fix, and a shell
+  heredoc append to the log, both needed approval.
+

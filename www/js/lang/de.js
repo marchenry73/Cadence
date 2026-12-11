@@ -92,7 +92,7 @@ export default {
   'timer.focus': 'Fokus', 'timer.start': 'Start', 'timer.pause': 'Pause',
   'timer.reset': 'Zurücksetzen', 'timer.finished': 'Fokus beendet',
 
-  'msg.saved': 'Gespeichert', 'msg.deleted': 'Gelöscht', 'msg.copied': 'Kopiert',
+  'msg.saved': 'Gespeichert', 'msg.deleted': 'Gelöscht', 'msg.restored': 'Wiederhergestellt', 'common.undo': 'Rückgängig','msg.copied': 'Kopiert',
   'msg.queued': 'Auf diesem Gerät gespeichert. Wird synchronisiert, sobald du online bist.',
   'msg.imageTooBig': 'Das Bild ist größer als 5 MB',
   'msg.badImage': 'Nur JPEG-, PNG-, WebP- oder HEIC-Bilder',

@@ -8,6 +8,7 @@ import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, re
 import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete, blockKeepsImage } from './images.js';
 import { startTimer } from './timer.js';
 import { suggestTimes } from './suggest.js';
+import { offerUndo, snapshot } from './undo.js';
 
 let draft = {};
 
@@ -453,15 +454,25 @@ function awardPlanAhead(day) {
 // no route back. There are TWO ways to remove a routine - the Delete button
 // with the series scope, and clearing every repeat day and saving - and
 // only the first one did this.
-function removeRoutineAndOverrides(routineId) {
-  if (!routineId) return;
+//
+// Returns the overrides' image paths. Deleted on the spot unless the caller
+// defers them (an Undo window, which deletes them when it closes).
+function removeRoutineAndOverrides(routineId, { deferImages = false } = {}) {
+  if (!routineId) return [];
+  const images = [];
   // filter() copies first, so removing while iterating is safe.
   mine('events').filter(e => e.routine_id === routineId).forEach(e => {
-    if (e.image_path) deleteImage(e.image_path);
+    if (e.image_path) images.push(e.image_path);
     remove('events', e.id);
   });
   remove('routines', routineId);
+  if (!deferImages) images.forEach(p => deleteImage(p));
+  return images;
 }
+
+// Undo cannot honestly cover a row linked to Google: deleting it queues a
+// delete for Google at once (see undo.js). Those keep a plain "Deleted".
+const undoable = entries => entries.length > 0 && entries.every(({ row }) => !row.external_id);
 
 export const sheetActions = {
   sheetClose: () => closeSheet(),
@@ -629,15 +640,32 @@ export const sheetActions = {
       message: series ? t('msg.confirmDeleteSeries') : t('msg.confirmDelete')
     });
     if (!ok) return;
+    // What Undo would put back, taken before anything is dropped.
+    let rows = [];
+    if (routine) {
+      rows = [...snapshot('routines', [routine]),
+        ...snapshot('events', mine('events').filter(e => e.routine_id === routine.id))];
+    } else if (draft.kind === 'routine') {
+      const r = S.routines.find(x => x.id === draft.routine_id);
+      // Only the skip list goes back, so an edit made meanwhile survives.
+      if (r) rows = [{ table: 'routines', row: { id: r.id, skip_dates: [...(r.skip_dates || [])] } }];
+    } else if (draft.id) {
+      rows = snapshot('events', [S.events.find(e => e.id === draft.id)]);
+    }
+    const canUndo = undoable(rows);
     // No branch below leaves a row pointing at an image from this editor
-    // (a routine's own occurrence never has one), so closing deletes them.
+    // (a routine's own occurrence never has one), so closing deletes them -
+    // except the event's own saved image while it can still be undone,
+    // which offerUndo() deletes when the window closes.
+    const ownImage = canUndo && draft.kind === 'event' ? draft.origImage : null;
     draft.saved = true;
-    draft.kept = null;
+    draft.kept = ownImage;
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    let images = ownImage ? [ownImage] : [];
     if (routine) {
-      removeRoutineAndOverrides(routine.id);
+      images = removeRoutineAndOverrides(routine.id, { deferImages: true });
     } else if (draft.kind === 'routine') {
       // "Just today" on a routine: still a skip, which is correct.
       const r = S.routines.find(x => x.id === draft.routine_id);
@@ -645,7 +673,7 @@ export const sheetActions = {
     } else if (draft.id) {
       remove('events', draft.id);
     }
-    toast(t('msg.deleted'));
+    offerUndo({ rows: canUndo ? rows : [], images });
   },
 
   blockSkip: () => {
@@ -760,8 +788,9 @@ export const sheetActions = {
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    const rows = snapshot('tasks', [S.tasks.find(x => x.id === draft.id)]);
     remove('tasks', draft.id);
-    toast(t('msg.deleted'));
+    offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
   // Drop the task into the best free gap today: earliest slot that actually
@@ -806,8 +835,9 @@ export const sheetActions = {
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    const rows = snapshot('goals', [S.goals.find(x => x.id === draft.id)]);
     remove('goals', draft.id);
-    toast(t('msg.deleted'));
+    offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
   checkinSave: () => {
@@ -843,7 +873,11 @@ export const sheetActions = {
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    // It never said anything before; a category is the row whose loss
+    // shows most (every block in it goes grey), so it gets Undo too.
+    const rows = snapshot('categories', [S.categories.find(x => x.id === draft.id)]);
     remove('categories', draft.id);
+    offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
   quickAddCommit: () => commitQuickAdd(),

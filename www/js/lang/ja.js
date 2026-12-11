@@ -92,7 +92,7 @@ export default {
   'timer.focus': '集中', 'timer.start': '開始', 'timer.pause': '一時停止',
   'timer.reset': 'リセット', 'timer.finished': '集中が終わりました',
 
-  'msg.saved': '保存しました', 'msg.deleted': '削除しました', 'msg.copied': 'コピーしました',
+  'msg.saved': '保存しました', 'msg.deleted': '削除しました', 'msg.restored': '元に戻しました', 'common.undo': '元に戻す','msg.copied': 'コピーしました',
   'msg.queued': 'この端末に保存しました。オンラインになると同期します。',
   'msg.imageTooBig': '画像が 5 MB を超えています',
   'msg.badImage': 'JPEG・PNG・WebP・HEIC の画像のみ',
