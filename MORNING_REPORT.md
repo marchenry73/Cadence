@@ -1789,3 +1789,29 @@ audited the whole app for the same gap.
 - **Commands not permitted:** `sed -i` for the spacing fix, and a shell
   heredoc append to the log, both needed approval.
 
+### Pass 34 (2026-12-11) — Audit of tonight's branch: Undo button contrast
+- **Audit:** I re-ran everything and re-read both of tonight's commits line
+  by line, looking at sync, double taps, the service worker, ES/FR at 360px
+  and the toast's focus and hover behaviour. Only one real defect turned up.
+  The new Undo button's text was too faint in dark mode for two of the five
+  accent colours: plum at 3.65:1 and brick at 3.90:1, where 4.5 is needed.
+- **What changed:** the Undo button's colour now blends in a little of the
+  normal text colour. It still looks like the accent, and it clears at least
+  5.52:1 for every accent in light and dark. A new test,
+  `tools/test-toast-contrast.js`, measures it from the real CSS. It failed
+  the two cases before the fix and passes after.
+- **Tests:** `npm test` 18/18 files. `npm run check`: everything parses,
+  nine packs at 100%.
+- **Found, not fixed (backlogged):**
+  - In dark mode with the plum accent, accent-coloured text across the app
+    (the active tab, links) is also below AA, at 4.32:1. That needs a design
+    look with screenshots, not a 3am token change.
+  - An Undo held open by the mouse survives sign-out. It is a two-line fix.
+- **Rejected:** dropping the delete confirmation now that Undo exists. Undo
+  does not cover Google-linked rows, so for those the delete would become
+  instant and permanent.
+- **Commands not permitted:** `node tools/<file>.js` and `rm` needed
+  approval, so tests ran only through `npm test`. An untracked scratch file,
+  `tools/scratch-contrast.mjs`, could not be deleted. It is not committed and
+  is safe to delete.
+

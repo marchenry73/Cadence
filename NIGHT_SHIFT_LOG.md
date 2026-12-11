@@ -534,3 +534,107 @@ in-place edit command needed approval.
 - Not run: a real browser, phone or screen reader (`phone-check.js` needs
   approval). If the app is killed without a `visibilitychange`, one image
   file would be left orphaned in Storage. That is harmless and logged.
+
+## Pass 34 (2026-12-11) — Adversarial audit of the branch; Undo button contrast in dark mode
+
+### Audit of everything on night-shift-2026-12-11 (since 9103700)
+Two commits: 362aa5f (protected time on drag and quick-add) and 6021f46
+(Undo after delete). I ran the full suite at the start: `npm test` 17/17
+files, `npm run check` 42/42 parse, nine packs at 100% strict. I re-read the
+whole app diff (`undo.js`, `restore()`, the action toast, four delete
+actions, ten packs, sw.js shell) for:
+- **Sync and stale data.** Deletes are soft (tombstone upserts), and no
+  delete action cascades to child rows (`goalDelete` leaves milestones,
+  `catDelete` leaves blocks), so a single-row snapshot is complete.
+  `restore()` re-upserts with `deleted_at:null` and a newer `updated_at`. OK.
+- **Double submit.** A second Undo click is blocked by `inert` plus
+  `pending=null`. OK.
+- **Toast hold leaking onto plain toasts.** Plain toasts are
+  `pointer-events:none` and have nothing focusable, so the hold listeners
+  can never fire on them. OK.
+- **SW.** `CACHE_NAME` is stamped per deploy, so the CSS change reaches
+  installed clients. OK.
+- **ES/FR at 360px.** "Eliminado · Deshacer" and "Supprimé · Annuler" fit,
+  and the toast wraps. OK.
+- **Contrast. FAILED.** Nothing measured the Undo button. The last pass
+  asserted "`--accent-ink` on `--surface-2`, defined in both themes", but
+  being defined is not the same as passing.
+- **Sign-out inside the Undo window (minor).** If the toast is held by
+  hover, `pending` survives sign-out. Ctrl+Z on the auth screen would then
+  queue the old user's row into the outbox, where RLS rejects it, and the
+  deferred image delete would run with no session. Logged to the backlog
+  (this cycle fixes one thing).
+
+### 1. Proposal & competitor benchmark
+Make the Undo button clear WCAG AA 4.5:1 on the toast for every accent in
+both themes, and add a test that measures it. Google Calendar, Gmail and
+Todoist snackbars all use a dedicated, lighter "inverse primary" colour for
+the action, rather than the brand colour used on page text, for exactly this
+reason: the snackbar is a different surface.
+
+Measured (13px bold is not large text, so the bar is 4.5):
+
+| accent | light, before | dark, before | light, after | dark, after |
+|---|---|---|---|---|
+| coral #E8604A | 4.64 | 5.69 | 6.36 | 7.36 |
+| ochre #C97A3A | 4.56 | 5.78 | 6.29 | 7.43 |
+| plum #6E5A8C | 7.46 | **3.65** | 8.80 | 5.52 |
+| sage #5E8563 | 5.57 | 4.81 | 7.23 | 6.59 |
+| brick #B0473F | 6.96 | **3.90** | 8.41 | 5.76 |
+
+### 2. Devil's advocate
+- *Fix the token, not the button.* Dark `--accent-ink` also fails on plain
+  `--bg` for plum (4.32). True, and that is the bigger bug. But it repaints
+  tabs, links and today markers app-wide in every accent, which is a design
+  call to make with screenshots and not at 3am. The button is new on this
+  branch and is what this branch broke. The global token goes to the backlog
+  with numbers.
+- *Mixing toward `--text` muddies the hue.* 30% toward the ink still reads
+  as the accent, and light mode comes out darker, which is the safer
+  direction. A per-accent table would be exact, but it would be five magic
+  values that rot when an accent is added.
+- *A test that parses CSS is brittle.* It resolves only `#hex`, `var()` and
+  `color-mix(in oklab)`, and throws on anything else rather than guessing.
+  It checks its own maths against known pairs (21:1, #777 = 4.48) first, so
+  a resolver that returns black cannot pass silently.
+- *Dark mode, 360px, ES/FR, ids.* Colour only. No layout, string or id
+  change.
+
+### 3. Refined solution
+`.toast-act` color is `color-mix(in oklab, var(--accent-ink) 70%, var(--text))`.
+The lowest result is 5.52:1, for plum in dark mode. The new
+`tools/test-toast-contrast.js` also covers plain, good and warn toast text.
+
+### 4. Implement
+- `www/css/app.css`: one declaration plus a comment explaining why.
+- `tools/test-toast-contrast.js` (new, 22 checks). It reads the accent list
+  from `config.js` and both theme blocks from `app.css`.
+
+### 5. Test, re-check & bug hunt
+- First run: the new test failed exactly the two dark cases above (20/22),
+  confirming it measures. After the fix it passes 22/22.
+- `npm test`: 18/18 files. `npm run check`: 42/42 parse, nine packs at 100%.
+- Re-read the diff: one CSS declaration and one new test file. Hover is
+  unchanged (`--accent-weak` background) and so is the focus ring.
+- Not run: a real-browser check. `node tools/<file>` needed approval, so the
+  test runs only through `npm test`.
+
+### Ideas debated
+1. **Commit the Undo window on sign-out.** Call `commitUndo()` and
+   `hideToast()` at the top of `signOut()`, before the outbox flush, so a
+   held-open Undo cannot put one user's row into the next session's queue.
+   Against: it is rare (it needs hover-hold plus sign-out within the
+   window). For: two lines, testable, and it closes a cross-account path.
+   **Survives.**
+2. **Raise dark `--accent-ink` for every accent.** Plum is 4.32 on `--bg`
+   (and lower on cards). Brick is 4.62 on `--bg` but under 4.5 on
+   `--surface-2`. Against: it repaints every accent's text in dark mode.
+   For: it is an AA failure on the most-used chrome (the active tab, links)
+   for 2 of 5 accents. Do it by lightening only when needed, and extend
+   `test-toast-contrast.js` into a token-wide contrast test.
+   **Survives, high priority.**
+3. **Drop the delete confirmation now that Undo exists.** Against: Undo is
+   six seconds long, refused for Google rows, and untested on a phone.
+   Removing the confirm would make the Google-row delete instant and
+   unrecoverable. **Killed** until Undo covers Google rows or has been used
+   on a device.

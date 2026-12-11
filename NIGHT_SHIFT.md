@@ -128,6 +128,22 @@ plugin install and a device).
 Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 `caya-checkin/` is a separate app and was not audited.
 
+- [x] **The Undo button failed AA in dark mode for plum and brick accents**
+  (3.65 and 3.90 on the toast). Fixed in pass 34: the button mixes 30% of
+  `--text` into `--accent-ink`, giving at least 5.52:1 for every accent in
+  both themes. Test: `tools/test-toast-contrast.js`.
+- [ ] **Dark `--accent-ink` fails AA for the plum accent app-wide** (pass 34).
+  It is 4.32:1 on `--bg` and lower on cards. Brick is 4.62 on `--bg` and
+  under 4.5 on `--surface-2`. It is used on the active tab, links, today
+  markers and the agenda. Lighten it only as far as each accent needs (for
+  example a larger white share), check the change with screenshots, and grow
+  `test-toast-contrast.js` into a token-wide contrast test.
+- [ ] **Commit the Undo window on sign-out** (pass 34). `signOut()` should
+  call `commitUndo()` and `hideToast()` before flushing the outbox. Otherwise
+  an Undo toast held open by hover survives sign-out: Ctrl+Z would then queue
+  the previous user's row (rejected by RLS), and the deferred image delete
+  would run with no session.
+
 - [ ] **Drop the delete confirm sheet now that Undo exists?** (pass 33) Two
   guards is the friction competitors avoid. Decide after Undo has been tried
   on a phone; Google-linked rows would still need the confirm.
