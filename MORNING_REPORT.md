@@ -1738,3 +1738,30 @@ audited the whole app for the same gap.
 - **Rejected:** keeping the 🔒 in front of the translated text (read aloud
   as noise).
 
+### Pass 32 (2026-12-11) — Protected time can no longer be dragged over
+- **What changed:** dragging a block onto protected time (Today or Week), or
+  typing one there with quick-add, is now refused with the same translated
+  explanation the block editor gives. The dragged block snaps back, and the
+  typed phrase stays so you only fix the time. Moving the protected block
+  itself still works.
+- **Worth knowing:** the code for this was already in the branch. This
+  morning's auto-checkpoint (`9103700`) swept it in from a session that never
+  logged it, **with one test failing**, so `npm test` was red when the shift
+  started. The code was right. The test expected Unix line endings and this
+  machine checks files out with Windows ones, so it could never pass here.
+  I fixed the test and audited the code line by line.
+- **Also:** NIGHT_SHIFT.md now has a competitor gap analysis (Structured,
+  Sunsama, Reclaim/Motion, Google/Fantastical, Todoist). It queues **undo
+  after delete** and **desktop keyboard shortcuts** next. All-day events and
+  a routine end date are listed but not queued: both need a database change.
+- **Tests:** `npm test` 16/16 files (was 15/16), `test-protected.js` 30/30.
+  `npm run check`: 41/41 parse, nine packs at 100%. **Not tried in a real
+  browser or on a phone.**
+- **Rejected:** letting a drag land with only a warning. Protected time means
+  nothing can be booked over it, and the block editor already refuses.
+- **Found:** the "Moved to …" toast after a drag is English; tests that read
+  source assume Unix line endings; the auto-checkpoint commits without
+  running tests (it could run `npm test` and say so in its message).
+- **Commands not permitted:** running one test file directly and redirecting
+  output to a file both needed approval, so I ran the whole suite instead.
+

@@ -391,3 +391,76 @@ the next pass rather than widened into this one.
   Both in the backlog.
 - Not run: a real browser, screen reader or phone. Shell `cat >>` and
   chained commands needed approval, so files were edited with Edit.
+
+## Pass 32 — Protected time now holds on drag and quick-add
+
+### 1. Proposal & competitor benchmark
+NIGHT_SHIFT.md had no "Competitor gap analysis" section, so I wrote one first
+(Structured, Sunsama, Reclaim/Motion, Google/Fantastical, Todoist/Things) and
+queued undo-after-delete and desktop shortcuts from it.
+Top unchecked item, marked high priority: only the block sheet refused a
+booking over protected time. Dragging a block on Today or Week and both
+quick-add surfaces saved straight over it, breaking "nothing else can be
+booked over it".
+Benchmark: Reclaim and Motion treat protected habits and focus time as hard
+constraints for every scheduling path, manual drag included, and say why
+when they refuse.
+Finding on arrival: the pre-shift auto-checkpoint `9103700` already held an
+implementation (`refuseProtected()` in `sheets.js`, called from all five
+routes, plus `tools/test-protected.js`), from a session that never logged
+it. One of its 30 checks failed, so `npm test` was red at the start of the
+shift. This pass is the audit that work never got, plus the fix.
+
+### 2. Devil's advocate
+- *Snapping a drag back is hostile.* It could leave a user wondering why the
+  block jumped. But it speaks and shows the same translated toast as the
+  sheet ("Deep work is protected time (6:00–7:00)") with a warn haptic. The
+  alternative, a silent double-booking, is the bug.
+- *Allow it with a warning instead?* That is what "protected" means
+  elsewhere: no. Reclaim/Motion hard-block, and so does Cadence's own sheet.
+  One rule on every route is easier to understand than one rule per gesture.
+- *Moving the protected block itself.* It must still move freely: the
+  helper skips when the dragged block is protected, as the sheet always did.
+- *Quick-add loses the typed phrase?* No: both surfaces return before
+  clearing, so only the time needs fixing.
+- *Dark mode / 360px / ES-FR length:* no new UI. The toast already wraps and
+  was translated in pass 31.
+- *Ids, sync, data:* no ids, actions or schema change; a refusal writes
+  nothing, so no outbox entry.
+- *Simpler option:* there is none smaller than one guard per route.
+
+### 3. Refined solution
+Kept the existing implementation unchanged after reading it line by line.
+The failing check was the test's fault, not the code's: its regex required
+LF between lines, and this checkout has CRLF, so it could never pass on the
+machine that builds the APK. Changed `\n` to `\s*` (anchored on the `{`).
+Checked the other routes that create blocks: task → slot, "fill gaps" and
+the task-sheet suggestion all place blocks via `freeGaps()` or
+`suggestTimes()`, which already avoid every busy minute, protected or not.
+Imports (Google, ICS) deliberately do not refuse; dropping someone else's
+event silently would be worse.
+
+### 4. Implement
+- `tools/test-protected.js`: one regex made line-ending agnostic, with a
+  comment saying why.
+- `NIGHT_SHIFT.md`: competitor gap analysis section, two new queue items,
+  the item marked done, three backlog findings.
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 16/16 files pass (was 15/16 at the start of the shift);
+  `test-protected.js` 30/30.
+- `npm run check`: 41/41 parse, 504 keys, nine packs at 100% under strict.
+- Re-read the checkpoint's code diff: Today drag resets `top` on refusal
+  (the transform is already cleared); Week drag clears the transform before
+  asking, so the block is back without a repaint. `ignoreKey` is the
+  dragged occurrence's key, so a block never clashes with itself. Moving
+  a routine occurrence to another day ignores `r:id:fromDay`, which is
+  correct (the same routine on the target day is a different occurrence).
+- Edge cases: touching edges (end == start) are allowed and tested; a
+  deleted protected block guards nothing (tested); French toast (tested).
+  Double drop: each pointerup is one decision; a refusal saves nothing.
+- Found, logged: `Moved to …` toast is English (Today and Week); source-shape
+  tests assume LF; the auto-checkpoint commits without running tests.
+- Not run: a real browser, phone or screen reader. Running a single test
+  file with `node tools/…` and redirecting output to a file needed approval,
+  so the whole suite was run and filtered.

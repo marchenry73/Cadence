@@ -68,8 +68,24 @@
   badge were English in every language and are now translated. Pass 30:
   Today's lock and ↻ flags on blocks speak "Protected" / "Routine" in the
   chosen language instead of glyph names and English tooltips. Pass 31: the
-  toast that explains a refused save over protected time is translated.)
+  toast that explains a refused save over protected time is translated.
+  Pass 32: dragging and quick-add can no longer book over protected time.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
+- [x] **Protected time holds on every route** (gap analysis, pass 32). Drag on
+  Today and Week, and both quick-add surfaces, now refuse a booking over
+  protected time with the translated toast, as the block sheet did.
+- [ ] **Undo after delete** (gap analysis). Deleting a block, task or goal is
+  instant and permanent; the confirm sheet is the only guard. A toast with
+  an Undo button that re-saves the removed row(s) locally is the Google
+  Calendar / Todoist / Sunsama pattern, and replaces "are you sure?" friction
+  with recovery. No migration: it re-saves what `remove()` dropped. Must cover
+  a routine's overrides (`removeRoutineAndOverrides`) and image cleanup
+  (`imagesToDelete` must wait until the undo window closes).
+- [ ] **Desktop keyboard shortcuts** (gap analysis). Fantastical, Notion
+  Calendar and Akiflow are judged on these within minutes. Minimal set: `N`
+  quick-add, `T` today, `←`/`→` previous/next day, `/` search, `?` a
+  translated cheat-sheet. Ignore keys while typing in a field or with a
+  sheet open.
 
 ## Competitor Benchmark
 Full evidence is in `COMPETITIVE-SCORECARD.md` (Fantastical, Notion Calendar,
@@ -85,6 +101,26 @@ is the short version each cycle checks against:
   VoiceOver and TalkBack. Cadence matched this in pass 25.
 - **Dense days stay readable.** The field mostly fails here (lanes shrink
   with no floor). Cadence's collapse is a strength to keep.
+
+## Competitor gap analysis
+Written in pass 32 from `GAP-ANALYSIS.md`, `COMPETITIVE-SCORECARD.md` and the
+code as it stands. Domain: a personal day planner (time-blocking, routines,
+goals, tasks) on phone and web.
+
+| Competitor | What it does that Cadence does not (checked in code) |
+|---|---|
+| **Structured** (day planner, iOS/Android) | All-day/multi-day items (vacations); undo; inbox-to-timeline drag. |
+| **Sunsama** (daily planning) | Undo on every delete; keyboard-first planning; a guided "plan tomorrow" ritual (Cadence awards points for it but has no flow). |
+| **Reclaim / Motion** (auto-scheduling) | Protected habits/focus time that NOTHING can book over (Cadence enforced it only in the block sheet until pass 32); time zones on booking links. |
+| **Google Calendar / Fantastical** | Undo snackbar; keyboard shortcuts; all-day events; recurrence "ends on" date; time zones. |
+| **Todoist / Things** (tasks) | Undo; edit and reorder subtasks in place. |
+
+Gaps turned into Priority Queue items (night-shift-safe, no migration):
+protected time on every route (done, pass 32), undo after delete, desktop
+keyboard shortcuts. Gaps NOT queued because they need a schema change or a
+device: all-day/multi-day events and a routine "ends on" date (new columns),
+booking time zones (already in the backlog), Android notifications (needs a
+plugin install and a device).
 
 ## Discovered Backlog
 Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
@@ -412,8 +448,13 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   Fixed in pass 31: `block.clashProtected` in all nine packs; the 🔒 is
   dropped because the toast is spoken and the sentence already says it.
   Test: `tools/test-i18n-strings.js` (5 checks).
-- [ ] **Drag and quick-add can book over protected time** (found in pass
-  31). Only the block sheet's `blockSave` calls `protectedClash()`. Dragging
+- [x] **Drag and quick-add can book over protected time** (found in pass
+  31). Fixed by an unlogged session whose work the 2026-12-11 auto-checkpoint
+  (`9103700`) swept in with one check failing; audited and finished in pass
+  32. One helper, `refuseProtected()` in `sheets.js`, is called by the block
+  sheet, quick-add sheet, Today's line, Today drag and Week drag. Task → slot,
+  "fill gaps" and "Find me a time" already avoid all busy time
+  (`freeGaps`/`suggestTimes`). Test: `tools/test-protected.js` (30 checks). Only the block sheet's `blockSave` calls `protectedClash()`. Dragging
   a block on Today (`view.today.js` ~398–402) and quick-add (~507) save
   straight away, so the "Nothing else can be booked over it" promise is
   broken by the two fastest ways to move or add a block. Fix: check
@@ -424,6 +465,19 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   `` `Scheduled ${time}` `` (task → slot), `view.review.js` ~205
   `` `Badge earned — ${name}` ``, `view.today.js` ~511 `` `Task: ${title}` ``
   (quick-add). Badge names themselves may be English too; check `gamify.js`.
+  Pass 32 found a fourth, twice: `` `Moved to ${day}` `` after a drag to
+  another day, `view.today.js` ~410 and `view.calendar.js` ~85.
+- [ ] **Source-shape tests assume LF line endings** (found in pass 32). This
+  checkout is CRLF (`core.autocrlf`), so a regex with a literal `\n` across
+  lines can never match here. `test-protected.js` shipped failing for that
+  reason alone. Either add `.gitattributes` with `* text=auto eol=lf` (a
+  repo-wide renormalise, so its own commit) or have each test's `read()`
+  strip `\r`.
+- [ ] **The auto-checkpoint committed a failing test** (found in pass 32).
+  The pre-shift checkpoint commits whatever is in the tree without running
+  `npm test`, so an interrupted session's half-checked work lands looking
+  finished. Worth having the checkpoint script run `npm test` and say so in
+  its message when it fails.
 - [ ] **`check-i18n` misses English inside single-quoted HTML, `title=`
   attributes and `return` values** (found in pass 29). This is how the
   suggestion strings and the block flags slipped through. Widen the scan

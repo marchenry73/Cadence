@@ -141,8 +141,10 @@ function check(name, ok, detail = '') {
     (sheets.match(/protectedClash\(/g) || []).length === 1);
   check('Today drag asks the helper with the block itself ignored',
     /refuseProtected\(targetDay, newStart, newStart \+ dur, occ\.key, !!occ\.protected\)/.test(today));
+  // \s*, not \n: a Windows checkout has CRLF endings (core.autocrlf), and a
+  // bare \n here made this check impossible to pass on the machine that ships.
   check('Today drag puts a refused block back where it was',
-    /refuseProtected\(targetDay[^\n]*\n\s*el\.style\.top = origTop \+ 'px';\n\s*return;/.test(today));
+    /refuseProtected\(targetDay[^\n]*\{\s*el\.style\.top = origTop \+ 'px';\s*return;/.test(today));
   check('Today drag refuses before it saves',
     today.indexOf('refuseProtected(targetDay') < today.indexOf("save('events', { id: occ.id, day: targetDay"));
   check('Week drag asks the helper with the block itself ignored',
