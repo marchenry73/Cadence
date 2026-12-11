@@ -317,6 +317,24 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   await setLang('en');
   check('en: block.protected reads "Protected"', t('block.protected') === 'Protected');
 
+  // --- the protected-time clash toast (pass 31) ---
+  // The line that explains why a save was refused was an English template.
+  const sheets_ = read('sheets.js');
+  check('clash toast: no hardcoded English', !/is protected \$\{/.test(sheets_));
+  check('clash toast: uses block.clashProtected with title and time',
+    /toast\(t\('block\.clashProtected', \{ title: clash\.title, time: fmtRange\(/.test(sheets_));
+  // A title with replacement-pattern characters must come through verbatim.
+  const slots = { title: 'Gym $& co', time: '6:00–7:00' };
+  for (const code of ['es', 'fr']) {
+    await setLang(code);
+    const s = t('block.clashProtected', slots);
+    check(`${code}: clash toast is translated and keeps both slots`,
+      s !== EN['block.clashProtected'] && !s.includes('{') && s.includes('Gym $& co') && s.includes('6:00–7:00') && !/is protected/.test(s), s);
+  }
+  await setLang('en');
+  check('en: clash toast reads naturally',
+    t('block.clashProtected', slots) === 'Gym $& co is protected time (6:00–7:00)', t('block.clashProtected', slots));
+
   console.log(failed ? `\n${failed} check(s) failed.` : '\nAll checks passed.');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1722,3 +1722,19 @@ audited the whole app for the same gap.
 - **Added to the backlog:** the toast shown when a save is refused because
   it overlaps protected time is still English.
 
+### Pass 31 — "This time is protected" now speaks your language
+- **What changed:** when you try to save a block over protected time, the
+  app refuses and says why. That line was English in every language; it
+  now reads e.g. "Gym es tiempo protegido (6:00–7:00)". The 🔒 in front was
+  dropped because screen readers said "locked" before the sentence, and
+  the sentence already says "protected".
+- **Tests:** `npm test` 15/15 files (5 new checks in
+  `tools/test-i18n-strings.js`). `npm run check`: 41/41 parse, 504 keys,
+  nine packs at 100%. **Not tried in a real browser or on a phone.**
+- **Found, worth your attention:** dragging a block on Today, and adding
+  one with quick-add, never check protected time, so both can book over it.
+  Only the block sheet enforces it. Logged as high priority for next pass.
+  Three more English toasts too ("Scheduled …", "Badge earned — …", "Task: …").
+- **Rejected:** keeping the 🔒 in front of the translated text (read aloud
+  as noise).
+

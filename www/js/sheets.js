@@ -534,7 +534,9 @@ export const sheetActions = {
     const ignore = draft.id ? (draft.kind === 'routine' ? 'r:' + draft.routine_id + ':' + draft.day : 'e:' + draft.id) : null;
     const clash = protectedClash(draft.day, start, end, ignore);
     if (clash && !draft.protectedTime) {
-      toast(`🔒 ${clash.title} is protected ${fmtRange(clash.start, clash.end, S.prefs.clock24)}`, 'warn');
+      // No 🔒 in front: the sentence already says "protected", and the toast
+      // is spoken, so a glyph would be read out as "locked" first.
+      toast(t('block.clashProtected', { title: clash.title, time: fmtRange(clash.start, clash.end, S.prefs.clock24) }), 'warn');
       haptic('warn');
       return;
     }

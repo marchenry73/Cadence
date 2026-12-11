@@ -174,6 +174,7 @@ export default {
   'block.goal': 'Welchem Ziel dient das?', 'block.goalHint': 'Die Stunden landen in deinem Wochenrückblick',
   'block.protect': 'Diese Zeit schützen', 'block.protectHint': 'Nichts anderes kann darüber gebucht werden',
   'block.protected': 'Geschützt',
+  'block.clashProtected': '{title} ist geschützte Zeit ({time})',
   'task.noSlotToday': 'Heute ist keine freie Lücke lang genug',
   'goal.emptyBody': 'Ziele machen aus verstreuten Tagen eine Richtung. Fang mit einem an — oder leih dir eine Idee.',
   'goal.showIdeas': 'Zeig mir Ideen',

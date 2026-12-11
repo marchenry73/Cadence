@@ -67,7 +67,8 @@
   re-checked with no regression; "Find me a time" reasons and its "Best"
   badge were English in every language and are now translated. Pass 30:
   Today's lock and ↻ flags on blocks speak "Protected" / "Routine" in the
-  chosen language instead of glyph names and English tooltips.)
+  chosen language instead of glyph names and English tooltips. Pass 31: the
+  toast that explains a refused save over protected time is translated.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
 
 ## Competitor Benchmark
@@ -403,11 +404,26 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   `flag()` helper draws both as `role="img"` with a translated
   `aria-label` and `title` (`block.routine`, new `block.protected` in all
   nine packs). Test: `tools/test-i18n-strings.js` (8 checks).
-- [ ] **The protected-time clash toast is English** (found in pass 30).
+- [x] **The protected-time clash toast is English** (found in pass 30).
   `sheets.js` ~537: `` toast(`🔒 ${clash.title} is protected ${fmtRange(…)}`) ``
   is the message shown when a save is refused because it would overlap
   protected time — the moment the feature explains itself. Needs a
   `block.clashProtected` key with `{title}` and `{time}` slots.
+  Fixed in pass 31: `block.clashProtected` in all nine packs; the 🔒 is
+  dropped because the toast is spoken and the sentence already says it.
+  Test: `tools/test-i18n-strings.js` (5 checks).
+- [ ] **Drag and quick-add can book over protected time** (found in pass
+  31). Only the block sheet's `blockSave` calls `protectedClash()`. Dragging
+  a block on Today (`view.today.js` ~398–402) and quick-add (~507) save
+  straight away, so the "Nothing else can be booked over it" promise is
+  broken by the two fastest ways to move or add a block. Fix: check
+  `protectedClash()` in both, snap a drag back with the pass 31 toast.
+  Check `view.calendar.js` drags too. High priority — it is a broken promise,
+  not a wording issue.
+- [ ] **Three more English toasts** (found in pass 31): `sheets.js` ~772
+  `` `Scheduled ${time}` `` (task → slot), `view.review.js` ~205
+  `` `Badge earned — ${name}` ``, `view.today.js` ~511 `` `Task: ${title}` ``
+  (quick-add). Badge names themselves may be English too; check `gamify.js`.
 - [ ] **`check-i18n` misses English inside single-quoted HTML, `title=`
   attributes and `return` values** (found in pass 29). This is how the
   suggestion strings and the block flags slipped through. Widen the scan

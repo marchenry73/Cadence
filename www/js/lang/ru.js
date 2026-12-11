@@ -174,6 +174,7 @@ export default {
   'block.goal': 'Какой цели это служит?', 'block.goalHint': 'Часы попадут в недельный обзор',
   'block.protect': 'Защитить это время', 'block.protectHint': 'Поверх ничего нельзя будет запланировать',
   'block.protected': 'Защищено',
+  'block.clashProtected': '«{title}» — защищённое время ({time})',
   'task.noSlotToday': 'Сегодня нет достаточно длинного свободного окна',
   'goal.emptyBody': 'Цели превращают разрозненные дни в направление. Начните с одной — или возьмите идею.',
   'goal.showIdeas': 'Показать идеи',

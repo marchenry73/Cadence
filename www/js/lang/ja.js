@@ -174,6 +174,7 @@ export default {
   'block.goal': 'どの目標のため？', 'block.goalHint': '時間は週の振り返りに反映されます',
   'block.protect': 'この時間を確保する', 'block.protectHint': 'ほかの予定を重ねて入れられなくなります',
   'block.protected': '確保済み',
+  'block.clashProtected': '「{title}」は確保済みの時間です（{time}）',
   'task.noSlotToday': '今日は十分な長さの空き時間がありません',
   'goal.emptyBody': '目標があれば、ばらばらの毎日に方向が生まれます。まず1つ——またはアイデアを借りましょう。',
   'goal.showIdeas': 'アイデアを見る',

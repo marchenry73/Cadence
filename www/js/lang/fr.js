@@ -174,6 +174,7 @@ export default {
   'block.goal': 'Au service de quel objectif ?', 'block.goalHint': 'Les heures apparaissent dans votre bilan hebdomadaire',
   'block.protect': 'Protéger ce créneau', 'block.protectHint': 'Rien d’autre ne pourra y être réservé',
   'block.protected': 'Protégé',
+  'block.clashProtected': '{title} est un créneau protégé ({time})',
   'task.noSlotToday': 'Aucun créneau libre assez long aujourd’hui',
   'goal.emptyBody': 'Les objectifs donnent une direction aux journées éparpillées. Commencez par un — ou empruntez une idée.',
   'goal.showIdeas': 'Montrez-moi des idées',

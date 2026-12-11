@@ -342,3 +342,52 @@ the flags are drawn; Week has none).
 2. **Show "Protected" as visible text on tall blocks.** *Against:* the lock
    is understood, and words would crowd the title on 360px in French.
    **Killed.**
+
+## Pass 31 — The protected-time clash toast was English
+
+### 1. Proposal & competitor benchmark
+When a block save would overlap protected time, `blockSave` refuses it with
+`` toast(`🔒 ${clash.title} is protected ${range}`) `` — an English template
+in every language, shown at the one moment the feature explains itself.
+Proposal: `block.clashProtected` = "{title} is protected time ({time})"
+with slots, in all nine packs.
+Benchmark: Reclaim and Motion explain a refused or moved booking in the
+UI language with the name of the protected block; Google Calendar's
+"Focus time" decline message is localized. Nobody leaves the refusal
+reason in English.
+
+### 2. Devil's advocate
+- *It's a toast, seen for 2.6 s.* True, but it is spoken too (pass 6), and
+  without it the user just sees their save silently not happen.
+- *Word order:* a concatenated "X is protected Y" cannot be translated;
+  slots let ja/zh put the title in quotes and ru use «».
+- *Length / 360px:* the French line is ~30% longer; the toast wraps
+  (`overflow-wrap` since pass 15), no layout change. Dark mode: same
+  `warn` class, no colour touched.
+- *Drop the 🔒?* Loses a visual cue. But the toast goes through
+  `announce()`, so the glyph is read "locked" before the sentence, and the
+  sentence already says "protected"; the `warn` style still marks it.
+- *Ids, data, sync:* nothing stored, no ids or actions change.
+- *Simpler:* nothing simpler than one key.
+
+### 3. Refined solution
+Kept, with the glyph dropped. While checking, found that drag and
+quick-add never call `protectedClash()` at all — a bigger bug, logged for
+the next pass rather than widened into this one.
+
+### 4. Implement
+- `www/js/sheets.js`: toast uses `t('block.clashProtected', {title, time})`.
+- `www/js/i18n.js` + nine packs: `block.clashProtected`.
+- `tools/test-i18n-strings.js`: 5 checks (template gone, key used with both
+  slots, es/fr translated with slots filled and a `$&` title kept verbatim,
+  English reads naturally).
+
+### 5. Test, re-check & bug hunt
+- `npm test`: 15/15 files pass; the first new check fails on the old code.
+- `npm run check`: 41/41 parse, 504 keys, nine packs at 100% under strict.
+- Diff re-read: the toast uses `textContent`, so a title with `<` is safe;
+  `t()` does not treat `$&` as a pattern (tested). Long title: wraps.
+- Found: drag/quick-add bypass protected time; three more English toasts.
+  Both in the backlog.
+- Not run: a real browser, screen reader or phone. Shell `cat >>` and
+  chained commands needed approval, so files were edited with Edit.

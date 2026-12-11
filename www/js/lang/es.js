@@ -174,6 +174,7 @@ export default {
   'block.goal': '¿A qué objetivo sirve?', 'block.goalHint': 'Las horas aparecen en tu revisión semanal',
   'block.protect': 'Proteger este tiempo', 'block.protectHint': 'No se podrá reservar nada encima',
   'block.protected': 'Protegido',
+  'block.clashProtected': '{title} es tiempo protegido ({time})',
   'task.noSlotToday': 'Hoy no hay un hueco libre lo bastante largo',
   'goal.emptyBody': 'Los objetivos convierten días dispersos en una dirección. Empieza con uno — o toma prestada una idea.',
   'goal.showIdeas': 'Muéstrame ideas',

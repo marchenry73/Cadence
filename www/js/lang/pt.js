@@ -174,6 +174,7 @@ export default {
   'block.goal': 'Serve a qual meta?', 'block.goalHint': 'As horas aparecem na sua revisão semanal',
   'block.protect': 'Proteger este horário', 'block.protectHint': 'Nada mais pode ser marcado por cima',
   'block.protected': 'Protegido',
+  'block.clashProtected': '{title} é um tempo protegido ({time})',
   'task.noSlotToday': 'Nenhum horário livre longo o bastante hoje',
   'goal.emptyBody': 'Metas transformam dias soltos em uma direção. Comece com uma — ou pegue uma ideia emprestada.',
   'goal.showIdeas': 'Mostre ideias',
