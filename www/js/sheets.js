@@ -404,10 +404,29 @@ export function previewPhrase(text) {
     : `<b>${esc(p.title)}</b><span class="dim"> · ${esc(t('nav.tasks'))} · ${p.est_min}${esc(t('common.minutes'))}${cat ? ' · ' + esc(cat) : ''}</span>`;
 }
 
+// The one rule for every way a block lands on the calendar (the block
+// sheet, quick-add, dragging on Today or Week): it may not overlap
+// protected time, and the user is told why. A block that is itself
+// protected may, as the block sheet always allowed. Returns true when
+// refused, so the caller leaves everything as it was. Imports (Google, ICS)
+// do not ask: refusing there would silently drop someone else's event.
+export function refuseProtected(day, start, end, ignoreKey = null, selfProtected = false) {
+  if (selfProtected) return false;
+  const clash = protectedClash(day, start, end, ignoreKey);
+  if (!clash) return false;
+  // No 🔒 in front: the sentence already says "protected", and the toast
+  // is spoken, so a glyph would be read out as "locked" first.
+  toast(t('block.clashProtected', { title: clash.title, time: fmtRange(clash.start, clash.end, S.prefs.clock24) }), 'warn');
+  haptic('warn');
+  return true;
+}
+
 function commitQuickAdd() {
   const p = parsePhrase($('input[name=phrase]')?.value);
   if (!p) { toast(t('block.title')); return; }
   if (p.type === 'block') {
+    // Refused: the sheet stays open with the phrase, so a time can be fixed.
+    if (refuseProtected(p.day, p.start, p.end)) return;
     save('events', { title: p.title, day: p.day, start_min: p.start, end_min: p.end, category_id: p.category_id });
   } else {
     save('tasks', { title: p.title, due_date: p.day, est_min: p.est_min, category_id: p.category_id, importance: 5, urgency: 5 });
@@ -532,14 +551,7 @@ export const sheetActions = {
     // Protected time is the whole promise of the feature: refuse the save
     // rather than quietly double-booking over it.
     const ignore = draft.id ? (draft.kind === 'routine' ? 'r:' + draft.routine_id + ':' + draft.day : 'e:' + draft.id) : null;
-    const clash = protectedClash(draft.day, start, end, ignore);
-    if (clash && !draft.protectedTime) {
-      // No 🔒 in front: the sentence already says "protected", and the toast
-      // is spoken, so a glyph would be read out as "locked" first.
-      toast(t('block.clashProtected', { title: clash.title, time: fmtRange(clash.start, clash.end, S.prefs.clock24) }), 'warn');
-      haptic('warn');
-      return;
-    }
+    if (refuseProtected(draft.day, start, end, ignore, !!draft.protectedTime)) return;
 
     const patch = {
       title, start_min: start, end_min: end,

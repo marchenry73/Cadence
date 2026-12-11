@@ -4,7 +4,7 @@
 import { S, weekDays, monthGrid, occurrencesOn, dayLoad, catColor, catById, categoryTotals, save, isBlockDone } from './state.js';
 import { t, dateLabel, monthLabel, monthParts, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, fmtDur, todayISO, addDays, fromISO, iso, hexA, snap, minutesNow, DAY_MINUTES } from './util.js';
-import { openBlockSheet } from './sheets.js';
+import { openBlockSheet, refuseProtected } from './sheets.js';
 import { registerActions, haptic, toast, openSheet } from './ui.js';
 import { packOverlaps, laneStyle, revealMinute, openingMinute, capDensity, overflowW, typeScale, GAP_PX, offHoursBand, inFocusMin, placeInGrid } from './layout.js';
 import { whenLabel } from './search.js';
@@ -71,6 +71,8 @@ function installWeekDrag(root) {
     const rel = e.clientY - offY - bodyEl.getBoundingClientRect().top;
     const newStart = Math.max(0, Math.min(DAY_MINUTES - dur, snap((rel / weekPph()) * 60, 15)));
     if (toDay === fromDay && newStart === occ.start) return;
+    // Refused: the transform is already cleared above, so the block is back.
+    if (refuseProtected(toDay, newStart, newStart + dur, occ.key, !!occ.protected)) return;
     if (occ.kind === 'routine') {
       save('events', {
         title: occ.title, day: toDay, start_min: newStart, end_min: newStart + dur,
