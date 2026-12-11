@@ -196,6 +196,44 @@ function group(n, role = null) {
   check('checklist: no handler repaints the list by hand any more',
     acts.length > 0 && !/checklistList'\)\.innerHTML/.test(acts) && (acts.match(/repaintChecklist\(/g) || []).length === 3);
   check('checklist: repaint puts focus back', /function repaintChecklist[\s\S]{0,700}\.focus\(\{ preventScroll: true \}\)/.test(sheets));
+  // Pass 26: the add field had only an English placeholder (no name once
+  // typed in) and Enter did nothing.
+  check('checklist: the add field has a translated name',
+    /id="chkInput"[^>]*aria-label="\$\{esc\(t\('task\.addStep'\)\)\}"/.test(sheets));
+  const taskSheet = sheets.slice(sheets.indexOf('export function openTaskSheet'), sheets.indexOf('const rangeInput'));
+  check('checklist: Enter in the add field adds the step',
+    /onMount:[\s\S]{0,200}#chkInput[\s\S]{0,200}e\.key !== 'Enter' \|\| e\.isComposing[\s\S]{0,120}sheetActions\.chkAdd\(\)/.test(taskSheet));
+
+  // Pass 27: category swatches were named by hex ("#E8604A", spelled out
+  // character by character), and accent names were English in every language.
+  const { CATEGORY_COLORS, ACCENTS, COLOR_KEYS } = await import(mod('config.js'));
+  const { EN } = await import(mod('i18n.js'));
+  const { colorName } = await import(mod('ui.js'));
+  const unnamed = [...CATEGORY_COLORS, ...ACCENTS].filter(c => !COLOR_KEYS[c] || !EN[COLOR_KEYS[c]]);
+  check('swatches: every palette colour has a translated name', !unnamed.length, unnamed.join(', '));
+  const names = [...new Set([...CATEGORY_COLORS, ...ACCENTS])].map(colorName);
+  check('swatches: no two colours share a name', new Set(names).size === names.length, names.join(', '));
+  check('swatches: colorName() speaks a name, not the hex',
+    colorName('#3E8E7E') === 'Teal' && colorName('#e8604a') === 'Coral');
+  check('swatches: an unknown colour falls back to its hex', colorName('#123456') === '#123456' && colorName(null) === '');
+  check('swatches: the category sheet names each swatch',
+    /data-act="catColor"[^>]*aria-label="\$\{esc\(colorName\(p\)\)\}"/.test(sheets) && !/aria-label="\$\{p\}"/.test(sheets));
+  check('swatches: the category colour group is labelled, not as "Accent"',
+    /id="catColorLabel">\$\{esc\(t\('set\.catColor'\)\)\}[\s\S]{0,120}role="group" aria-labelledby="catColorLabel"/.test(sheets));
+  check('swatches: Settings accents use colorName()',
+    /data-act="prefColor"[^>]*aria-label="\$\{esc\(colorName\(c\)\)\}"/.test(read('view.settings.js')));
+  // Pass 28: suggested "Admin" was #8A7E70, which the category sheet did not
+  // offer, so editing it showed no swatch selected. Every suggested or
+  // starter colour must be one the sheet can show as picked.
+  const settingsSrc = read('view.settings.js');
+  const suggested = settingsSrc.slice(settingsSrc.indexOf('const SUGGESTED_CATS'), settingsSrc.indexOf('function suggestedCats'));
+  const suggestedHex = suggested.match(/#[0-9A-Fa-f]{6}/g) || [];
+  const offPalette = suggestedHex.filter(h => !CATEGORY_COLORS.includes(h));
+  check('swatches: every suggested category colour is in the palette',
+    suggestedHex.length === 8 && !offPalette.length, offPalette.join(', ') || `${suggestedHex.length} found`);
+  check('swatches: onboarding starter colours still index the original palette',
+    CATEGORY_COLORS.slice(0, 8).join() === '#E8604A,#3E8E7E,#8670B3,#4F86C6,#C97A3A,#C15B7C,#8FA84E,#B54A42');
+  check('swatches: the neutral is named "Stone"', colorName('#8A7E70') === 'Stone');
 
   const app = read('app.js');
   check('tabs: aria-current is updated with the highlight',

@@ -4,13 +4,21 @@
 import { S, occurrencesOn, dayLoad, freeGaps, catColor, save, nextUp, openTasks, mine, goalProgress, taskScore, isBlockDone, markBlockDone, unmarkBlockDone } from './state.js';
 import { t, dateLabel } from './i18n.js';
 import { esc, fmtTime, fmtRange, fmtDur, todayISO, addDays, minutesNow, DAY_MINUTES, snap } from './util.js';
-import { openBlockSheet, openQuickAdd, parsePhrase, previewPhrase } from './sheets.js';
+import { openBlockSheet, openQuickAdd, parsePhrase, previewPhrase, refuseProtected } from './sheets.js';
 import { openTaskSheet } from './sheets.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, $ } from './ui.js';
 import { startTimer, pauseTimer, resetTimer, snapshot, onTimer, timerChip } from './timer.js';
 import { playCue } from './notify.js';
 import { streakNow } from './gamify.js';
 import { packOverlaps, laneStyle, revealMinute, openingMinute, capDensity, overflowW, typeScale, GAP_PX, offHoursBand, inFocusMin, placeInGrid } from './layout.js';
+
+// A glyph that marks a block (lock = protected, ↻ = routine). The block is a
+// button whose spoken name comes from its content, so a bare glyph was read
+// as "locked, clockwise open circle arrow". role="img" with a translated
+// label makes it say "Protected" / "Routine"; title is the same word for a
+// mouse hover. Pass 30.
+const flag = (cls, key, glyph) =>
+  `<span class="${cls}" role="img" aria-label="${esc(t(key))}" title="${esc(t(key))}">${glyph}</span>`;
 
 const pxPerHour = () => S.prefs.density === 'compact' ? 52 : 68;
 
@@ -238,8 +246,8 @@ function spine() {
         ${h > 46 * scale ? `<span class="block-time">${esc(fmtRange(o.start, o.end, S.prefs.clock24))}</span>` : ''}
       </span>
       ${o.image_path ? `<img class="block-img" data-img="${esc(o.image_path)}" alt="">` : ''}
-      ${o.protected ? '<span class="protect-flag" title="Protected">\u{1F512}</span>' : ''}
-      ${o.kind === 'routine' ? '<span class="block-flag" title="Routine">\u21bb</span>' : ''}
+      ${o.protected ? flag('protect-flag', 'block.protected', '\u{1F512}') : ''}
+      ${o.kind === 'routine' ? flag('block-flag', 'block.routine', '\u21bb') : ''}
     </button>`;
   }).join('');
 
@@ -385,6 +393,11 @@ function installBlockDrag(root) {
     const targetDay = shift ? addDays(S.day, shift) : S.day;
     const newStart = Math.max(0, Math.min(DAY_MINUTES - dur, snap((parseFloat(el.style.top) / pph) * 60, 15)));
     if (newStart === occ.start && targetDay === S.day) return;
+    // Refused: nothing is saved, so nothing repaints; put the block back.
+    if (refuseProtected(targetDay, newStart, newStart + dur, occ.key, !!occ.protected)) {
+      el.style.top = origTop + 'px';
+      return;
+    }
     if (occ.kind === 'routine') {
       save('events', {
         title: occ.title, day: targetDay, start_min: newStart, end_min: newStart + dur,
@@ -496,6 +509,8 @@ function commitNL() {
   const p = parsePhrase(input?.value);
   if (!p) { toast(t('today.nlHint', { a: '“Gym 6–7am”', b: '“Call mum tomorrow 30m”' }), 'warn'); return; }
   if (p.type === 'block') {
+    // Refused: the line keeps its text, so only the time needs changing.
+    if (refuseProtected(p.day, p.start, p.end)) return;
     save('events', { title: p.title, day: p.day, start_min: p.start, end_min: p.end, category_id: p.category_id });
     toast(`${p.title} · ${fmtTime(p.start, S.prefs.clock24)}`, 'good');
   } else {

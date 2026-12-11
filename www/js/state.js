@@ -153,6 +153,24 @@ export function remove(table, id) {
   notify('remove:' + table);
 }
 
+// Put a row back as it was: the other half of an Undo. Unlike save() it
+// keeps the row's own user_id rather than stamping the current user's, and
+// it clears deleted_at so the upsert un-deletes it on the server and every
+// other device (a newer updated_at wins over the tombstone). A row that is
+// still here (a routine whose skip_dates an Undo rolls back) is patched,
+// not replaced, so an edit made meanwhile to another field survives.
+export function restore(table, row) {
+  if (!row?.id || !S[table]) return null;
+  const list = S[table];
+  const existing = list.find(r => r.id === row.id);
+  const out = { ...(existing || {}), ...row, deleted_at: null, updated_at: now() };
+  delete out._local;
+  if (existing) list[list.indexOf(existing)] = out; else list.push(out);
+  if (!S.guest) { enqueue(table, out); cacheSet(table, S[table]); }
+  notify('save:' + table);
+  return out;
+}
+
 // google.js registers here rather than state.js importing it, which would
 // make the store depend on a sync backend it should know nothing about.
 let onLocalDelete = null;

@@ -175,7 +175,12 @@ const file = (head, size = 1000) => new Blob([head, new Uint8Array(Math.max(0, s
   check('the block sheet cleans up when it closes', /onDismiss:[\s\S]{0,200}imagesToDelete\(/.test(src));
   check('save waits for an upload in flight', /blockSave: \(\) => \{\s*\/\/[^\n]*\n\s*if \(draft\.uploading\)/.test(src));
   check('save records what it kept', /draft\.saved = true;\s*draft\.kept = kept/.test(body('blockSave')));
-  check('delete records that nothing is kept', /draft\.saved = true;\s*draft\.kept = null/.test(body('blockDelete')));
+  // Since Undo (pass 33) the event's own image survives the close while the
+  // delete can still be undone; undo.js deletes it when the window shuts.
+  // Anything not undoable (Google-linked, a routine) still keeps nothing.
+  check('delete keeps nothing but an undoable event\'s own image',
+    /draft\.saved = true;\s*draft\.kept = ownImage/.test(body('blockDelete'))
+    && /const ownImage = canUndo && draft\.kind === 'event' \? draft\.origImage : null/.test(body('blockDelete')));
   check('save and delete no longer delete files themselves',
     !/deleteImage/.test(body('blockSave')) && !/deleteImage/.test(body('blockDelete')));
   check('an upload that finishes after close is deleted', /if \(d\.closed\) \{ deleteImage\(path\); return; \}/.test(body('blockImageAdd')));

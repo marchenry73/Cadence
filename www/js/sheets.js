@@ -4,10 +4,11 @@ import { S, save, remove, catById, categories, freeGaps, overlapsOn, protectedCl
 import { CATEGORY_COLORS } from './config.js';
 import { t, dateLabel, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, todayISO, addDays, clamp } from './util.js';
-import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked, switchRow, setSwitch, pickOne } from './ui.js';
+import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked, switchRow, setSwitch, pickOne, colorName } from './ui.js';
 import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete, blockKeepsImage } from './images.js';
 import { startTimer } from './timer.js';
 import { suggestTimes } from './suggest.js';
+import { offerUndo, snapshot } from './undo.js';
 
 let draft = {};
 
@@ -217,17 +218,26 @@ export function openTaskSheet(taskId = null) {
         <div id="sugList"></div>
       </div>
       ${field(t('block.notes'), `<textarea class="input" name="notes" rows="2">${esc(task?.notes || '')}</textarea>`)}
-      <div class="field">
-        <span class="field-label">Steps</span>
+      <div class="field" role="group" aria-labelledby="chkHead">
+        <span class="field-label" id="chkHead">${esc(t('task.steps'))}</span>
         <div id="checklistList">${checklistHTML(draft.checklist)}</div>
         <div class="field-row" style="margin-top:6px">
-          <input class="input" id="chkInput" placeholder="Add a step" autocomplete="off">
+          <input class="input" id="chkInput" placeholder="${esc(t('task.addStep'))}" aria-label="${esc(t('task.addStep'))}" autocomplete="off">
           <button type="button" class="btn ghost sm" data-act="chkAdd">${esc(t('common.add'))}</button>
         </div>
       </div>`,
     footer: `
       ${task ? `<button class="btn ghost danger-text" data-act="taskDelete">${esc(t('common.delete'))}</button>` : ''}
-      <button class="btn primary" data-act="taskSave">${esc(t('common.save'))}</button>`
+      <button class="btn primary" data-act="taskSave">${esc(t('common.save'))}</button>`,
+    // Enter adds the step and leaves the field focused for the next one;
+    // before, it did nothing. isComposing: an IME's Enter confirms a word.
+    onMount: root => {
+      $('#chkInput', root)?.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        sheetActions.chkAdd();
+      });
+    }
   });
 }
 
@@ -284,10 +294,10 @@ export function openCategorySheet(catId = null) {
     title: c ? t('common.edit') : t('set.addCategory'),
     body: `
       ${field(t('block.title'), `<input class="input" name="name" value="${esc(c?.name || '')}" autocomplete="off">`)}
-      <div class="field"><span class="field-label">${esc(t('set.accent'))}</span>
-        <div class="swatches" data-seg="color">
+      <div class="field"><span class="field-label" id="catColorLabel">${esc(t('set.catColor'))}</span>
+        <div class="swatches" data-seg="color" role="group" aria-labelledby="catColorLabel">
           ${palette.map(p => `<button type="button" class="swatch${p === draft.color ? ' on' : ''}" aria-pressed="${p === draft.color}"
-            style="background:${p}" data-act="catColor" data-value="${p}" aria-label="${p}"></button>`).join('')}
+            style="background:${p}" data-act="catColor" data-value="${p}" aria-label="${esc(colorName(p))}"></button>`).join('')}
         </div>
       </div>`,
     footer: `
@@ -395,10 +405,29 @@ export function previewPhrase(text) {
     : `<b>${esc(p.title)}</b><span class="dim"> · ${esc(t('nav.tasks'))} · ${p.est_min}${esc(t('common.minutes'))}${cat ? ' · ' + esc(cat) : ''}</span>`;
 }
 
+// The one rule for every way a block lands on the calendar (the block
+// sheet, quick-add, dragging on Today or Week): it may not overlap
+// protected time, and the user is told why. A block that is itself
+// protected may, as the block sheet always allowed. Returns true when
+// refused, so the caller leaves everything as it was. Imports (Google, ICS)
+// do not ask: refusing there would silently drop someone else's event.
+export function refuseProtected(day, start, end, ignoreKey = null, selfProtected = false) {
+  if (selfProtected) return false;
+  const clash = protectedClash(day, start, end, ignoreKey);
+  if (!clash) return false;
+  // No 🔒 in front: the sentence already says "protected", and the toast
+  // is spoken, so a glyph would be read out as "locked" first.
+  toast(t('block.clashProtected', { title: clash.title, time: fmtRange(clash.start, clash.end, S.prefs.clock24) }), 'warn');
+  haptic('warn');
+  return true;
+}
+
 function commitQuickAdd() {
   const p = parsePhrase($('input[name=phrase]')?.value);
   if (!p) { toast(t('block.title')); return; }
   if (p.type === 'block') {
+    // Refused: the sheet stays open with the phrase, so a time can be fixed.
+    if (refuseProtected(p.day, p.start, p.end)) return;
     save('events', { title: p.title, day: p.day, start_min: p.start, end_min: p.end, category_id: p.category_id });
   } else {
     save('tasks', { title: p.title, due_date: p.day, est_min: p.est_min, category_id: p.category_id, importance: 5, urgency: 5 });
@@ -425,15 +454,25 @@ function awardPlanAhead(day) {
 // no route back. There are TWO ways to remove a routine - the Delete button
 // with the series scope, and clearing every repeat day and saving - and
 // only the first one did this.
-function removeRoutineAndOverrides(routineId) {
-  if (!routineId) return;
+//
+// Returns the overrides' image paths. Deleted on the spot unless the caller
+// defers them (an Undo window, which deletes them when it closes).
+function removeRoutineAndOverrides(routineId, { deferImages = false } = {}) {
+  if (!routineId) return [];
+  const images = [];
   // filter() copies first, so removing while iterating is safe.
   mine('events').filter(e => e.routine_id === routineId).forEach(e => {
-    if (e.image_path) deleteImage(e.image_path);
+    if (e.image_path) images.push(e.image_path);
     remove('events', e.id);
   });
   remove('routines', routineId);
+  if (!deferImages) images.forEach(p => deleteImage(p));
+  return images;
 }
+
+// Undo cannot honestly cover a row linked to Google: deleting it queues a
+// delete for Google at once (see undo.js). Those keep a plain "Deleted".
+const undoable = entries => entries.length > 0 && entries.every(({ row }) => !row.external_id);
 
 export const sheetActions = {
   sheetClose: () => closeSheet(),
@@ -523,12 +562,7 @@ export const sheetActions = {
     // Protected time is the whole promise of the feature: refuse the save
     // rather than quietly double-booking over it.
     const ignore = draft.id ? (draft.kind === 'routine' ? 'r:' + draft.routine_id + ':' + draft.day : 'e:' + draft.id) : null;
-    const clash = protectedClash(draft.day, start, end, ignore);
-    if (clash && !draft.protectedTime) {
-      toast(`🔒 ${clash.title} is protected ${fmtRange(clash.start, clash.end, S.prefs.clock24)}`, 'warn');
-      haptic('warn');
-      return;
-    }
+    if (refuseProtected(draft.day, start, end, ignore, !!draft.protectedTime)) return;
 
     const patch = {
       title, start_min: start, end_min: end,
@@ -606,15 +640,32 @@ export const sheetActions = {
       message: series ? t('msg.confirmDeleteSeries') : t('msg.confirmDelete')
     });
     if (!ok) return;
+    // What Undo would put back, taken before anything is dropped.
+    let rows = [];
+    if (routine) {
+      rows = [...snapshot('routines', [routine]),
+        ...snapshot('events', mine('events').filter(e => e.routine_id === routine.id))];
+    } else if (draft.kind === 'routine') {
+      const r = S.routines.find(x => x.id === draft.routine_id);
+      // Only the skip list goes back, so an edit made meanwhile survives.
+      if (r) rows = [{ table: 'routines', row: { id: r.id, skip_dates: [...(r.skip_dates || [])] } }];
+    } else if (draft.id) {
+      rows = snapshot('events', [S.events.find(e => e.id === draft.id)]);
+    }
+    const canUndo = undoable(rows);
     // No branch below leaves a row pointing at an image from this editor
-    // (a routine's own occurrence never has one), so closing deletes them.
+    // (a routine's own occurrence never has one), so closing deletes them -
+    // except the event's own saved image while it can still be undone,
+    // which offerUndo() deletes when the window closes.
+    const ownImage = canUndo && draft.kind === 'event' ? draft.origImage : null;
     draft.saved = true;
-    draft.kept = null;
+    draft.kept = ownImage;
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    let images = ownImage ? [ownImage] : [];
     if (routine) {
-      removeRoutineAndOverrides(routine.id);
+      images = removeRoutineAndOverrides(routine.id, { deferImages: true });
     } else if (draft.kind === 'routine') {
       // "Just today" on a routine: still a skip, which is correct.
       const r = S.routines.find(x => x.id === draft.routine_id);
@@ -622,7 +673,7 @@ export const sheetActions = {
     } else if (draft.id) {
       remove('events', draft.id);
     }
-    toast(t('msg.deleted'));
+    offerUndo({ rows: canUndo ? rows : [], images });
   },
 
   blockSkip: () => {
@@ -655,7 +706,7 @@ export const sheetActions = {
           <span class="sug-when">${esc(dateLabel(p.day, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${esc(fmtTime(p.start, S.prefs.clock24))}</span>
           <span class="sug-why">${esc(p.why)}</span>
         </span>
-        ${i === 0 ? '<span class="sug-best">Best</span>' : ''}
+        ${i === 0 ? `<span class="sug-best">${esc(t('sug.best'))}</span>` : ''}
       </button>`).join('')}</div>`;
     haptic('light');
   },
@@ -737,8 +788,9 @@ export const sheetActions = {
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    const rows = snapshot('tasks', [S.tasks.find(x => x.id === draft.id)]);
     remove('tasks', draft.id);
-    toast(t('msg.deleted'));
+    offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
   // Drop the task into the best free gap today: earliest slot that actually
@@ -783,8 +835,9 @@ export const sheetActions = {
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    const rows = snapshot('goals', [S.goals.find(x => x.id === draft.id)]);
     remove('goals', draft.id);
-    toast(t('msg.deleted'));
+    offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
   checkinSave: () => {
@@ -820,7 +873,11 @@ export const sheetActions = {
     // The confirmation is its own layer now, so it no longer closes this
     // editor on the way out. Close it deliberately instead of by accident.
     closeSheet();
+    // It never said anything before; a category is the row whose loss
+    // shows most (every block in it goes grey), so it gets Undo too.
+    const rows = snapshot('categories', [S.categories.find(x => x.id === draft.id)]);
     remove('categories', draft.id);
+    offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
   quickAddCommit: () => commitQuickAdd(),

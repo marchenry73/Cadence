@@ -624,6 +624,19 @@ body.sheet-open{ overflow:hidden; }
   opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:50; max-width:88vw; text-align:center; }
 .toast.on{ opacity:1; transform:translate(-50%,0); }
 .toast.good{ color:var(--good-ink); } .toast.warn{ color:var(--warn); }
+/* Undo: one button, a full 44px target, so the toast grows to hold it. */
+.toast.has-action{ display:flex; align-items:center; gap:4px 8px; flex-wrap:wrap; justify-content:center;
+  padding-block:2px; padding-inline:18px 6px; }
+.toast.has-action.on{ pointer-events:auto; }
+.toast-msg{ min-width:0; overflow-wrap:anywhere; }
+/* Not plain --accent-ink: that is tuned for --bg, and the toast is the darker
+   --surface-2. In dark mode the plum and brick accents fell to 3.65 and
+   3.90:1 here. A share of --text pulls it toward the ink in either theme,
+   keeping the hue. Measured per accent by tools/test-toast-contrast.js. */
+.toast-act{ min-height:44px; min-width:44px; padding:0 12px; border:0; border-radius:var(--r-md);
+  background:transparent; color:color-mix(in oklab, var(--accent-ink) 70%, var(--text)); font:inherit; font-weight:700; cursor:pointer; }
+.toast-act:hover{ background:var(--accent-weak); }
+.toast-act:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
 
 /* -------- pull to refresh -------- */
 #ptr{ position:absolute; inset-inline-start:50%; top:0; width:26px; height:26px; margin-inline-start:-13px; transform:translateY(-40px);

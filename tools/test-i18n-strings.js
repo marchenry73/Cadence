@@ -260,8 +260,80 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['view.settings.js', 'marc_h'],
     // Pass 16: two literals glued after a duration, invisible to check-i18n.
     ['view.today.js', '))} left<'], ['view.goals.js', '))))} this week<'],
+    // Pass 26: the task sheet's checklist.
+    ['sheets.js', '>Steps<'], ['sheets.js', 'placeholder="Add a step"'],
+    // Pass 29: "Find me a time" - the badge and every reason line.
+    ['sheets.js', '>Best<'], ['suggest.js', "'inside your focus hours'"],
+    ['suggest.js', "'your next real opening'"], ['suggest.js', "before it’s due'"],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));
+
+  // --- pass 29: suggestions explain themselves in the user's language ---
+  // Called the way sheets.js calls it, after setLang, and the answer read
+  // back: a source scan alone cannot tell a translated reason from a key.
+  let suggest = null;
+  try {
+    suggest = await import(pathToFileURL(path.join(JS, 'suggest.js')).href);
+  } catch (e) {
+    check('suggest.js imports off-device', false, e.message);
+  }
+  if (suggest) {
+    const WHY = ['sug.whyDue', 'sug.whyFocus', 'sug.whyDaypart', 'sug.whyRoom', 'sug.whySoon', 'sug.whyMostlyFocus', 'sug.whyNext'];
+    const tomorrow = util.addDays(today, 1);
+    for (const code of ['es', 'fr']) {
+      await setLang(code);
+      const picks = suggest.suggestTimes({ title: 'Informe', estMin: 30, dueDate: tomorrow, categoryId: null });
+      const allowed = WHY.map(k => t(k));
+      check(`${code}: suggestions come back for an empty calendar`, picks.length > 0, String(picks.length));
+      check(`${code}: every reason is the pack's text, not English or a key`,
+        picks.length > 0 && picks.every(p => allowed.includes(p.why) && !WHY.some(k => EN[k] === p.why)),
+        picks.map(p => p.why).join(' | '));
+      check(`${code}: the "Best" badge is translated`, t('sug.best') !== EN['sug.best'] && t('sug.best') !== 'sug.best');
+    }
+    await setLang('en');
+    const enPicks = suggest.suggestTimes({ title: 'Report', estMin: 30, dueDate: null, categoryId: null });
+    check('en: reasons still read as before', enPicks.length > 0 && enPicks.every(p => WHY.some(k => EN[k] === p.why)),
+      enPicks.map(p => p.why).join(' | '));
+  }
+
+  // --- Today's block flags (pass 30) ---
+  // The lock and ↻ glyphs sit inside the block <button>, whose spoken name
+  // is its content. Bare glyphs read as "locked, clockwise open circle
+  // arrow", and their tooltips were English.
+  const today_ = read('view.today.js');
+  check('block flags: no hardcoded English title', !/title="(Protected|Routine)"/.test(today_));
+  const flagDef = today_.match(/const flag = \([^)]*\) =>\s*`([^`]*)`/);
+  check('block flags: one helper draws both', !!flagDef);
+  check('block flags: helper is an image with a translated label',
+    !!flagDef && /role="img"/.test(flagDef[1]) && /aria-label="\$\{esc\(t\(key\)\)\}"/.test(flagDef[1]),
+    flagDef ? flagDef[1] : '');
+  check('block flags: lock uses block.protected', /flag\('protect-flag', 'block\.protected'/.test(today_));
+  check('block flags: routine uses block.routine', /flag\('block-flag', 'block\.routine'/.test(today_));
+  for (const code of ['es', 'fr']) {
+    await setLang(code);
+    check(`${code}: block.protected is translated`, t('block.protected') !== EN['block.protected'] && t('block.protected') !== 'block.protected',
+      t('block.protected'));
+  }
+  await setLang('en');
+  check('en: block.protected reads "Protected"', t('block.protected') === 'Protected');
+
+  // --- the protected-time clash toast (pass 31) ---
+  // The line that explains why a save was refused was an English template.
+  const sheets_ = read('sheets.js');
+  check('clash toast: no hardcoded English', !/is protected \$\{/.test(sheets_));
+  check('clash toast: uses block.clashProtected with title and time',
+    /toast\(t\('block\.clashProtected', \{ title: clash\.title, time: fmtRange\(/.test(sheets_));
+  // A title with replacement-pattern characters must come through verbatim.
+  const slots = { title: 'Gym $& co', time: '6:00–7:00' };
+  for (const code of ['es', 'fr']) {
+    await setLang(code);
+    const s = t('block.clashProtected', slots);
+    check(`${code}: clash toast is translated and keeps both slots`,
+      s !== EN['block.clashProtected'] && !s.includes('{') && s.includes('Gym $& co') && s.includes('6:00–7:00') && !/is protected/.test(s), s);
+  }
+  await setLang('en');
+  check('en: clash toast reads naturally',
+    t('block.clashProtected', slots) === 'Gym $& co is protected time (6:00–7:00)', t('block.clashProtected', slots));
 
   console.log(failed ? `\n${failed} check(s) failed.` : '\nAll checks passed.');
   process.exit(failed ? 1 : 0);

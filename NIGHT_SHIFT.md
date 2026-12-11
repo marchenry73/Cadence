@@ -58,12 +58,97 @@
   eleventh time. Every on/off and pick-one control now tells a screen reader
   its state (switches, segments, day strip, chips, swatches, milestones,
   checklist), the tabs' "current page" follows navigation, and ticking a
-  task step no longer drops focus to `<body>`.)
+  task step no longer drops focus to `<body>`. Pass 26: the task sheet's
+  steps block is translated and labelled, and Enter adds a step. Pass 27:
+  colour swatches (category and accent) have translated spoken names, and
+  the category sheet's colour row is no longer labelled "Accent". Pass 28:
+  the suggested "Admin" colour is now a palette swatch, "Stone", so an Admin
+  category opens with its colour picked. Pass 29 (audit): passes 26–28
+  re-checked with no regression; "Find me a time" reasons and its "Best"
+  badge were English in every language and are now translated. Pass 30:
+  Today's lock and ↻ flags on blocks speak "Protected" / "Routine" in the
+  chosen language instead of glyph names and English tooltips. Pass 31: the
+  toast that explains a refused save over protected time is translated.
+  Pass 32: dragging and quick-add can no longer book over protected time.)
 - [ ] Re-audit everything from scratch after each pass and never settle.
+- [x] **Protected time holds on every route** (gap analysis, pass 32). Drag on
+  Today and Week, and both quick-add surfaces, now refuse a booking over
+  protected time with the translated toast, as the block sheet did.
+- [x] **Undo after delete** (gap analysis, pass 33: done for blocks, series,
+  "just today" skips, tasks, goals and categories; Google-linked rows keep a
+  plain "Deleted"). Deleting a block, task or goal is
+  instant and permanent; the confirm sheet is the only guard. A toast with
+  an Undo button that re-saves the removed row(s) locally is the Google
+  Calendar / Todoist / Sunsama pattern, and replaces "are you sure?" friction
+  with recovery. No migration: it re-saves what `remove()` dropped. Must cover
+  a routine's overrides (`removeRoutineAndOverrides`) and image cleanup
+  (`imagesToDelete` must wait until the undo window closes).
+- [ ] **Desktop keyboard shortcuts** (gap analysis). Fantastical, Notion
+  Calendar and Akiflow are judged on these within minutes. Minimal set: `N`
+  quick-add, `T` today, `←`/`→` previous/next day, `/` search, `?` a
+  translated cheat-sheet. Ignore keys while typing in a field or with a
+  sheet open.
+
+## Competitor Benchmark
+Full evidence is in `COMPETITIVE-SCORECARD.md` (Fantastical, Notion Calendar,
+Amie, Structured, Sunsama, Akiflow, Motion, Google and Apple Calendar). This
+is the short version each cycle checks against:
+- **Capture is one keystroke.** Todoist, Things and Structured all add a
+  subtask or step on Enter and keep the field open for the next one. Any
+  "add" field in Cadence should behave the same.
+- **Every language, every string.** Google and Apple Calendar ship no English
+  leftovers in their localized builds. A single English label in a French
+  sheet reads as unfinished.
+- **Accessible state.** Apple and Google expose switch and selection state to
+  VoiceOver and TalkBack. Cadence matched this in pass 25.
+- **Dense days stay readable.** The field mostly fails here (lanes shrink
+  with no floor). Cadence's collapse is a strength to keep.
+
+## Competitor gap analysis
+Written in pass 32 from `GAP-ANALYSIS.md`, `COMPETITIVE-SCORECARD.md` and the
+code as it stands. Domain: a personal day planner (time-blocking, routines,
+goals, tasks) on phone and web.
+
+| Competitor | What it does that Cadence does not (checked in code) |
+|---|---|
+| **Structured** (day planner, iOS/Android) | All-day/multi-day items (vacations); undo; inbox-to-timeline drag. |
+| **Sunsama** (daily planning) | Undo on every delete; keyboard-first planning; a guided "plan tomorrow" ritual (Cadence awards points for it but has no flow). |
+| **Reclaim / Motion** (auto-scheduling) | Protected habits/focus time that NOTHING can book over (Cadence enforced it only in the block sheet until pass 32); time zones on booking links. |
+| **Google Calendar / Fantastical** | Undo snackbar; keyboard shortcuts; all-day events; recurrence "ends on" date; time zones. |
+| **Todoist / Things** (tasks) | Undo; edit and reorder subtasks in place. |
+
+Gaps turned into Priority Queue items (night-shift-safe, no migration):
+protected time on every route (done, pass 32), undo after delete, desktop
+keyboard shortcuts. Gaps NOT queued because they need a schema change or a
+device: all-day/multi-day events and a routine "ends on" date (new columns),
+booking time zones (already in the backlog), Android notifications (needs a
+plugin install and a device).
 
 ## Discovered Backlog
 Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
 `caya-checkin/` is a separate app and was not audited.
+
+- [x] **The Undo button failed AA in dark mode for plum and brick accents**
+  (3.65 and 3.90 on the toast). Fixed in pass 34: the button mixes 30% of
+  `--text` into `--accent-ink`, giving at least 5.52:1 for every accent in
+  both themes. Test: `tools/test-toast-contrast.js`.
+- [ ] **Dark `--accent-ink` fails AA for the plum accent app-wide** (pass 34).
+  It is 4.32:1 on `--bg` and lower on cards. Brick is 4.62 on `--bg` and
+  under 4.5 on `--surface-2`. It is used on the active tab, links, today
+  markers and the agenda. Lighten it only as far as each accent needs (for
+  example a larger white share), check the change with screenshots, and grow
+  `test-toast-contrast.js` into a token-wide contrast test.
+- [ ] **Commit the Undo window on sign-out** (pass 34). `signOut()` should
+  call `commitUndo()` and `hideToast()` before flushing the outbox. Otherwise
+  an Undo toast held open by hover survives sign-out: Ctrl+Z would then queue
+  the previous user's row (rejected by RLS), and the deferred image delete
+  would run with no session.
+
+- [ ] **Drop the delete confirm sheet now that Undo exists?** (pass 33) Two
+  guards is the friction competitors avoid. Decide after Undo has been tried
+  on a phone; Google-linked rows would still need the confirm.
+- [ ] **Spacing nit in `msg.deleted` lines** (pass 33): `'Undo','msg.copied'`
+  in `i18n.js` and the language packs. Cosmetic.
 
 - [x] **Evening activity counted toward tomorrow.** `at`/`done_at` are UTC ISO
   strings, but streaks, daily points, the month challenge, the 14-day strip and
@@ -330,22 +415,116 @@ Ranked by impact. Scope is the Cadence app (`www/`, `android/`, `tools/`);
   opt-out pref no longer needs two taps. Ticking or removing a checklist step
   keeps focus on the list. Test: `tools/test-control-state.js` (35 checks,
   including a scan that fails on the next stateful button with no aria).
-- [ ] **Task sheet "Steps" and "Add a step" are English in every language**
+- [x] **Task sheet "Steps" and "Add a step" are English in every language**
   (found in pass 25). `openTaskSheet()` in `sheets.js` hardcodes both, and
   the add field has only a placeholder, no label. Add `task.steps` and
   `task.addStep` to all nine packs, tie the label to `#chkInput`, and add
   both literals to `tools/test-i18n-strings.js`.
-- [ ] **Category colour swatches are named by hex** (found in pass 25).
+  Fixed in pass 26. The steps block is a named group, the field carries
+  `aria-label`, and Enter in the field now adds the step, keeping focus
+  there for the next one. Before, Enter did nothing. It skips an IME's
+  composing Enter. Tests: `test-i18n-strings.js`, `test-control-state.js`
+  (37 checks).
+- [ ] **Steps cannot be reordered or edited in place** (found in pass 26).
+  A step's text can only be removed and typed again, and order is fixed by
+  when it was added. Todoist and Things both allow edit-in-place, and
+  reorder with a drag (or long-press on a phone). Low priority. If it is
+  done, move buttons beat drag for keyboard and screen reader users.
+- [x] **Category colour swatches are named by hex** (found in pass 25).
   `openCategorySheet()` labels each swatch `#E8604A`; a screen reader spells
   out the code. Settings' accent swatches use `ACCENT_NAMES`; the category
   palette needs names too (translated).
+  Fixed in pass 27, and widened: `ACCENT_NAMES` was English in every
+  language too. One map, `COLOR_KEYS` in `config.js`, gives all 11 colours
+  a `color.*` key (nine packs); `colorName()` in `ui.js` reads it for both
+  swatch sets. The category sheet's colour row said "Accent"; it is now
+  `set.catColor` ("Colour") and labels the swatch group. Test:
+  `tools/test-control-state.js` (44 checks; fails if a palette colour is
+  added without a name, or two colours share one).
+- [x] **Suggested "Admin" category's colour is not in the palette** (found
+  in pass 27). Settings' suggestion list gives `cat.admin` `#8A7E70`, which
+  `CATEGORY_COLORS` does not offer. Editing that category shows no swatch
+  selected (its colour is kept on save, so nothing is lost). Either add a
+  neutral to the palette (with a `color.*` name) or pick a palette colour
+  for the suggestion. The latter changes nothing already saved.
+  Fixed in pass 28 the first way, because that also fixes Admin categories
+  already saved: `#8A7E70` is a ninth swatch, "Stone" (`color.stone`, all
+  nine packs), appended so onboarding's index picks are unchanged. Test:
+  `tools/test-control-state.js` (47 checks; fails if a suggested colour
+  leaves the palette).
+- [x] **"Find me a time" was English in every language** (found in pass 29).
+  `explain()` in `suggest.js` returned seven English reasons and `sheets.js`
+  hardcoded the "Best" badge. Fixed in pass 29: `sug.best` and `sug.why*`
+  in all nine packs. Test: `tools/test-i18n-strings.js` calls
+  `suggestTimes()` in Spanish and French and checks the reasons.
+- [x] **Today's block flags are English tooltips and spoken as glyphs**
+  (found in pass 29). `view.today.js` ~241–242: `title="Protected"` 🔒 and
+  `title="Routine"` ↻ inside the block button, so the button's spoken name
+  ends "locked, clockwise open circle arrow". Fixed in pass 30: one
+  `flag()` helper draws both as `role="img"` with a translated
+  `aria-label` and `title` (`block.routine`, new `block.protected` in all
+  nine packs). Test: `tools/test-i18n-strings.js` (8 checks).
+- [x] **The protected-time clash toast is English** (found in pass 30).
+  `sheets.js` ~537: `` toast(`🔒 ${clash.title} is protected ${fmtRange(…)}`) ``
+  is the message shown when a save is refused because it would overlap
+  protected time — the moment the feature explains itself. Needs a
+  `block.clashProtected` key with `{title}` and `{time}` slots.
+  Fixed in pass 31: `block.clashProtected` in all nine packs; the 🔒 is
+  dropped because the toast is spoken and the sentence already says it.
+  Test: `tools/test-i18n-strings.js` (5 checks).
+- [x] **Drag and quick-add can book over protected time** (found in pass
+  31). Fixed by an unlogged session whose work the 2026-12-11 auto-checkpoint
+  (`9103700`) swept in with one check failing; audited and finished in pass
+  32. One helper, `refuseProtected()` in `sheets.js`, is called by the block
+  sheet, quick-add sheet, Today's line, Today drag and Week drag. Task → slot,
+  "fill gaps" and "Find me a time" already avoid all busy time
+  (`freeGaps`/`suggestTimes`). Test: `tools/test-protected.js` (30 checks). Only the block sheet's `blockSave` calls `protectedClash()`. Dragging
+  a block on Today (`view.today.js` ~398–402) and quick-add (~507) save
+  straight away, so the "Nothing else can be booked over it" promise is
+  broken by the two fastest ways to move or add a block. Fix: check
+  `protectedClash()` in both, snap a drag back with the pass 31 toast.
+  Check `view.calendar.js` drags too. High priority — it is a broken promise,
+  not a wording issue.
+- [ ] **Three more English toasts** (found in pass 31): `sheets.js` ~772
+  `` `Scheduled ${time}` `` (task → slot), `view.review.js` ~205
+  `` `Badge earned — ${name}` ``, `view.today.js` ~511 `` `Task: ${title}` ``
+  (quick-add). Badge names themselves may be English too; check `gamify.js`.
+  Pass 32 found a fourth, twice: `` `Moved to ${day}` `` after a drag to
+  another day, `view.today.js` ~410 and `view.calendar.js` ~85.
+- [ ] **Source-shape tests assume LF line endings** (found in pass 32). This
+  checkout is CRLF (`core.autocrlf`), so a regex with a literal `\n` across
+  lines can never match here. `test-protected.js` shipped failing for that
+  reason alone. Either add `.gitattributes` with `* text=auto eol=lf` (a
+  repo-wide renormalise, so its own commit) or have each test's `read()`
+  strip `\r`.
+- [ ] **The auto-checkpoint committed a failing test** (found in pass 32).
+  The pre-shift checkpoint commits whatever is in the tree without running
+  `npm test`, so an interrupted session's half-checked work lands looking
+  finished. Worth having the checkpoint script run `npm test` and say so in
+  its message when it fails.
+- [ ] **`check-i18n` misses English inside single-quoted HTML, `title=`
+  attributes and `return` values** (found in pass 29). This is how the
+  suggestion strings and the block flags slipped through. Widen the scan
+  with an allow-list (brand "Cadence", the English-only quick-add examples
+  in `view.today.js`, admin-only ticket labels).
+- [ ] **Settings' accent row is a `radiogroup` with no arrow keys** (found
+  in pass 29). Each radio is tabbable and arrows do nothing, unlike a
+  native radio group. The category sheet's colour row uses `aria-pressed`
+  buttons instead. Pick one pattern; `aria-pressed` buttons need no key
+  handling. Low priority.
+- [ ] **The category sheet matches a saved colour case-sensitively** (found
+  in pass 28). `p === draft.color` in `openCategorySheet()`. Every write
+  path stores the palette's upper-case hex, so nothing hits this today. A
+  colour imported or written in lower case would open with no swatch
+  picked. Compare upper-cased, the way `colorName()` does.
 - [ ] **Goal ideas: a goal saved in a third language is offered again**
   (found in pass 23). Only the current language and English are compared. So
   an idea tapped in German shows as new again after switching to French or
   English. That is rare, and the cost is a duplicate the user can delete. A
   full fix stores the suggestion key on the goal (a column, so a migration)
   or compares against every pack (loads all nine).
-- [ ] **`tools/test-zz-tmp.js` is now tracked** (found in pass 23). The
+- [x] **`tools/test-zz-tmp.js` is now tracked** (found in pass 23; removed
+  upstream in `a960dce`, confirmed gone in pass 26). The
   pre-shift auto-checkpoint `29c7abe` committed it, though its header says
   "Not committed". It is a no-op that `npm test` counts as a file.
   `git rm tools/test-zz-tmp.js` needed approval.
