@@ -7,11 +7,11 @@ const CACHE_NAME = 'cadence-shell-__BUILD__';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css',
-  './js/app.js', './js/config.js', './js/util.js', './js/idb.js', './js/net.js',
-  './js/state.js', './js/i18n.js', './js/ui.js', './js/auth.js', './js/org.js',
-  './js/images.js', './js/support.js', './js/timer.js', './js/sheets.js',
-  './js/undo.js', './js/ics.js', './js/onboarding.js', './js/notify.js',
-  './js/gamify.js', './js/ideal.js', './js/google.js', './js/update.js', './js/suggest.js', './js/search.js', './js/layout.js',
+  './js/app.js', './js/config.js', './js/util.js', './js/idb.js', './js/device.js', './js/net.js',
+  './js/state.js', './js/i18n.js', './js/ui.js', './js/auth.js', './js/password.js', './js/org.js',
+  './js/images.js', './js/support.js', './js/timer.js', './js/phrase.js', './js/phrasedate.js', './js/sheets.js', './js/wrapup.js', './js/copyplan.js', './js/shareweek.js',
+  './js/undo.js', './js/keys.js', './js/ics.js', './js/onboarding.js', './js/notify.js',
+  './js/gamify.js', './js/ideal.js', './js/google.js', './js/update.js', './js/updatecard.js','./js/suggest.js', './js/search.js', './js/layout.js',
   './js/view.today.js', './js/view.calendar.js', './js/view.tasks.js',
   './js/view.goals.js', './js/view.review.js', './js/view.team.js', './js/view.settings.js'
 ];

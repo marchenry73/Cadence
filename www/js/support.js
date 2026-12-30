@@ -3,7 +3,7 @@
 // device, OS, screen, and the last errors the app actually threw.
 import { CONFIG } from './config.js';
 import { sb } from './net.js';
-import { S } from './state.js';
+import { S, mine } from './state.js';
 import { outboxCount } from './net.js';
 
 const errorLog = [];
@@ -51,9 +51,10 @@ export async function diagnostics() {
     url: location.href,
     queued_writes: await outboxCount(),
     route: S.route,
+    // The reporter's own rows: in a team, S also holds teammates' schedules.
     counts: {
-      events: S.events.length, tasks: S.tasks.length,
-      routines: S.routines.length, goals: S.goals.length
+      events: mine('events').length, tasks: mine('tasks').length,
+      routines: mine('routines').length, goals: mine('goals').length
     },
     recent_errors: recentErrors()
   };
@@ -86,11 +87,13 @@ export async function isAdmin() {
 
 // Every ticket from every user — returns [] for anyone who is not an admin,
 // because row-level security filters it server-side.
+// The three readers below throw on a failed query rather than return []:
+// offline, an empty list read as "no messages yet" to someone awaiting a reply.
 export async function allTickets() {
   const { data, error } = await sb.from('support_tickets')
     .select('*')
     .order('created_at', { ascending: false }).limit(200);
-  if (error) return [];
+  if (error) throw error;
   return data || [];
 }
 
@@ -106,7 +109,7 @@ export async function ticketThread(ticketId) {
     .select('id, body, from_admin, created_at, author_id')
     .eq('ticket_id', ticketId)
     .order('created_at', { ascending: true });
-  if (error) return [];
+  if (error) throw error;
   return data || [];
 }
 
@@ -117,10 +120,15 @@ export async function replyToTicket(ticketId, body, fromAdmin = false) {
   if (error) throw error;
 }
 
+// Filtered by owner here, not left to row-level security: RLS lets the admin
+// read every ticket, so "Your messages" listed everyone's, and a reply sent
+// from there went out as the customer (from_admin false).
 export async function myTickets() {
+  if (!S.user?.id) return [];
   const { data, error } = await sb.from('support_tickets')
     .select('id, ticket_no, kind, subject, body, status, created_at')
+    .eq('user_id', S.user.id)
     .order('created_at', { ascending: false }).limit(20);
-  if (error) return [];
+  if (error) throw error;
   return data || [];
 }

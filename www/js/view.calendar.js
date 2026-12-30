@@ -1,13 +1,15 @@
 // Calendar — week grid, month grid, agenda list. All three read the same
 // occurrencesOn() selector as Today, so nothing can disagree about what's
 // scheduled where.
-import { S, weekDays, monthGrid, occurrencesOn, dayLoad, catColor, catById, categoryTotals, save, isBlockDone } from './state.js';
+import { S, weekDays, monthGrid, occurrencesOn, dayLoad, catColor, catById, categoryTotals, moveBlock, isBlockDone } from './state.js';
 import { t, dateLabel, monthLabel, monthParts, dayNames } from './i18n.js';
 import { esc, fmtRange, fmtTime, fmtDur, todayISO, addDays, fromISO, iso, hexA, snap, minutesNow, DAY_MINUTES } from './util.js';
 import { openBlockSheet, refuseProtected } from './sheets.js';
 import { registerActions, haptic, toast, openSheet } from './ui.js';
 import { packOverlaps, laneStyle, revealMinute, openingMinute, capDensity, overflowW, typeScale, GAP_PX, offHoursBand, inFocusMin, placeInGrid } from './layout.js';
 import { whenLabel } from './search.js';
+import { copyButton } from './copyplan.js';
+import { shareButton } from './shareweek.js';
 
 // The week grid ignored the density preference entirely.
 // Settings offers Comfortable / Compact, Today honours it (68px vs 52px per
@@ -59,7 +61,9 @@ function installWeekDrag(root) {
     node.classList.remove('is-dragging');
     node.style.transform = '';
     cols().forEach(c => c.classList.remove('drop-target'));
-    if (!moved) return;
+    // Cancelled (a call came in, a second finger): nobody let go anywhere, so
+    // the block stays where it was.
+    if (!moved || e.type === 'pointercancel') return;
     node.dataset.justDragged = '1';
     const col = colAt(e.clientX);
     const bodyEl = col?.querySelector('.wk-body');
@@ -73,16 +77,9 @@ function installWeekDrag(root) {
     if (toDay === fromDay && newStart === occ.start) return;
     // Refused: the transform is already cleared above, so the block is back.
     if (refuseProtected(toDay, newStart, newStart + dur, occ.key, !!occ.protected)) return;
-    if (occ.kind === 'routine') {
-      save('events', {
-        title: occ.title, day: toDay, start_min: newStart, end_min: newStart + dur,
-        category_id: occ.category_id, routine_id: occ.routine_id, notes: occ.notes
-      });
-    } else {
-      save('events', { id: occ.id, day: toDay, start_min: newStart, end_min: newStart + dur });
-    }
+    moveBlock(occ, fromDay, toDay, newStart);
     haptic('success');
-    toast(toDay === fromDay ? t('msg.saved') : `Moved to ${dateLabel(toDay, { weekday: 'short' })}`, 'good');
+    toast(toDay === fromDay ? t('msg.saved') : t('block.movedTo', { day: dateLabel(toDay, { weekday: 'short' }) }), 'good');
     window.cadenceRerender();
   };
   grid.addEventListener('pointerup', finish);
@@ -141,6 +138,7 @@ function weekSummary(days) {
   // sleep would flatter every week into looking wide open.
   const wakingWeek = 16 * 60 * days.length;
   const open = Math.max(0, wakingWeek - committed);
+  const over = days[days.length - 1] < todayISO();   // a week gone has nothing open
 
   if (!rows.length) {
     return `<div class="wk-summary"><div class="wk-sum-empty">${esc(t('cal.emptyWeek'))}</div></div>`;
@@ -149,7 +147,7 @@ function weekSummary(days) {
   return `<div class="wk-summary">
     <div class="wk-sum-head">
       <span class="eyebrow">${esc(t('cal.weekShape'))}</span>
-      <span class="dim small mono">${esc(fmtDur(committed))} ${esc(t('today.committed').toLowerCase())} · ${esc(fmtDur(open))} ${esc(t('today.open').toLowerCase())}</span>
+      <span class="head-end"><span class="dim small mono">${esc(fmtDur(committed))} ${esc(t('today.committed').toLowerCase())}${over ? '' : ` · ${esc(fmtDur(open))} ${esc(t('today.open').toLowerCase())}`}</span>${copyButton('week', days[0])}</span>
     </div>
     <div class="wk-bar">
       ${rows.map(r => `<i style="width:${(r.mins / committed * 100).toFixed(2)}%;background:${r.color}" title="${esc(r.name)}"></i>`).join('')}
@@ -159,6 +157,7 @@ function weekSummary(days) {
         <i style="background:${r.color}"></i>${esc(r.name)}
         <b class="mono">${esc(fmtDur(r.mins))}</b>
       </span>`).join('')}
+      ${shareButton(days[0])}
     </div>
   </div>`;
 }
@@ -246,7 +245,7 @@ function weekView() {
       const dots = [...new Set(p.items.map(x => catColor(x.category_id)))].slice(0, 3)
         .map(c => `<i style="background:${c}"></i>`).join('');
       return `<button class="wk-more tap" data-act="showPile" data-day="${d}" data-start="${p.start}" data-end="${p.end}"
-        aria-label="${p.items.length} more events between ${esc(fmtRange(p.start, p.end, S.prefs.clock24))}"
+        aria-label="${esc(t('today.blocks', { n: p.items.length }))}, ${esc(fmtRange(p.start, p.end, S.prefs.clock24))}"
         style="top:${top}px;height:${h}px;width:${chipW - 3}px">
         <span class="wm-n">+${p.items.length}</span><span class="wm-dots">${dots}</span>
       </button>`;
@@ -260,7 +259,8 @@ function weekView() {
     // The day name and number navigate; the body below creates. The whole
     // column used to navigate, which meant tapping an empty 2pm on
     // Wednesday jumped to Wednesday and discarded the 2pm.
-    return `<div class="wk-col${isToday ? ' is-today' : ''}${isWeekend ? ' is-weekend' : ''}">
+    // data-day is what installWeekDrag() reads to know where a block landed.
+    return `<div class="wk-col${isToday ? ' is-today' : ''}${isWeekend ? ' is-weekend' : ''}" data-day="${d}">
       <div class="wk-col-head tap" data-act="pickDayFromWeek" data-day="${d}">
         <div class="wk-dow">${esc(dateLabel(d, { weekday: 'short' }))}</div>
         <div class="wk-num${isToday ? ' today' : ''}">${Number(d.slice(8))}</div>
@@ -308,7 +308,7 @@ function monthView() {
 
     return `<button class="month-cell tap${inMonth ? '' : ' out'}${isToday ? ' is-today' : ''}${isSel ? ' is-sel' : ''}"
       data-act="pickDayInMonth" data-day="${d}"
-      aria-label="${esc(dateLabel(d))}, ${occ.length} scheduled"${isSel ? ' aria-current="date"' : ''}>
+      aria-label="${esc(dateLabel(d))}, ${esc(t('today.blocks', { n: occ.length }))}"${isSel ? ' aria-current="date"' : ''}>
       <span class="mc-num">${Number(d.slice(8))}</span>
       <i class="mc-load" style="--load:${Math.min(1, dayLoad(d) / 480).toFixed(3)}" aria-hidden="true"></i>
       <span class="mc-chips">${chips}${more > 0 ? `<span class="mc-more">+${more}</span>` : ''}</span>
@@ -335,7 +335,7 @@ function monthDayDetail(day) {
   return `<div class="month-detail">
     <div class="section-head">
       <span class="eyebrow">${esc(dateLabel(day))}</span>
-      ${occ.length ? `<span class="dim small mono">${esc(fmtDur(total))}</span>` : ''}
+      ${occ.length ? `<span class="head-end"><span class="dim small mono">${esc(fmtDur(total))}</span>${copyButton('day', day)}</span>` : ''}
     </div>
     ${occ.length ? occ.map(o => `
       <button class="agenda-row tap" data-act="openBlockOn" data-day="${day}" data-key="${esc(o.key)}">
@@ -387,7 +387,7 @@ function agendaView() {
           <span class="agenda-bar" style="background:${catColor(o.category_id)}"></span>
           <span class="agenda-time mono">${esc(fmtTime(o.start, S.prefs.clock24))}</span>
           <span class="agenda-title">${esc(o.title)}</span>
-          ${running ? '<span class="agenda-live">now</span>' : ''}
+          ${running ? `<span class="agenda-live">${esc(t('app.now'))}</span>` : ''}
         </button>`;
       }).join('')}
     </section>`;
@@ -405,9 +405,11 @@ export default {
       </div>
     </div>`;
   },
-  onMount(root) {
+  // `reveal` is false when the same week is only being drawn again.
+  onMount(root, { reveal = true } = {}) {
     if (S.calMode !== 'week') return;
     installWeekDrag(root);
+    if (!reveal) return;
     const body = root.querySelector('.wk-body');
     if (!body) return;
     // Same reveal as Today: open on the live hours, not on midnight.

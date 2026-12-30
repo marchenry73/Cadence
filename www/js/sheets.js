@@ -1,13 +1,14 @@
 // Every editor in the app. Sheets, not pages: they slide up over the current
 // screen, keep its context visible behind them, and drag away.
-import { S, save, remove, catById, categories, freeGaps, overlapsOn, protectedClash, mine, logActivity, goalMilestones } from './state.js';
+import { S, save, remove, catById, categories, overlapsOn, protectedClash, mine, logActivity, goalMilestones } from './state.js';
 import { CATEGORY_COLORS } from './config.js';
-import { t, dateLabel, dayNames } from './i18n.js';
-import { esc, fmtRange, fmtTime, todayISO, addDays, clamp } from './util.js';
+import { t, dateLabel, dayNames, currentLang } from './i18n.js';
+import { esc, fmtRange, fmtTime, todayISO, addDays, fromISO, clamp } from './util.js';
+import { readPhrase } from './phrase.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, $, field, guestBlocked, switchRow, setSwitch, pickOne, colorName } from './ui.js';
 import { uploadImage, deleteImage, pickFile, hydrateImages, imagesToDelete, blockKeepsImage } from './images.js';
 import { startTimer } from './timer.js';
-import { suggestTimes } from './suggest.js';
+import { suggestTimes, firstSlot } from './suggest.js';
 import { offerUndo, snapshot } from './undo.js';
 
 let draft = {};
@@ -17,6 +18,14 @@ const minsFrom = (v, fallback = 540) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || ''));
   return m ? clamp(Number(m[1]) * 60 + Number(m[2]), 0, 1440) : fallback;
 };
+
+// The end of a block. A time field has no 24:00, so midnight reads "00:00",
+// and as an end that can only mean the end of the day.
+const endFrom = (v, fallback) => minsFrom(v, fallback) || 1440;
+
+// A task's estimate: at least 5 minutes, at most a week. The server refuses a
+// number too big for its column, and a refused row is lost.
+const estimate = v => clamp(Math.round(Number(v)) || 30, 5, 7 * 1440);
 
 const catOptions = selected => `<select class="input" name="category_id">
   <option value="">${esc(t('common.none'))}</option>
@@ -57,7 +66,7 @@ export function openBlockSheet(opts = {}) {
     origImage: occ?.image_path || null,
     uploads: [],
     start: occ ? occ.start : (opts.start ?? 540),
-    end: occ ? occ.end : (opts.end ?? (opts.start ?? 540) + 60),
+    end: occ ? occ.end : Math.min(1440, opts.end ?? (opts.start ?? 540) + 60),
     title: occ?.title || opts.title || '',
     category_id: occ?.category_id || null,
     goal_id: occ?.goal_id || null,
@@ -163,7 +172,7 @@ function paintImage(d) {
 
 function showClash(root) {
   const f = readForm(root);
-  const start = minsFrom(f.start, draft.start), end = minsFrom(f.end, draft.end);
+  const start = minsFrom(f.start, draft.start), end = endFrom(f.end, draft.end);
   const ignore = draft.id ? (draft.kind === 'routine' ? 'r:' + draft.routine_id + ':' + draft.day : 'e:' + draft.id) : null;
   const clash = overlapsOn(draft.day, start, Math.max(end, start + 5), ignore)[0];
   const host = $('#clashWarn', root);
@@ -257,7 +266,7 @@ export function openGoalSheet(goalId = null) {
       <div class="field-row">
         ${field(t('goal.area'), `<input class="input" name="area" value="${esc(g?.area || 'personal')}">`)}
         ${field(t('goal.horizon'), `<select class="input" name="horizon">
-          ${['quarter', 'year', 'life'].map(h => `<option value="${h}"${g?.horizon === h ? ' selected' : ''}>${h}</option>`).join('')}
+          ${['quarter', 'year', 'life'].map(h => `<option value="${h}"${g?.horizon === h ? ' selected' : ''}>${esc(t('goal.h.' + h))}</option>`).join('')}
         </select>`)}
       </div>
       ${field(t('goal.target'), `<input class="input" type="date" name="target_date" value="${esc(g?.target_date || '')}">`)}
@@ -309,90 +318,55 @@ export function openCategorySheet(catId = null) {
 // ------------------------------------------------------------------ quick add
 
 // One field that takes "gym 6-7am" or "call mum tomorrow 3pm 45m" and works
-// out what you meant. Anything it cannot parse becomes a task.
+// out what you meant, in the app's language or in English (phrase.js).
+// Anything it cannot parse becomes a task.
 export function openQuickAdd() {
   draft = {};
   openSheet({
     title: t('common.add'),
     body: `
       <input class="input input-lg" name="phrase" autocomplete="off" autocapitalize="sentences"
-             placeholder="${esc('Gym 6–7am · Draft brief tomorrow 45m')}">
-      <div class="qa-preview" id="qaPreview"></div>`,
+             aria-label="${esc(t('today.nlLabel'))}" aria-describedby="qaPreview"
+             placeholder="${esc(phraseExamples())}">
+      <div class="qa-preview" id="qaPreview" aria-live="polite"></div>`,
     footer: `<button class="btn primary" data-act="quickAddCommit">${esc(t('common.add'))}</button>`,
     onMount: root => {
       const input = $('input[name=phrase]', root);
       const update = () => { $('#qaPreview', root).innerHTML = previewPhrase(input.value); };
       input.addEventListener('input', update);
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitQuickAdd(); } });
+      // isComposing: an IME's Enter confirms a word, it does not submit.
+      input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); commitQuickAdd(); } });
       input.focus();
       update();
     }
   });
 }
 
-export function parsePhrase(text) {
-  let s = String(text || '').trim();
-  if (!s) return null;
-  let day = S.day;
+export const phraseExamples = () => `${t('today.nlEg1')} · ${t('today.nlEg2')}`;
 
-  if (/\btomorrow\b/i.test(s)) { day = addDays(todayISO(), 1); s = s.replace(/\btomorrow\b/i, ''); }
-  else if (/\btoday\b/i.test(s)) { day = todayISO(); s = s.replace(/\btoday\b/i, ''); }
-
-  const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const wd = weekdays.findIndex(w => new RegExp('\\b' + w + '\\b', 'i').test(s));
-  if (wd >= 0) {
-    const base = new Date();
-    const delta = (wd - base.getDay() + 7) % 7 || 7;
-    day = addDays(todayISO(), delta);
-    s = s.replace(new RegExp('\\b' + weekdays[wd] + '\\b', 'i'), '');
-  }
-
-  let category_id = null;
-  const tag = s.match(/#(\w+)/);
-  if (tag) {
-    const found = categories().find(c => c.name.toLowerCase().startsWith(tag[1].toLowerCase()));
-    if (found) category_id = found.id;
-    s = s.replace(tag[0], '');
-  }
-
-  const range = s.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[-–to]{1,2}\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
-  const at = s.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
-  const dur = s.match(/\b(\d{1,3})\s*(m|min|mins|minutes|h|hr|hrs|hours)\b/i);
-
-  const to24 = (h, ap, other) => {
-    h = Number(h);
-    const meridiem = (ap || other || '').toLowerCase();
-    if (meridiem === 'pm' && h < 12) h += 12;
-    if (meridiem === 'am' && h === 12) h = 0;
-    if (!meridiem && h <= 7) h += 12;   // "gym 6-7" almost never means 6am at night
-    return h;
-  };
-
-  let start = null, end = null;
-  if (range) {
-    start = to24(range[1], range[3], range[6]) * 60 + Number(range[2] || 0);
-    end = to24(range[4], range[6], range[3]) * 60 + Number(range[5] || 0);
-    if (end <= start) end = Math.min(1440, start + 60);
-    s = s.replace(range[0], '');
-  } else if (at) {
-    start = to24(at[1], at[3]) * 60 + Number(at[2] || 0);
-    s = s.replace(at[0], '');
-  }
-
-  let minutes = null;
-  if (dur) {
-    const n = Number(dur[1]);
-    minutes = /^h/i.test(dur[2]) ? n * 60 : n;
-    s = s.replace(dur[0], '');
-  }
-  if (start != null && end == null) end = Math.min(1440, start + (minutes || 60));
-
-  const title = s.replace(/\s{2,}/g, ' ').trim();
-  if (!title) return null;
-  return start == null
-    ? { type: 'task', title, day, category_id, est_min: minutes || 30 }
-    : { type: 'block', title, day, start, end, category_id };
+// 1/2 is January 2 in some countries and the first of February in most. The
+// app's "English" does not say which; the device's own region does.
+function dayComesFirst() {
+  const order = new Intl.DateTimeFormat(globalThis.navigator?.language || undefined, { day: 'numeric', month: 'numeric' })
+    .formatToParts(new Date()).map(x => x.type);
+  return order.indexOf('day') < order.indexOf('month');
 }
+
+export function parsePhrase(text) {
+  const named = tag => categories().find(c => c.name.toLowerCase().startsWith(tag.toLowerCase()));
+  const p = readPhrase(text, { lang: currentLang(), today: todayISO(), day: S.day, clock24: !!S.prefs.clock24,
+    dayFirst: dayComesFirst(), isTag: x => !!named(x) });
+  if (!p) return null;
+  const { title, day, start, end, days } = p;
+  const category_id = (p.tag && named(p.tag)?.id) || null;
+  return start == null
+    ? { type: 'task', title, day, category_id, est_min: estimate(p.minutes) }
+    : { type: 'block', title, day, start, end, category_id, days };
+}
+
+// "28 Dec" typed on the 29th is a year away, and only the year shows it.
+export const phraseDay = day => dateLabel(day, { weekday: 'short', month: 'short', day: 'numeric',
+  ...(day.slice(0, 4) !== todayISO().slice(0, 4) && { year: 'numeric' }) });
 
 // Exported so Today's bar can show the same read-back rather than keeping
 // a second copy of it in step with this one.
@@ -400,9 +374,13 @@ export function previewPhrase(text) {
   const p = parsePhrase(text);
   if (!p) return `<span class="dim">${esc(t('block.title'))}…</span>`;
   const cat = p.category_id ? catById(p.category_id)?.name : null;
+  const ws = S.prefs.week_starts || 0;
+  const when = p.days
+    ? `${t('block.repeats')}: ${dayNames(true, ws).filter((_, i) => p.days.includes((i + ws) % 7)).join(', ')}`
+    : phraseDay(p.day);
   return p.type === 'block'
-    ? `<b>${esc(p.title)}</b><span class="dim"> · ${esc(dateLabel(p.day, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${esc(fmtRange(p.start, p.end, S.prefs.clock24))}${cat ? ' · ' + esc(cat) : ''}</span>`
-    : `<b>${esc(p.title)}</b><span class="dim"> · ${esc(t('nav.tasks'))} · ${p.est_min}${esc(t('common.minutes'))}${cat ? ' · ' + esc(cat) : ''}</span>`;
+    ? `<b>${esc(p.title)}</b><span class="dim"> · ${esc(when)} · ${esc(fmtRange(p.start, p.end, S.prefs.clock24))}${cat ? ' · ' + esc(cat) : ''}</span>`
+    : `<b>${esc(p.title)}</b><span class="dim"> · ${esc(t('nav.tasks'))} · ${esc(when)} · ${p.est_min}${esc(t('common.minutes'))}${cat ? ' · ' + esc(cat) : ''}</span>`;
 }
 
 // The one rule for every way a block lands on the calendar (the block
@@ -422,16 +400,30 @@ export function refuseProtected(day, start, end, ignoreKey = null, selfProtected
   return true;
 }
 
-function commitQuickAdd() {
-  const p = parsePhrase($('input[name=phrase]')?.value);
-  if (!p) { toast(t('block.title')); return; }
-  if (p.type === 'block') {
-    // Refused: the sheet stays open with the phrase, so a time can be fixed.
-    if (refuseProtected(p.day, p.start, p.end)) return;
+// Save what parsePhrase() read. Shared by the two add lines (this sheet and
+// Today's bar). False when protected time refused it: nothing is saved, and
+// the caller leaves the text where it is so the time can be fixed.
+export function savePhrase(p) {
+  if (p.type === 'block' && p.days) {
+    // A repeat has to be free on each of its days, not only the first.
+    const week = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i));
+    if (week.some(d => p.days.includes(fromISO(d).getDay()) && refuseProtected(d, p.start, p.end))) return false;
+    save('routines', { title: p.title, start_min: p.start, end_min: p.end, category_id: p.category_id, days: p.days, skip_dates: [] });
+    awardPlanAhead(p.day);
+  } else if (p.type === 'block') {
+    if (refuseProtected(p.day, p.start, p.end)) return false;
     save('events', { title: p.title, day: p.day, start_min: p.start, end_min: p.end, category_id: p.category_id });
+    awardPlanAhead(p.day);
   } else {
     save('tasks', { title: p.title, due_date: p.day, est_min: p.est_min, category_id: p.category_id, importance: 5, urgency: 5 });
   }
+  return true;
+}
+
+function commitQuickAdd() {
+  const p = parsePhrase($('input[name=phrase]')?.value);
+  if (!p) { toast(t('block.title')); return; }
+  if (!savePhrase(p)) return;
   haptic('success');
   closeSheet();
   toast(t('msg.saved'), 'good');
@@ -440,8 +432,9 @@ function commitQuickAdd() {
 // ------------------------------------------------------------------ actions
 
 // Planning tomorrow the night before is the single habit that makes the rest
-// work, so it earns points — once per day planned, not once per block.
-function awardPlanAhead(day) {
+// work, so it earns points — once per day planned, not once per block, and
+// whichever way the block was booked.
+export function awardPlanAhead(day) {
   if (!day || day <= todayISO()) return;
   const already = S.activity.some(a => a.user_id === S.user?.id
     && a.kind === 'plan-ahead' && a.detail === day);
@@ -557,7 +550,8 @@ export const sheetActions = {
     const title = (f.title || '').trim();
     if (!title) { toast(t('block.title'), 'warn'); return; }
     const start = minsFrom(f.start, draft.start);
-    const end = Math.max(start + 5, minsFrom(f.end, draft.end));
+    const end = endFrom(f.end, draft.end);
+    if (end <= start) { toast(t('block.endFirst'), 'warn'); return; }
 
     // Protected time is the whole promise of the feature: refuse the save
     // rather than quietly double-booking over it.
@@ -641,7 +635,7 @@ export const sheetActions = {
     });
     if (!ok) return;
     // What Undo would put back, taken before anything is dropped.
-    let rows = [];
+    let rows = [], uncovered = null;
     if (routine) {
       rows = [...snapshot('routines', [routine]),
         ...snapshot('events', mine('events').filter(e => e.routine_id === routine.id))];
@@ -651,6 +645,13 @@ export const sheetActions = {
       if (r) rows = [{ table: 'routines', row: { id: r.id, skip_dates: [...(r.skip_dates || [])] } }];
     } else if (draft.id) {
       rows = snapshot('events', [S.events.find(e => e.id === draft.id)]);
+      // This block stands in for a routine on its day. Deleting only the block
+      // uncovers the routine's own, so the thing just deleted comes back.
+      const r = S.routines.find(x => x.id === draft.routine_id);
+      if (r && !(r.skip_dates || []).includes(draft.day)) {
+        uncovered = r;
+        rows.push({ table: 'routines', row: { id: r.id, skip_dates: [...(r.skip_dates || [])] } });
+      }
     }
     const canUndo = undoable(rows);
     // No branch below leaves a row pointing at an image from this editor
@@ -671,6 +672,7 @@ export const sheetActions = {
       const r = S.routines.find(x => x.id === draft.routine_id);
       if (r) save('routines', { id: r.id, skip_dates: [...(r.skip_dates || []), draft.day] });
     } else if (draft.id) {
+      if (uncovered) save('routines', { id: uncovered.id, skip_dates: [...(uncovered.skip_dates || []), draft.day] }, { silent: true });
       remove('events', draft.id);
     }
     offerUndo({ rows: canUndo ? rows : [], images });
@@ -691,7 +693,7 @@ export const sheetActions = {
     if (!host) return;
     const picks = suggestTimes({
       title: (f.title || '').trim(),
-      estMin: Number(f.est_min) || 30,
+      estMin: estimate(f.est_min),
       dueDate: f.due_date || null,
       categoryId: f.category_id || null
     });
@@ -720,7 +722,7 @@ export const sheetActions = {
     save('tasks', {
       id: draft.id, title,
       due_date: f.due_date || null,
-      est_min: Number(f.est_min) || 30,
+      est_min: estimate(f.est_min),
       category_id: f.category_id || null,
       importance: Number(f.importance) || 5,
       urgency: Number(f.urgency) || 5,
@@ -732,6 +734,7 @@ export const sheetActions = {
       start_min: Number(d.start), end_min: Number(d.end),
       category_id: f.category_id || null
     });
+    awardPlanAhead(d.day);
     haptic('success');
     closeSheet();
     toast(t('sug.scheduled', {
@@ -748,7 +751,7 @@ export const sheetActions = {
     save('tasks', {
       id: draft.id, title,
       due_date: f.due_date || null,
-      est_min: Number(f.est_min) || 30,
+      est_min: estimate(f.est_min),
       category_id: f.category_id || null,
       importance: Number(f.importance) || 5,
       urgency: Number(f.urgency) || 5,
@@ -793,24 +796,26 @@ export const sheetActions = {
     offerUndo({ rows: undoable(rows) ? rows : [] });
   },
 
-  // Drop the task into the best free gap today: earliest slot that actually
-  // fits its estimate, preferring the focus window. Tells you where it went.
+  // Drop the task into the day's earliest slot that fits its estimate,
+  // preferring the focus window. Tells you where it went.
   taskToCalendar: () => {
     const task = S.tasks.find(x => x.id === draft.id);
     if (!task) { toast(t('msg.somethingWrong'), 'warn'); return; }
     const need = task.est_min || 30;
-    const gaps = freeGaps(S.day, need);
-    if (!gaps.length) { toast(t('task.noSlotToday'), 'warn'); return; }
-    const inFocus = gaps.find(([a, b]) => a >= S.prefs.focus_start && b <= S.prefs.focus_end + 60);
-    const [start] = inFocus || gaps[0];
+    // Another day only when that is the day on screen. S.day keeps the last
+    // one looked at, which the task list does not show.
+    const day = S.route === 'today' && S.day > todayISO() ? S.day : todayISO();
+    const start = firstSlot(day, need, { focus: true });
+    if (start == null) { toast(t('task.noSlotToday'), 'warn'); return; }
     save('events', {
-      title: task.title, day: S.day,
+      title: task.title, day,
       start_min: start, end_min: Math.min(1440, start + need),
       category_id: task.category_id || null
     });
+    awardPlanAhead(day);
     haptic('success');
     closeSheet();
-    toast(`Scheduled ${fmtTime(start, S.prefs.clock24)}`, 'good');
+    toast(t('sug.scheduled', { d: dateLabel(day, { weekday: 'short' }), t: fmtTime(start, S.prefs.clock24) }), 'good');
   },
 
   goalSave: () => {
@@ -862,7 +867,7 @@ export const sheetActions = {
     const f = readForm();
     const name = (f.name || '').trim();
     if (!name) { toast(t('block.title'), 'warn'); return; }
-    save('categories', { id: draft.id, name, color: draft.color, sort: categories().length });
+    save('categories', { id: draft.id, name, color: draft.color, ...(!draft.id && { sort: categories().length }) });
     haptic('success');
     closeSheet();
   },

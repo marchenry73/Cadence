@@ -2,24 +2,27 @@
 // Everything else (views, sheets) is imported for its side effects
 // (registerActions) and default-exported render/lifecycle object.
 import { CONFIG } from './config.js';
-import { initNet, sb, onSyncState, outboxCount, droppedWrites, ackDropped, flush } from './net.js';
-import { S, onChange, loadFromCache, syncNow, startRealtime, notify, savePrefs } from './state.js';
+import { initNet, sb, onSyncState, outboxCount, droppedWrites, ackDropped, flush, problemKey } from './net.js';
+import { S, onChange, loadFromCache, syncNow, startRealtime, notify, savePrefs, teamBehind } from './state.js';
 import { setLang, currentLang, t, dateLabel } from './i18n.js';
 import { currentSession, onAuthChange, signIn, signUp, resetPassword, usernameAvailable, ensureProfile, signInWithProvider } from './auth.js';
-import { loadWorkspace } from './org.js';
-import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, readForm, $ , closeSheet, refocusByKey } from './ui.js';
+import { loadWorkspace, refreshWorkspace } from './org.js';
+import { installDelegation, installEdgeBack, installPullToRefresh, installKeyboardInset, swapScreen, toast, haptic, registerActions, runAction, openSheet, readForm, $ , closeSheet, refocusByKey } from './ui.js';
+import { installShortcuts, SHORTCUTS } from './keys.js';
 import { installErrorCapture } from './support.js';
 import { logActivity } from './state.js';
 import { streakNow } from './gamify.js';
 import { maybeShowOnboarding } from './onboarding.js';
 import { startReminderWatch, startTaskShade } from './notify.js';
-import { resetTimer } from './timer.js';
+import { resetTimer, resumeTimer } from './timer.js';
 import { hydrateImages, flushImageDeletes } from './images.js';
 import { syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, googleSyncInFlight, verifyGoogleRefreshToken } from './google.js';
 import { requestGoogleCalendarAccess, captureGoogleRefreshToken } from './auth.js';
 import { openQuickAdd } from './sheets.js';
+import { openPasswordSheet } from './password.js';
+import { paintUpdate, startUpdateWatch } from './updatecard.js';
 import './search.js';
-import { debounce, esc, todayISO, localDay, announce, moveFocus, focusKey, matchesKey, siblingKeys, focusLost } from './util.js';
+import { debounce, untilDone, whenIdle, esc, todayISO, addDays, localDay, announce, moveFocus, focusKey, matchesKey, siblingKeys, focusLost } from './util.js';
 
 import viewToday from './view.today.js';
 import viewCalendar from './view.calendar.js';
@@ -42,9 +45,15 @@ const NAV = [
   ['tasks', 'nav.tasks', icon('check')],
   ['goals', 'nav.goals', icon('flag')],
   ['review', 'nav.review', icon('chart')],
-  ['settings', 'nav.settings', icon('gear')]
+  ['settings', 'nav.settings', icon('gear')],
+  ['team', 'nav.team', icon('team')]
 ];
 const navItems = () => NAV.map(([id, key, svg]) => [id, t(key), svg]);
+// Six tabs already fill a 320px bar, so on a phone Team opens from Settings:
+// that tab stays lit, and going back leads there.
+const PARENT = { team: 'settings' };
+const tabItems = () => navItems().filter(([id]) => !PARENT[id]);
+const goBack = () => { if (S.route !== 'today') go(PARENT[S.route] || 'today'); };
 
 function icon(name) {
   const paths = {
@@ -54,12 +63,26 @@ function icon(name) {
     flag: '<path d="M5 3v18M5 4h11l-3 4 3 4H5"/>',
     team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14c2.8 0 5 2 5 5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.2-1.6l2-1.6-2-3.4-2.4.7a7 7 0 0 0-2.8-1.6L13 2h-4l-.6 2.5a7 7 0 0 0-2.8 1.6l-2.4-.7-2 3.4 2 1.6A7 7 0 0 0 3 12c0 .5 0 1.1.2 1.6l-2 1.6 2 3.4 2.4-.7a7 7 0 0 0 2.8 1.6L9 22h4l.6-2.5a7 7 0 0 0 2.8-1.6l2.4.7 2-3.4-2-1.6c.1-.5.2-1 .2-1.6Z"/>',
-    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    keys: '<rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>'
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 }
 
 // ------------------------------------------------------------------ boot
+
+// A reset or confirmation link that is too old comes back with this in the
+// address and no session. Read before the SDK can tidy the address away.
+const staleLink = /[#&?]error_code=otp_expired\b/.test(location.href);
+
+// A reset link signs the user in and announces PASSWORD_RECOVERY, before or
+// after the app is on screen. Nothing used to listen, so the link opened the
+// app and the forgotten password could never be replaced.
+let recovering = false, appReady = false;
+function offerNewPassword() {
+  recovering = true;
+  if (appReady) openPasswordSheet();
+}
 
 async function boot() {
   await setLang(navigator.language?.slice(0, 2) || 'en');
@@ -72,6 +95,7 @@ async function boot() {
   // several awaits later, so the event had already come and gone and the
   // refresh token was lost with it. This is the only shot at capturing it.
   onAuthChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') return offerNewPassword();
     if (event !== 'SIGNED_IN' || !session) return;
     captureGoogleRefreshToken(session).then(r => {
       recordGoogleCapture(r);
@@ -84,6 +108,7 @@ async function boot() {
 
   installDelegation();
   installKeyboardInset();
+  startUpdateWatch();   // before sign-in: a fix for signing in has to reach people too
 
   const session = await currentSession();
   if (!session) return renderAuth();
@@ -110,32 +135,76 @@ window.cadenceGoogleCaptureStatus = () => {
   catch { return null; }
 };
 
+// Everything that needs the server at launch. Whatever did not work is tried
+// again by the timer and on coming back online, until `connected` is true.
+let connected = false, toldOffline = false, startUp = null;
+// First run waits for this account's prefs: see maybeShowOnboarding().
+let rowsSynced = false, firstRunOwed = false;
+function offerFirstRun() {
+  if (recovering) return;   // not over the new-password sheet; next launch
+  firstRunOwed = maybeShowOnboarding({ prefsKnown: rowsSynced || !!S.prefs.updated_at });
+}
+async function connect() {
+  const offline = () => { if (!toldOffline) toast(t('app.offline'), 'warn'); toldOffline = true; };
+  // Not even tried offline: with an expired token the SDK retries the renewal
+  // for up to half a minute, and reminders and the status pill wait on this.
+  if (!navigator.onLine) { offline(); return; }
+  // Separate steps: a problem with the profile must not stop blocks syncing.
+  startUp ||= untilDone({
+    profile: () => ensureProfile(),
+    rows: async () => { await syncNow({ full: true }); startRealtime(); },
+    team: () => loadWorkspace()
+  });
+  const left = await startUp();
+  connected = !left.length;
+  if (left.includes('rows')) offline();
+  else rowsSynced = true;
+  // On a new device the language and theme arrive with that first sync. A
+  // shell redraw would strand an open sheet, so then it waits for a relaunch.
+  applyTheme();
+  if (S.prefs.lang !== currentLang() && !document.body.classList.contains('sheet-open')) {
+    await setLang(S.prefs.lang);
+    window.cadenceRelocalise();
+  }
+  // First run put off by a failed first sync, now in the right language.
+  // Not over a sheet someone is using; then it comes at the next launch.
+  if (rowsSynced && firstRunOwed && appReady && !document.body.classList.contains('sheet-open')) offerFirstRun();
+}
+
 async function afterSignIn(bootSession = null) {
-  await loadFromCache();
+  // The focus timer waits for this: it records whose it is, and one saved
+  // before it did is this account's only if the cache was.
+  const switched = await loadFromCache();
+  resumeTimer(S.user?.id, { adopt: !switched });
   await setLang(S.prefs.lang || currentLang());
   applyTheme();
   renderShell();
   renderRoute(0);
 
-  try {
-    await ensureProfile();
-    await syncNow({ full: true });
-    await loadWorkspace().catch(() => {});
-    startRealtime();
-  } catch (e) {
-    console.warn('Initial sync failed, running offline', e);
-    toast(t('app.offline'), 'warn');
-  }
+  await connect();
   renderRoute(0);
+  appReady = true;
+  if (recovering) openPasswordSheet();
 
-  onAuthChange((event) => { if (event === 'SIGNED_OUT') location.reload(); });
+  // Signed out, or signed in as someone else: another tab, or a different
+  // Google account picked when reconnecting. Carrying on would pull their rows
+  // into this account's screen and cache. A fresh start opens the right one.
+  const me = S.user.id;
+  onAuthChange((event, session) => {
+    if (event === 'SIGNED_OUT' || (session?.user?.id && session.user.id !== me)) location.reload();
+  });
   // Belt and braces: if SIGNED_IN somehow still slipped past, the boot
   // session may carry the token. Costs one no-op call when it does not.
   captureGoogleRefreshToken(bootSession).then(r => {
     if (r?.ok) { recordGoogleCapture(r); resetGoogleSyncBlock(); }
   }).catch(() => {});
   onSyncState(updateSyncPill);
-  setInterval(() => { if (navigator.onLine) syncNow().catch(() => {}); }, 45000);
+  setInterval(() => {
+    if (!navigator.onLine) return;
+    if (!connected) connect().catch(() => {});
+    syncNow().catch(() => {});
+    if (S.org) refreshWorkspace(teamBehind() ? 0 : 5 * 60000);
+  }, 45000);
   // Pull AND push. flush() is otherwise only called from enqueue(), so a
   // write that failed mid-flush because the network dropped sat in the
   // outbox until the user happened to make another edit. syncNow() only
@@ -143,6 +212,7 @@ async function afterSignIn(bootSession = null) {
   // Image removals saved offline ride along: their queue is separate from the
   // row outbox (a Storage call, not an upsert) but wants the same moments.
   window.addEventListener('online', () => {
+    if (!connected) connect().catch(() => {});
     syncNow().catch(() => {});
     flush().catch(() => {});
     flushImageDeletes().catch(() => {});
@@ -155,18 +225,19 @@ async function afterSignIn(bootSession = null) {
       flushImageDeletes().catch(() => {});
     }
   });
-  // And once per launch, for removals queued in a session that ended offline.
+  // And once per launch, for work queued in a session that ended offline.
   flushImageDeletes().catch(() => {});
+  flush().catch(() => {});
 
   // Google Calendar keeps itself current on its own. syncGoogleCalendar()
   // no-ops safely when the user is not signed in with Google, so all of
   // this costs a password account nothing.
   startGoogleAutoSync();
-  installEdgeBack(() => { if (S.route !== 'today') go('today'); });
+  installEdgeBack(goBack);
   startReminderWatch();
   startTaskShade();   // no-op unless this device turned the shade on
   awardDailyLogin();
-  setTimeout(() => maybeShowOnboarding(), 600);
+  setTimeout(offerFirstRun, 600);
 }
 
 // Never touches Supabase or IndexedDB — no initNet(), no loadFromCache(),
@@ -185,7 +256,7 @@ function guestBoot() {
   applyTheme();
   renderShell();
   renderRoute(0);
-  installEdgeBack(() => { if (S.route !== 'today') go('today'); });
+  installEdgeBack(goBack);
   startReminderWatch();
   awardDailyLogin();
   setTimeout(() => toast(t('guest.bannerBody'), 'warn'), 500);
@@ -195,9 +266,12 @@ function guestBoot() {
 // ------------------------------------------------------------------ auth screen
 
 function renderAuth() {
-  document.getElementById('app').innerHTML = `<div class="screen-scroll"><div class="auth-wrap" id="authWrap"></div></div>
+  document.getElementById('app').innerHTML = `<div class="screen-scroll"><div id="updateBanner"></div><div class="auth-wrap" id="authWrap"></div></div>
     <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast" aria-hidden="true"></div>`;
-  paintAuth('signin');
+  paintUpdate();
+  if (!staleLink) return paintAuth('signin');
+  history.replaceState(null, '', location.pathname);
+  paintAuth('forgot', t('auth.linkExpired'));
 }
 
 function paintAuth(mode, error = '') {
@@ -207,7 +281,7 @@ function paintAuth(mode, error = '') {
   host.innerHTML = `
     <div class="auth-logo">Cadence</div>
     <div class="auth-tag">${t('auth.tagline')}</div>
-    ${error ? `<div class="auth-error" role="alert">${esc(error)}</div>` : ''}
+    <div id="authError" role="alert"></div>
     <form id="authForm">
       ${signup ? `<div class="field"><input class="input" name="name" placeholder="${t('auth.name')}" autocomplete="name"></div>
         <div class="field"><input class="input" name="username" placeholder="${t('auth.username')}" autocomplete="off" autocapitalize="none"></div>` : ''}
@@ -224,22 +298,38 @@ function paintAuth(mode, error = '') {
     <div class="auth-switch"><a href="#" id="authFlip">${signup ? t('auth.haveAccount') : t('auth.noAccount')}</a></div>
     ${!forgot ? `<div class="auth-switch"><a href="#" id="authGuest">${t('auth.continueGuest')}</a></div>` : ''}`;
 
+  // Written into the screen that is there. Drawing it again emptied the form,
+  // so one taken username cost everything typed at sign-up.
+  const say = msg => {
+    const box = $('#authError', host);
+    if (box) box.innerHTML = msg ? `<div class="auth-error">${esc(msg)}</div>` : '';
+  };
+  say(error);
+
   $('#authFlip', host).onclick = e => { e.preventDefault(); paintAuth(signup ? 'signin' : 'signup'); };
   $('#authForgot', host)?.addEventListener('click', e => { e.preventDefault(); paintAuth('forgot'); });
   $('#authGuest', host)?.addEventListener('click', e => { e.preventDefault(); guestBoot(); });
   $('#authGoogle', host)?.addEventListener('click', async () => {
-    try { await signInWithProvider('google'); }
-    catch (err) { paintAuth(mode, err.message || t('msg.somethingWrong')); }
+    try {
+      // On the web this leaves the page and comes back through boot(). In the
+      // Android app it returns here, already signed in, and nothing went on
+      // from there: the sign-in screen stayed up until the app was restarted.
+      const made = await signInWithProvider('google');
+      if (made?.session) { S.user = made.session.user; await afterSignIn(made.session); }
+    } catch (err) { if (host.isConnected) say(t(problemKey(err))); }
   });
   $('#authForm', host).addEventListener('submit', async e => {
     e.preventDefault();
     const f = readForm(host);
     const btn = e.target.querySelector('button');
     btn.disabled = true;
+    say('');
     try {
       if (forgot) { await resetPassword(f.email); toast(t('auth.checkEmail'), 'good'); paintAuth('signin'); return; }
       if (signup) {
-        await signUp({ email: f.email, password: f.password, username: f.username, name: f.name });
+        const made = await signUp({ email: f.email, password: f.password, username: f.username, name: f.name });
+        // No email to confirm: they are in, so do not ask them to sign in.
+        if (made.session) { S.user = made.user; await afterSignIn(made.session); return; }
         toast(t('auth.confirmEmail'), 'good');
         paintAuth('signin');
         return;
@@ -248,7 +338,7 @@ function paintAuth(mode, error = '') {
       S.user = user;
       await afterSignIn();
     } catch (err) {
-      paintAuth(mode, err.message || t('msg.somethingWrong'));
+      say(t(problemKey(err)));
     } finally { btn.disabled = false; }
   });
 }
@@ -263,34 +353,87 @@ function renderShell() {
         <div class="sidebar-logo">Cad<b>ence</b></div>
         ${navItems().map(([id, label, svg]) => `<button class="side-link tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
         <div class="sidebar-spacer"></div>
-        <button class="sidebar-add tap" data-act="quickAdd">＋ ${t('common.add')}</button>
+        <button class="side-link tap" data-act="showShortcuts" aria-keyshortcuts="?">${icon('keys')}<span>${t('keys.title')}</span></button>
+        <button class="sidebar-add tap" data-act="quickAdd" aria-keyshortcuts="C">＋ ${t('common.add')}</button>
       </nav>
       <div class="main-col">
         <div class="topbar">
           <h1 id="routeTitle" tabindex="-1"></h1>
-          <button class="icon-btn topbar-search" data-act="openSearch" aria-label="${t('common.search')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+          <button class="icon-btn topbar-search" data-act="openSearch" aria-label="${t('common.search')}" aria-keyshortcuts="/ Control+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
           <span class="sync-pill${S.guest ? ' guest' : ''}" id="syncPill"><i class="dot"></i><span id="syncLabel">${S.guest ? t('app.guest') : t('app.synced')}</span></span>
         </div>
+        <div id="updateBanner"></div>
         <div id="gsyncBanner"></div>
         <main class="screen-scroll" id="scroller" tabindex="-1"><div class="screen" id="routeHost"></div></main>
       </div>
     </div>
     <button class="fab tap" data-act="quickAdd" aria-label="${t('common.add')}">＋</button>
     <nav class="tabbar" id="tabbar" aria-label="${esc(t('nav.main'))}">
-      ${navItems().map(([id, label, svg]) => `<button class="tab tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
+      ${tabItems().map(([id, label, svg]) => `<button class="tab tap${S.route === id ? ' on' : ''}" data-act="goTab" data-route="${id}" aria-current="${S.route === id ? 'page' : 'false'}">${svg}<span>${label}</span></button>`).join('')}
     </nav>
     <div id="ptr"></div>
     <div id="scrim"></div><div class="sheet" id="sheet"></div><div class="sheet sheet-alt" id="sheet2" inert></div><div class="toast" id="toast" aria-hidden="true"></div>`;
 
   installPullToRefresh($('#scroller'), () => S.guest ? Promise.resolve() : syncNow().catch(() => {}));
 
-  onChange(debounce(reason => {
-    if (reason === 'prefs') applyTheme();
-    renderRoute(0, true);
-  }, 40));
+  keepCurrent();
 }
 
-let currentView = null;
+// ------------------------------------------------------------------ staying current
+
+// Repaint for something the user did not just do: a sync, a change from
+// another device, the clock. Never under their hands. Rebuilding the screen
+// while a field is being typed in empties it and drops the keyboard, and
+// between press and release it removes the button being pressed or the block
+// being dragged. So it waits until they are done.
+let pressed = 0;
+const typing = () => {
+  const a = document.activeElement;
+  return !!a?.matches?.('input,textarea,select') && !!$('#routeHost')?.contains(a);
+};
+// The time limit is for a release that never arrives.
+const repaint = whenIdle(() => renderRoute(0, true), () => typing() || Date.now() - pressed < 10000);
+
+let current = false, today = todayISO();
+function keepCurrent() {
+  // The shell is drawn again on a language change. This must not be, or every
+  // change repaints the screen once more per switch.
+  if (current) return;
+  current = true;
+  const soon = debounce(repaint, 40);
+  onChange(reason => { if (reason === 'prefs') applyTheme(); soon(); });
+  document.addEventListener('pointerdown', () => { pressed = Date.now(); }, { passive: true, capture: true });
+  ['pointerup', 'pointercancel'].forEach(e => document.addEventListener(e, () => {
+    pressed = 0;
+    setTimeout(repaint.settle, 60);   // after the click this release is about to send
+  }, { passive: true, capture: true }));
+  document.addEventListener('focusout', () => setTimeout(repaint.settle, 300));
+
+  setInterval(clockTick, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clockTick(); });
+  try {
+    window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', ({ isActive }) => { if (isActive) clockTick(); });
+  } catch { /* web build, or plugin not installed */ }
+}
+
+// Moves the now-line, and the day. A phone keeps the app open for days, and it
+// used to open each morning on yesterday, where quick add then put the block.
+// Someone looking at another day on purpose is left there.
+function clockTick() {
+  const now = todayISO();
+  if (now !== today) {
+    if (S.day === today) S.day = now;
+    today = now;
+    awardDailyLogin();
+  }
+  if (S.route === 'today' || S.route === 'calendar') repaint();
+}
+
+let currentView = null, shown = '';
+
+// The parts of a screen that scroll by themselves and are rebuilt with it.
+const SCROLLERS = '#scroller, #spineScroll, .week-wrap, .daystrip, .tiles';
+const scrolls = () => [...document.querySelectorAll(SCROLLERS)].map(el => [el.scrollLeft, el.scrollTop]);
 
 function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   const view = VIEWS[S.route];
@@ -307,8 +450,16 @@ function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   // If the save deleted that row there is no twin to find, so note now -
   // while the deleted row is still in the list - who its neighbours are.
   const neighbours = refocus ? siblingKeys(active, host.querySelectorAll('[id],[data-act]')) : [];
+  // The same day in the same view, drawn again: it stays scrolled where the
+  // user left it. Opening at the current hour is for arriving somewhere. Other
+  // screens may be repainting to scroll to a search result; leave those alone.
+  const place = [S.route, S.day, S.calMode, S.calWeekOffset].join();
+  const was = sameRoute && place === shown && /^(today|calendar)$/.test(S.route) ? scrolls() : null;
+  shown = place;
+  const draft = sameRoute ? $('#nlInput', host)?.value : '';
   if (sameRoute) host.innerHTML = html;
   else swapScreen(host, html, dir);
+  if (draft && $('#nlInput', host)) $('#nlInput', host).value = draft;
   currentView = view;
   const title = navItems().find(n => n[0] === S.route)?.[1] || '';
   $('#routeTitle').textContent = title;
@@ -325,7 +476,11 @@ function renderRoute(dir = 0, sameRoute = false, takeFocus = false) {
   if (!sameRoute && !(takeFocus && moveFocus($('#routeTitle')))) announce(title);
   $$tabsSync();
   hydrateImages(host);
-  view.onMount?.(host);
+  view.onMount?.(host, { reveal: !was });
+  paintUpdate();
+  if (was) document.querySelectorAll(SCROLLERS).forEach((el, i) => {
+    if (was[i]) [el.scrollLeft, el.scrollTop] = was[i];
+  });
   // After onMount, which may focus something itself; that wins. So does a
   // sheet that opened in the meantime: only focus that was lost is restored.
   if (refocus && focusLost()) restoreFocus(host, refocus, neighbours);
@@ -349,9 +504,11 @@ function $$tabsSync() {
   // shell was drawn, so a screen reader called the first screen "current
   // page" wherever the user went afterwards.
   document.querySelectorAll('.tab, .side-link').forEach(b => {
-    const on = b.dataset.route === S.route;
+    const here = b.dataset.route === S.route;
+    // A tab also stands for the screens behind it. The sidebar lists them all.
+    const on = here || (b.classList.contains('tab') && b.dataset.route === PARENT[S.route]);
     b.classList.toggle('on', on);
-    b.setAttribute('aria-current', on ? 'page' : 'false');
+    b.setAttribute('aria-current', here ? 'page' : String(on));
   });
 }
 
@@ -425,8 +582,11 @@ let lastSyncState = null;
 // Every trigger goes through here so the banner is refreshed on all of them
 // and a failure can never escape into an unhandled rejection that would
 // stop the loop.
+//
+// Cadence's own server first: a phone waking up may be hours behind another
+// device, and would otherwise send Google blocks that have since changed.
 const googleTick = (force = false) =>
-  syncGoogleCalendar({ force }).then(renderGoogleBanner).catch(() => {});
+  syncNow().catch(() => {}).then(() => syncGoogleCalendar({ force })).then(renderGoogleBanner).catch(() => {});
 
 function startGoogleAutoSync() {
   googleTick(true);
@@ -459,7 +619,7 @@ function startGoogleAutoSync() {
   // itself forever.
   let nudge = null;
   onChange(reason => {
-    if (!String(reason || '').startsWith('save:')) return;
+    if (!/^(save|remove):/.test(String(reason || ''))) return;
     if (googleSyncInFlight()) return;
     clearTimeout(nudge);
     nudge = setTimeout(() => googleTick(true), 15000);
@@ -553,8 +713,59 @@ registerActions({
     renderGoogleBanner();
   },
   goTab: d => { haptic('light'); go(d.route); },
-  quickAdd: () => { haptic('light'); openQuickAdd(); }
+  quickAdd: () => { haptic('light'); openQuickAdd(); },
+  showShortcuts: () => openShortcuts()
 });
+
+// ------------------------------------------------------------------ keyboard
+
+// The list behind "?". Arrows are drawn the way they work: in a right-to-left
+// language → steps back, so the two rows swap their arrow.
+function openShortcuts() {
+  const rtl = document.documentElement.dir === 'rtl';
+  const flip = k => !rtl ? k : k === '→' ? '←' : k === '←' ? '→' : k;
+  // These two are made of names the app already shows, so they cannot drift
+  // from the sidebar or the calendar's own tabs.
+  const named = {
+    'keys.screens': NAV.map(([, key]) => t(key)).join(', '),
+    'keys.views': `${t('nav.calendar')}: ${['week', 'month', 'agenda'].map(m => t('cal.' + m)).join(', ')}`
+  };
+  openSheet({
+    title: t('keys.title'),
+    body: `<dl class="keys-list">${SHORTCUTS.map(s => `<div class="keys-row">
+      <dt>${s.keys.map(k => `<kbd>${esc(flip(k))}</kbd>`).join(' ')}</dt>
+      <dd>${esc(named[s.label] ?? t(s.label))}</dd></div>`).join('')}</dl>`
+  });
+}
+
+// The calendar's buttons change the period silently: the label they sit next
+// to is what a sighted user reads. A key press has no such label in reach.
+const sayPeriod = () => announce($('.cal-period span')?.textContent || '');
+
+const runShortcut = hit => {
+  const onCal = S.route === 'calendar';
+  switch (hit.act) {
+    case 'help': return openShortcuts();
+    case 'search': return runAction('openSearch');
+    case 'add': return openQuickAdd();
+    case 'route': return go(hit.route);
+    case 'calMode': return runAction('calMode', { dataset: { mode: hit.mode } });
+    case 'step':
+      // Agenda is a horizon from today, not a period: nothing to step.
+      if (onCal && S.calMode === 'agenda') return;
+      if (onCal) { runAction('calStep', { dataset: { dir: String(hit.dir) } }); return sayPeriod(); }
+      return window.cadenceGoDay(addDays(S.day, hit.dir));
+    case 'today':
+      if (onCal) { runAction('calToday'); return sayPeriod(); }
+      return window.cadenceGoDay(todayISO(), 'today');
+  }
+};
+installShortcuts(runShortcut, () => ({
+  route: S.route,
+  shell: !!document.getElementById('routeHost'),
+  sheetOpen: document.body.classList.contains('sheet-open'),
+  rtl: document.documentElement.dir === 'rtl'
+}));
 
 // A boot that throws used to be an unhandled rejection: nothing replaced the
 // splash, so the app looked frozen forever with no way out but a force-quit.

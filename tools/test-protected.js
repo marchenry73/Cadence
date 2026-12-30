@@ -147,11 +147,11 @@ function check(name, ok, detail = '') {
   check('Today drag puts a refused block back where it was',
     /refuseProtected\(targetDay[^\n]*\{\s*el\.style\.top = origTop \+ 'px';\s*return;/.test(today));
   check('Today drag refuses before it saves',
-    today.indexOf('refuseProtected(targetDay') < today.indexOf("save('events', { id: occ.id, day: targetDay"));
+    today.indexOf('refuseProtected(targetDay') > 0 && today.indexOf('refuseProtected(targetDay') < today.indexOf('moveBlock(occ, S.day, targetDay'));
   check('Week drag asks the helper with the block itself ignored',
     /refuseProtected\(toDay, newStart, newStart \+ dur, occ\.key, !!occ\.protected\)\) return;/.test(week));
   check('Week drag refuses before it saves',
-    week.indexOf('refuseProtected(toDay') > 0 && week.indexOf('refuseProtected(toDay') < week.indexOf("save('events', { id: occ.id, day: toDay"));
+    week.indexOf('refuseProtected(toDay') > 0 && week.indexOf('refuseProtected(toDay') < week.indexOf('moveBlock(occ, fromDay, toDay'));
   check('Week drag clears the transform before it can refuse',
     week.indexOf("node.style.transform = ''") < week.indexOf('refuseProtected(toDay'));
 

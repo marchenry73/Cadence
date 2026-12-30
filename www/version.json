@@ -1,6 +1,10 @@
 {
-  "version": "2.5.0",
-  "build": "2026-08-20",
-  "notes": "Two-way Google Calendar sync — changes in Cadence now push back to Google, and routines sync as recurring events.",
-  "apkUrl": "https://marchenry73.github.io/Cadence/downloads/cadence-latest.apk"
+  "version": "2.6.0",
+  "build": "2026-12-29",
+  "notes": "Cadence now updates itself from inside the app. Also new: copy a day or week, wrap up your day, share your week, and typing plans in all ten languages.",
+  "apkUrl": "https://marchenry73.github.io/Cadence/downloads/cadence-latest.apk",
+  "versionCode": 7,
+  "size": 26030839,
+  "sha256": "3fa3b36f1383d38d5263709547b988d066870d0b1e7137fff49211f6c0509604",
+  "page": "2.6.0"
 }

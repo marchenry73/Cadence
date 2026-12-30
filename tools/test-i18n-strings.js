@@ -219,6 +219,20 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   await setLang('en');
   check('en: a goal reads as written', t('onb.g.finance.0') === 'Build a 3-month emergency fund');
 
+  // --- badges and the monthly challenge ---
+  // Their keys are computed from the code, so the scan above misses them.
+  const game = await import(pathToFileURL(path.join(JS, 'gamify.js')).href);
+  const gameKeys = [...game.BADGES.flatMap(b => [game.textKey('badge', b), game.textKey('badge', b) + '.hint']),
+    ...game.CHALLENGES.map(c => game.textKey('chal', c))];
+  check('every badge and challenge has its text', gameKeys.length === 28 && gameKeys.every(k => k in EN), gameKeys.filter(k => !(k in EN)).join(', '));
+  for (const code of i18n.LANGS.map(l => l.code).filter(c => c !== 'en')) {
+    await setLang(code);
+    const same = gameKeys.filter(k => t(k) === EN[k]);
+    const lost = gameKeys.filter(k => (EN[k].match(/\d+/g) || []).some(n => !(t(k).match(/\d+/g) || []).includes(n)));
+    check(`${code}: badges and challenges are translated, numbers kept`, !same.length && !lost.length, [...same, ...lost].join(', '));
+  }
+  await setLang('en');
+
   // --- the old literals are gone from the code ---
   const LITERALS = [
     ['app.js', '>or<'], ['app.js', 'Continue with Google'], ['app.js', "'Check your email"],
@@ -227,6 +241,9 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['search.js', "'No due date'"], ['search.js', "'Sun'"],
     ['view.settings.js', "'Support' : 'Customer'"], ['view.settings.js', "toast('Sent'"],
     ['view.calendar.js', 'Nothing scheduled in the next three weeks'],
+    ['view.review.js', '% of plan kept'], ['view.review.js', "'unplanned time'"],
+    ['view.review.js', '(you)'], ['view.review.js', 'needs somewhere to save your score'],
+    ['view.review.js', "|| 'anon'"],
     ['ideal.js', "'Add a category first'"], ['ideal.js', 'Hours each area deserves'],
     ['ideal.js', "'Ideal self saved'"], ['ideal.js', 'h / week'], ['ideal.js', "'Any time'"],
     ['ideal.js', 'Who do you want to be?'], ['ideal.js', '>Cancel<'],
@@ -264,6 +281,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
     ['sheets.js', '>Steps<'], ['sheets.js', 'placeholder="Add a step"'],
     // Pass 29: "Find me a time" - the badge and every reason line.
     ['sheets.js', '>Best<'], ['suggest.js', "'inside your focus hours'"],
+    ['view.review.js', '>efficiency<'], ['view.goals.js', '💡 Ideas'], ['view.goals.js', '>${h}<'], ['sheets.js', '>${h}<'],
     ['suggest.js', "'your next real opening'"], ['suggest.js', "before it’s due'"],
   ];
   for (const [f, s] of LITERALS) check(`${f} no longer hardcodes ${s}`, !read(f).includes(s));

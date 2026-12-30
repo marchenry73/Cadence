@@ -118,6 +118,13 @@ export function offHoursBand(startMin, endMin, pph) {
 export const inFocusMin = (m, s, e) =>
   e > s ? (m >= s && m <= e) : e === s ? false : (m >= s || m <= e);
 
+/** The focus window as [start, end] spans within one day, earliest first. */
+// The band and the labels above honour a window that wraps midnight; the
+// suggestion engine and "Plan my day" assumed start < end, so 20:00-01:00
+// scored no focus time at all and planned a block ending before it began.
+export const focusSpans = (s, e) =>
+  e > s ? [[s, e]] : e === s ? [] : [[0, e], [s, 1440]].filter(([a, b]) => b > a);
+
 export function laneStyle(it, gap = GAP_PX, minPx = 0, reservePx = 0) {
   const unit = 100 / it.lanes;
   const left = it.lane * unit;

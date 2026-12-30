@@ -1,15 +1,17 @@
 // Today — the screen the app opens on. A full 24-hour spine (never a 9-to-5
 // window), what is running now, what is next, and gaps you can still use.
 // Tap a gap to fill it; tap a block to edit it; hold a block for quick actions.
-import { S, occurrencesOn, dayLoad, freeGaps, catColor, save, nextUp, openTasks, mine, goalProgress, taskScore, isBlockDone, markBlockDone, unmarkBlockDone } from './state.js';
+import { S, occurrencesOn, dayLoad, freeGaps, catColor, moveBlock, nextUp, openTasks, mine, goalProgress, taskScore, isBlockDone, markBlockDone, unmarkBlockDone } from './state.js';
 import { t, dateLabel } from './i18n.js';
 import { esc, fmtTime, fmtRange, fmtDur, todayISO, addDays, minutesNow, DAY_MINUTES, snap } from './util.js';
-import { openBlockSheet, openQuickAdd, parsePhrase, previewPhrase, refuseProtected } from './sheets.js';
+import { openBlockSheet, parsePhrase, phraseDay, phraseExamples, previewPhrase, refuseProtected, savePhrase } from './sheets.js';
 import { openTaskSheet } from './sheets.js';
-import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, $ } from './ui.js';
+import { toast, haptic, registerActions, $ } from './ui.js';
 import { startTimer, pauseTimer, resetTimer, snapshot, onTimer, timerChip } from './timer.js';
 import { playCue } from './notify.js';
 import { streakNow } from './gamify.js';
+import { wrapCard } from './wrapup.js';
+import { copyButton } from './copyplan.js';
 import { packOverlaps, laneStyle, revealMinute, openingMinute, capDensity, overflowW, typeScale, GAP_PX, offHoursBand, inFocusMin, placeInGrid } from './layout.js';
 
 // A glyph that marks a block (lock = protected, ↻ = routine). The block is a
@@ -169,8 +171,6 @@ function spine() {
   const height = 24 * pph;
   const list = occurrencesOn(S.day);
   const isToday = S.day === todayISO();
-  const focusTop = (S.prefs.focus_start / 60) * pph;
-  const focusHeight = Math.max(0, (S.prefs.focus_end - S.prefs.focus_start) / 60 * pph);
   const compact = S.prefs.density === 'compact';
   // Hour rules as hairlines at ~1.05:1, matching the week grid. The spine
   // used to paint alternating two-hour bands in solid --surface-2, which is
@@ -280,7 +280,7 @@ function spine() {
     const dots = [...new Set(p.items.map(x => catColor(x.category_id)))].slice(0, 3)
       .map(c => `<i style="background:${c}"></i>`).join('');
     return `<button class="wk-more tap" data-act="showPile" data-day="${S.day}" data-start="${p.start}" data-end="${p.end}"
-      aria-label="${p.items.length} more between ${esc(fmtRange(p.start, p.end, S.prefs.clock24))}"
+      aria-label="${esc(t('today.blocks', { n: p.items.length }))}, ${esc(fmtRange(p.start, p.end, S.prefs.clock24))}"
       style="top:${top}px;height:${h}px;width:${chipW - 3}px">
       <span class="wm-n">+${p.items.length}</span><span class="wm-dots">${dots}</span>
     </button>`;
@@ -305,12 +305,15 @@ function spine() {
     }).join('') : '';
 
   // A blank day is the one moment the app can say something useful about
-  // planning rather than just showing ruled paper.
+  // planning rather than just showing ruled paper. A focus window that wraps
+  // midnight (20:00-01:00) is planned up to midnight: passing its end as-is
+  // opened a 20:00-01:00 block that could not be saved.
+  const planEnd = S.prefs.focus_end > S.prefs.focus_start ? S.prefs.focus_end : 1440;
   const emptyDay = list.length ? '' : `
     <div class="spine-empty" style="top:${(S.prefs.focus_start / 60) * pph}px">
       <div class="se-title">${esc(t('today.empty'))}</div>
       <div class="se-sub">${esc(t('set.focusWindow'))} ${esc(fmtTime(S.prefs.focus_start, S.prefs.clock24))}–${esc(fmtTime(S.prefs.focus_end, S.prefs.clock24))}</div>
-      <button class="btn primary sm" data-act="fillGap" data-start="${S.prefs.focus_start}" data-end="${S.prefs.focus_end}">${esc(t('today.planDay'))}</button>
+      <button class="btn primary sm" data-act="fillGap" data-start="${S.prefs.focus_start}" data-end="${planEnd}">${esc(t('today.planDay'))}</button>
     </div>`;
 
   return `<div class="spine" id="spine" style="height:${height}px;background:${band}" data-act="spineTap" data-pph="${pph}">
@@ -372,20 +375,24 @@ function installBlockDrag(root) {
     const max = spineEl.offsetHeight - dragging.offsetHeight;
     dragging.style.top = Math.max(0, Math.min(max, origTop + dy)) + 'px';
     dragging.style.transform = `translateX(${Math.max(-120, Math.min(120, dx))}px)`;
-    const shift = Math.abs(dx) < SIDE ? 0 : (dx > 0 ? 1 : -1);
+    // Tomorrow is to the left in Arabic, as it is in the day strip above.
+    const ahead = document.documentElement.dir === 'rtl' ? dx < 0 : dx > 0;
+    const shift = Math.abs(dx) < SIDE ? 0 : (ahead ? 1 : -1);
     if (shift !== dayShift) { dayShift = shift; if (shift) haptic('light'); }
     dragging.classList.toggle('drag-to-day', !!dayShift);
     dragging.dataset.dayHint = dayShift
       ? dateLabel(addDays(S.day, dayShift), { weekday: 'short' }) : '';
   });
 
-  const finish = () => {
+  const finish = e => {
     if (!dragging) return;
     const el = dragging; dragging = null;
     const shift = dayShift; dayShift = 0;
     el.style.zIndex = ''; el.style.opacity = ''; el.style.transform = '';
     el.classList.remove('drag-to-day'); el.dataset.dayHint = '';
     if (!moved) return;
+    // Interrupted (a call came in, a second finger): put it back.
+    if (e.type === 'pointercancel') { el.style.top = origTop + 'px'; return; }
     el.dataset.justDragged = '1';
     const occ = occurrencesOn(S.day).find(o => o.key === el.dataset.key);
     if (!occ) return;
@@ -398,16 +405,9 @@ function installBlockDrag(root) {
       el.style.top = origTop + 'px';
       return;
     }
-    if (occ.kind === 'routine') {
-      save('events', {
-        title: occ.title, day: targetDay, start_min: newStart, end_min: newStart + dur,
-        category_id: occ.category_id, routine_id: occ.routine_id, notes: occ.notes
-      });
-    } else {
-      save('events', { id: occ.id, day: targetDay, start_min: newStart, end_min: newStart + dur });
-    }
+    moveBlock(occ, S.day, targetDay, newStart);
     haptic('success');
-    toast(shift ? `Moved to ${dateLabel(targetDay, { weekday: 'short' })}` : t('msg.saved'), 'good');
+    toast(shift ? t('block.movedTo', { day: dateLabel(targetDay, { weekday: 'short' }) }) : t('msg.saved'), 'good');
   };
   spineEl.addEventListener('pointerup', finish);
   spineEl.addEventListener('pointercancel', finish);
@@ -419,7 +419,11 @@ export default {
   render() {
     const isToday = S.day === todayISO();
     const committed = dayLoad(S.day);
-    const free = openMinutes(S.day, isToday);
+    // Nothing in a day that is over is open any more; say what it held.
+    const over = S.day < todayISO();
+    const readout = over
+      ? `${fmtDur(committed)} ${t('today.committed').toLowerCase()}`
+      : `${fmtDur(openMinutes(S.day, isToday))} ${t('today.open').toLowerCase()}`;
     const next = nextUp(S.day, isToday ? minutesNow() : 0);
     const timer = snapshot();
 
@@ -431,7 +435,7 @@ export default {
           <input class="input" id="nlInput" autocomplete="off" autocapitalize="sentences"
                  aria-label="${esc(t('today.nlLabel'))}"
                  aria-describedby="nlPreview"
-                 placeholder="Gym 6–7am · Draft brief tomorrow 45m">
+                 placeholder="${esc(phraseExamples())}">
           <button class="btn primary sm" data-act="nlCommit">${esc(t('common.add'))}</button>
         </div>
         <!-- The same read-back the quick-add sheet shows. aria-live so the
@@ -440,9 +444,10 @@ export default {
         <div class="qa-preview" id="nlPreview" aria-live="polite"></div>
 
         ${hero(next, isToday, timer)}
+        ${isToday ? wrapCard() : ''}
         ${tileRow(committed)}
 
-        <div class="section-head"><span class="eyebrow">${esc(t('today.yourDay'))}</span><span class="dim small mono">${esc(fmtDur(free))} ${esc(t('today.open').toLowerCase())}</span></div>
+        <div class="section-head"><span class="eyebrow">${esc(t('today.yourDay'))}</span><span class="head-end"><span class="dim small mono">${esc(readout)}</span>${copyButton('day', S.day)}</span></div>
         <div class="spine-scroll" id="spineScroll">${spine()}</div>
 
         ${taskListMini()}
@@ -451,9 +456,10 @@ export default {
       </div>`;
   },
 
-  onMount(root) {
+  // `reveal` is false when the same day is only being drawn again.
+  onMount(root, { reveal = true } = {}) {
     const spineEl = $('#spine', root);
-    if (spineEl) {
+    if (spineEl && reveal) {
       // Open on the live part of the day. The previous version computed
       // this offset and then discarded it, scrolling to 0 instead, so the
       // day always opened at midnight above six empty hours.
@@ -483,7 +489,8 @@ export default {
       const paint = () => { if (preview) preview.innerHTML = previewPhrase(nl.value); };
       nl.addEventListener('input', paint);
       nl.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); commitNL(); }
+        // isComposing: an IME's Enter confirms a word, it does not submit.
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); commitNL(); }
       });
       paint();
     }
@@ -507,16 +514,14 @@ export default {
 function commitNL() {
   const input = $('#nlInput');
   const p = parsePhrase(input?.value);
-  if (!p) { toast(t('today.nlHint', { a: '“Gym 6–7am”', b: '“Call mum tomorrow 30m”' }), 'warn'); return; }
-  if (p.type === 'block') {
-    // Refused: the line keeps its text, so only the time needs changing.
-    if (refuseProtected(p.day, p.start, p.end)) return;
-    save('events', { title: p.title, day: p.day, start_min: p.start, end_min: p.end, category_id: p.category_id });
-    toast(`${p.title} · ${fmtTime(p.start, S.prefs.clock24)}`, 'good');
-  } else {
-    save('tasks', { title: p.title, due_date: p.day, est_min: p.est_min, category_id: p.category_id, importance: 5, urgency: 5 });
-    toast(`Task: ${p.title}`, 'good');
-  }
+  if (!p) { toast(t('today.nlHint', { a: `“${t('today.nlEg1')}”`, b: `“${t('today.nlEg2')}”` }), 'warn'); return; }
+  // Refused: the line keeps its text, so only the time needs changing.
+  if (!savePhrase(p)) return;
+  // On another day it does not appear on this screen, so say where it went.
+  const where = p.day === S.day ? '' : ` · ${phraseDay(p.day)}`;
+  toast(p.type === 'block'
+    ? `${p.title}${where} · ${fmtTime(p.start, S.prefs.clock24)}`
+    : `${t('task.new')}: ${p.title}${where}`, 'good');
   input.value = '';
   haptic('success');
   window.cadenceRerender();

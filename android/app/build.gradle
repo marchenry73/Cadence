@@ -12,14 +12,20 @@ android {
         // app. It must go UP by at least 1 on every build that gets
         // redistributed, or the system installer can refuse to install it
         // over the existing copy. Bump both together with CONFIG.version.
-        versionCode 6
-        versionName "2.5.0"
+        versionCode 7
+        versionName "2.6.0"
+        // The one folder the updater (AppUpdatePlugin) takes app files from.
+        // DOWNLOADS in www/js/update.js says the same.
+        buildConfigField 'String', 'UPDATE_FILES_URL', '"https://marchenry73.github.io/Cadence/downloads/"'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     buildTypes {
         release {

@@ -8,8 +8,9 @@
 // Nothing here writes anything. It returns ranked candidates; the caller
 // decides what to do with them.
 import { S, freeGaps, protectedClash } from './state.js';
-import { todayISO, addDays, minutesNow, fromISO, snap } from './util.js';
+import { todayISO, addDays, minutesNow, fromISO } from './util.js';
 import { t } from './i18n.js';
+import { focusSpans } from './layout.js';
 
 const DEFAULT_HORIZON = 7;
 
@@ -50,9 +51,11 @@ function daypartFit(title, catName, startMin) {
 }
 
 // How much of the slot sits inside the user's declared focus window.
+const focusWindow = () => focusSpans(S.prefs.focus_start ?? 540, S.prefs.focus_end ?? 1020);
+
 function focusOverlap(start, end) {
-  const fs = S.prefs.focus_start ?? 540, fe = S.prefs.focus_end ?? 1020;
-  const overlap = Math.max(0, Math.min(end, fe) - Math.max(start, fs));
+  const overlap = focusWindow()
+    .reduce((sum, [fs, fe]) => sum + Math.max(0, Math.min(end, fe) - Math.max(start, fs)), 0);
   return overlap / Math.max(1, end - start);
 }
 
@@ -78,6 +81,37 @@ function elbowRoom(gapLen, need) {
   const slack = gapLen - need;
   if (slack <= 0) return 0;
   return Math.min(1, slack / 60);
+}
+
+// Suggestions start on a quarter hour, rounded UP. snap() rounds to the
+// nearest, so a gap opening at 10:05 was offered at 10:00, inside the meeting
+// before it, and suggestPick books with no overlap check.
+const quarterUp = v => Math.ceil(v / 15) * 15;
+
+// The earliest a suggestion may start: awake, and not already gone. At least
+// ten minutes of notice rather than "start this second."
+const earliestOn = day => Math.max(WAKE_START, day === todayISO() ? quarterUp(minutesNow() + 10) : 0);
+
+// The first start time on one day with room for `need` minutes, or null.
+// With `focus`, inside the focus hours if they have room. freeGaps() covers
+// all 24 hours, so its own first gap usually starts at midnight.
+export function firstSlot(day, need, { focus = false } = {}) {
+  if (day < todayISO()) return null;
+  const within = (from, to) => {
+    for (const [a, b] of freeGaps(day, need)) {
+      const start = Math.max(a, from);
+      if (start + need <= Math.min(b, to)) return start;
+    }
+    return null;
+  };
+  const earliest = earliestOn(day);
+  if (focus) {
+    for (const [fs, fe] of focusWindow()) {
+      const best = within(Math.max(earliest, fs), fe);
+      if (best != null) return best;
+    }
+  }
+  return within(earliest, WAKE_END);
 }
 
 /**
@@ -109,10 +143,7 @@ export function suggestTimes({
     const day = addDays(today, i);
     if (cap && day > cap) break;                  // never suggest past the due date
 
-    const isToday = day === today;
-    // Don't suggest a start time that has already passed, and give at least
-    // 10 minutes of lead time rather than "start this second."
-    const earliest = Math.max(WAKE_START, isToday ? snap(minutesNow() + 10, 15) : 0);
+    const earliest = earliestOn(day);
 
     for (const [gapStart, gapEnd] of freeGaps(day, need)) {
       const from = Math.max(gapStart, earliest);
@@ -122,9 +153,9 @@ export function suggestTimes({
       // Try the start of the gap, and also the start of the focus window if
       // that falls inside this gap — often a much better answer than "as
       // early as physically possible."
-      const candidates = new Set([snap(from, 15)]);
+      const candidates = new Set([quarterUp(from)]);
       const fs = S.prefs.focus_start ?? 540;
-      if (fs > from && fs + need <= gapEnd) candidates.add(snap(fs, 15));
+      if (fs > from && fs + need <= gapEnd) candidates.add(quarterUp(fs));
 
       for (const start of candidates) {
         const end = start + need;

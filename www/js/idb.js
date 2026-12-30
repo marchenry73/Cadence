@@ -49,12 +49,16 @@ export const idb = {
   clear: store => tx(store, 'readwrite', s => s.clear()),
 
   add: (store, val) => tx(store, 'readwrite', s => s.add(val)),
+  // Take some entries out and put others in, as one step: both or neither.
+  swap: (store, keys, vals) => tx(store, 'readwrite', s => {
+    for (const k of keys) s.delete(k);
+    for (const v of vals) s.add(v);
+  }),
   all: store => tx(store, 'readonly', s => s.getAll()),
   delKey: (store, key) => tx(store, 'readwrite', s => s.delete(key)),
-
-  async wipe() {
-    await Promise.all(['cache', 'meta', 'outbox'].map(s => idb.clear(s).catch(() => {})));
-  }
+  keys: store => tx(store, 'readonly', s => s.getAllKeys())
+  // There is no "wipe everything": the outbox can hold another account's
+  // unsent work. Clearing is done per account, in device.js.
 };
 
 // Safe reads: a locked-down browser (private mode, storage disabled) must

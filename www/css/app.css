@@ -185,7 +185,10 @@ a:hover{ color:color-mix(in oklch, var(--accent), white 20%); }
 .topbar{ display:flex; align-items:center; justify-content:space-between; padding:6px 16px 4px; gap:10px; }
 .topbar h1{ font-family:var(--font-display); font-size:1.25rem; font-weight:700; margin:0; letter-spacing:-.01em; }
 .sync-pill{ display:flex; align-items:center; gap:6px; font-size:0.75rem; color:var(--text-dim); padding:6px 10px; border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--border); }
-.sync-pill .dot{ margin:0; width:6px; height:6px; background:var(--text-faint); }
+/* One long word ("Синхронизировано") beside a long title does not fit 320px. */
+.sync-pill{ min-width:0; }
+#syncLabel{ min-width:0; overflow-wrap:anywhere; }
+.sync-pill .dot{ flex:none; margin:0; width:6px; height:6px; background:var(--text-faint); }
 .sync-pill.syncing .dot{ background:var(--accent); animation:pulse 1s infinite; }
 .sync-pill.synced .dot{ background:var(--good); }
 .sync-pill.offline .dot{ background:var(--warn); }
@@ -323,6 +326,64 @@ a:hover{ color:color-mix(in oklch, var(--accent), white 20%); }
   background:var(--tile-bg, var(--surface)); z-index:-1; }
 .tile-label{ font-size:0.6875rem; font-weight:700; line-height:1.25; }
 .tile-sub{ font-size:0.625rem; color:var(--text-dim); font-family:var(--font-mono); }
+
+/* -------- wrap up the day: the evening card on Today and its sheet -------- */
+.wrap-card{ display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:10px 14px; margin-bottom:14px;
+  text-align:start; color:var(--text); background:var(--peri-tint); border-radius:var(--r-md); }
+.wrap-moon{ font-size:1.25rem; flex-shrink:0; }
+.wrap-card-main{ display:flex; flex-direction:column; gap:2px; min-width:0; font-size:0.875rem; }
+.wrap-did{ list-style:none; margin:0; padding:0; font-size:0.8125rem; }
+.wrap-did li{ padding:3px 0; overflow-wrap:anywhere; }
+.wrap-did li:not(.dim)::before{ content:'✓'; content:'✓' / ''; color:var(--good-ink); font-weight:700; margin-inline-end:8px; }
+#wrapBody .section-head h3{ margin:0; }
+/* Not .tasks-mini, which looks the same but is hidden on a wide screen. */
+.wrap-blocks{ border-radius:var(--radius); border:1px solid var(--border); overflow:hidden; margin-bottom:8px; }
+.wrap-tick{ min-height:44px; }
+.wrap-row{ padding:10px 12px; margin-bottom:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); }
+.wrap-name{ font-size:0.875rem; font-weight:600; margin-bottom:8px; overflow-wrap:anywhere; }
+.wrap-picks{ display:flex; gap:6px; }
+.wrap-pick{ flex:1 1 0; min-width:0; min-height:44px; padding:6px 4px; border-radius:var(--r-sm); background:var(--surface-2);
+  color:var(--text); font-size:0.75rem; font-weight:600; text-align:center; overflow-wrap:anywhere; }
+.wrap-pick.on{ background:var(--accent-solid); color:var(--on-accent); }
+.wrap-all{ min-height:44px; }
+.wrap-next{ margin:0 0 6px; font-size:0.875rem; }
+
+/* -------- copy a day or a week: the button beside a heading, and its sheet -------- */
+.head-end{ display:flex; align-items:center; justify-content:flex-end; gap:10px; min-width:0; text-align:end; }
+.copy-btn{ margin-block:-6px; }  /* a thumb's height without a taller heading */
+.copy-nav{ margin:0 0 6px; }
+.copy-days{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+.copy-days .copy-day{ min-width:0; }   /* outranks the thumb-width rule: seven of those do not fit at 320px */
+.copy-day{ min-height:56px; background:var(--surface); border:1px solid var(--border); }
+.copy-day.on, .copy-week.on{ background:var(--accent-solid); border-color:var(--accent-solid); color:var(--on-accent); }
+.copy-day.on .dc-dot{ background:var(--on-accent); }
+.copy-day .dc-dow{ max-width:100%; overflow:hidden; }
+.copy-weeks{ display:grid; gap:6px; }
+.copy-week{ min-height:44px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--r-sm); background:var(--surface); color:var(--text); font-size:0.875rem; font-weight:600; }
+.copy-foot{ flex:1; min-width:0; }
+.copy-foot p{ margin:0 0 8px; color:var(--text-dim); overflow-wrap:anywhere; }
+.copy-foot .btn{ width:100%; }
+
+/* -------- share or print a week (shareweek.js) -------- */
+.share-btn{ margin-inline-start:auto; }
+.share-row{ display:flex; gap:12px; padding:6px 0; font-size:0.875rem; }
+.share-row > span:first-child{ flex:0 0 7.5rem; font-size:0.75rem; line-height:1.6; }
+.share-row > span:last-child{ min-width:0; overflow-wrap:anywhere; }
+.share-foot{ display:flex; flex-wrap:wrap; gap:10px; flex:1; min-width:0; }
+.share-foot .btn{ flex:1 1 9rem; }
+#printPage{ display:none; }
+@media print{
+  /* Paper, so black on white in dark mode too. */
+  html:has(#printPage), body:has(#printPage){ height:auto; background:#fff; }
+  body:has(#printPage) > :not(#printPage){ display:none !important; }
+  #printPage{ display:block; page:week; color:#000; font-size:9pt; line-height:1.3; }
+  #printPage h1{ margin:0 0 8pt; font-size:15pt; }
+  .pp-week{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6pt; }
+  .pp-week h2{ margin:0 0 5pt; padding-bottom:3pt; border-bottom:1px solid #000; font-size:10pt; font-weight:400; }
+  .pp-week p{ margin:0 0 5pt; padding-inline-start:4pt; border-inline-start:3px solid; overflow-wrap:anywhere; break-inside:avoid; print-color-adjust:exact; }
+  .pp-week span{ display:block; font-size:7.5pt; }
+}
+@page week{ size:landscape; margin:10mm; }
 
 /* -------- "when should I do this?" suggestions -------- */
 .sug-list{ display:flex; flex-direction:column; gap:6px; margin-top:8px; }
@@ -478,7 +539,7 @@ a:hover{ color:color-mix(in oklch, var(--accent), white 20%); }
 /* -------- team -------- */
 .member-row{ display:flex; align-items:center; gap:10px; padding:10px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); }
 .avatar{ width:2.25rem; height:2.25rem; border-radius:50%; background:var(--surface-2); display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; }
-.member-main{ flex:1; display:flex; flex-direction:column; gap:1px; }
+.member-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .member-name{ font-size:0.875rem; font-weight:600; }
 .member-sub{ font-size:0.6875rem; }
 .busy-text{ color:var(--warn); }
@@ -612,14 +673,18 @@ body.sheet-open{ overflow:hidden; }
 /* The read-back under a natural-language box, shared by Today's bar and
    the quick-add sheet. It had no rule at all before and was styled purely
    by inheritance, which held up inside a sheet and nowhere else. min-height
-   holds the row so the bar does not jump on the first keystroke. */
+   holds the row so the bar does not jump on the first keystroke. It wraps:
+   on one line a long title cut off the day and time, which it is there for. */
 .qa-preview{ min-height:18px; margin:0 0 12px; font-size:0.75rem; line-height:1.5;
-  color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  color:var(--text); overflow:hidden; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; }
 .nl-bar .input{ flex:1; }
 .protect-flag{ position:absolute; top:3px; inset-inline-start:8px; font-size:0.625rem; opacity:.85; }
 
 /* -------- toast -------- */
-.toast{ position:fixed; inset-inline-start:50%; bottom:calc(96px + var(--safe-b)); transform:translate(-50%,12px); background:var(--surface-2);
+/* left, not inset-inline-start: translate(-50%) is physical, so in Arabic the
+   two pushed the same way and half of every toast was off the screen. */
+.toast{ position:fixed; left:50%; bottom:calc(96px + var(--safe-b)); transform:translate(-50%,12px); background:var(--surface-2);
   color:var(--text); border:1px solid var(--border-2); padding:10px 18px; border-radius:var(--r-lg); font-size:0.8125rem; font-weight:600;
   opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:50; max-width:88vw; text-align:center; }
 .toast.on{ opacity:1; transform:translate(-50%,0); }
@@ -667,6 +732,8 @@ body.sheet-open{ overflow:hidden; }
    those sites push a value to the right with a flex:1 child, which does
    nothing at all inside a display:block box. */
 .rail-task, .rail-goal{ display:flex; align-items:center; gap:8px; padding:7px 0; font-size:0.8125rem; border-bottom:1px solid var(--border); }
+/* A button centres its text and shrinks to it; a row does neither. */
+.rail-task{ width:100%; text-align:start; }
 .rail-task:last-child, .rail-goal:last-child{ border-bottom:none; }
 /* A Goal ideas suggestion. One the user already has stays visible and
    focusable (aria-disabled, not disabled) but reads as done. */
@@ -831,6 +898,26 @@ body.sheet-open{ overflow:hidden; }
 .gsync-title{ font-size:0.8125rem; font-weight:700; color:color-mix(in oklab, var(--warn) 72%, var(--text)); }
 .gsync-body{ font-size:0.6875rem; color:var(--text-dim); margin-top:2px; line-height:1.45; }
 .gsync-banner .btn{ flex:none; }
+
+/* -------- a newer version (updatecard.js): banner on every screen, card in Settings -------- */
+.upd-banner{ margin:0 16px 8px; padding:11px 13px; border-radius:var(--radius);
+  background:color-mix(in oklab, var(--accent) 10%, var(--surface));
+  border:1px solid color-mix(in oklab, var(--accent) 45%, var(--border)); }
+.screen-scroll > #updateBanner:not(:empty){ padding-top:12px; }   /* sign-in: no top bar above it */
+.upd-card{ border-color:var(--accent); }
+.upd-title{ font-size:0.875rem; font-weight:700; }
+.upd-banner p, .upd-card p{ margin:4px 0 0; overflow-wrap:anywhere; }
+.upd-banner .danger-text{ color:color-mix(in oklab, var(--danger) 72%, var(--text)); }   /* AA on the tint */
+.upd-notes{ font-size:0.8125rem; line-height:1.45; }
+.upd-banner .upd-notes{ overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.upd-track{ height:6px; margin-top:8px; border-radius:var(--r-xs); background:var(--surface-2); overflow:hidden; }
+.upd-track i{ display:block; height:100%; background:var(--accent-solid); transition:width .2s linear; }
+.upd-acts{ display:flex; gap:8px; margin-top:10px; }
+.upd-acts:empty{ display:none; }
+.upd-acts .btn, #updateRow .btn{ min-height:44px; font-variant-numeric:tabular-nums; }
+.upd-acts .btn.primary{ max-width:360px; }
+.upd-acts .btn.ghost{ flex:none; }
+.btn[aria-disabled=true]{ cursor:default; }   /* not faded: its label is the progress */
 
 /* -------- week shape: how the week is allocated, above the grid --------
    The Review screen shows planned-vs-actual after the fact; this shows
@@ -1458,3 +1545,15 @@ h1, .topbar h1{ letter-spacing:-.022em; }
   /* The day header has to stay put while the body scrolls vertically. */
   .wk-col-head{ position:sticky; top:0; z-index:4; background:var(--bg); }
 }
+
+/* The "?" list of keyboard shortcuts. Keys first so they line up in a column;
+   a long translation wraps under its keys rather than squeezing them. */
+.keys-list{ margin:0; display:flex; flex-direction:column; }
+.keys-row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:10px 0;
+  border-bottom:1px solid var(--border); }
+.keys-row:last-child{ border-bottom:0; }
+.keys-row dt{ flex:0 0 9.5rem; display:flex; flex-wrap:wrap; gap:4px; }
+.keys-row dd{ margin:0; flex:1 1 12rem; color:var(--text); font-size:0.875rem; }
+kbd{ font-family:var(--font-mono); font-size:0.8125rem; min-width:1.75em; padding:2px 7px; text-align:center;
+  border:1px solid var(--border); border-bottom-width:2px; border-radius:6px;
+  background:var(--surface-2); color:var(--text); }

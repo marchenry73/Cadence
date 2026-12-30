@@ -120,6 +120,7 @@ export const EN = {
   'set.account': 'Account', 'set.workspace': 'Workspace',
   'set.support': 'Support', 'set.data': 'Your data', 'set.export': 'Export everything',
   'set.storage': 'Image storage', 'set.signOut': 'Sign out',
+  'set.signOutPending': 'Changes not uploaded yet: {n}. They stay on this device and upload the next time you sign in here.',
   'set.deleteAccount': 'Delete my account and data',
   'set.deleteWarn': 'This erases your account, every block, task, goal and image. It cannot be undone.',
   'set.deleteConfirm': 'Type DELETE to confirm',
@@ -143,6 +144,47 @@ export const EN = {
   'auth.or': 'or', 'auth.google': 'Continue with Google',
   'auth.checkEmail': 'Check your email',
   'auth.confirmEmail': 'Check your email to confirm, then sign in',
+  'auth.setPassword': 'Set a new password', 'auth.newPassword': 'New password',
+  'auth.repeatPassword': 'Repeat the new password',
+  'auth.passwordShort': 'Use at least 8 characters',
+  'auth.passwordMismatch': 'The two passwords are not the same',
+  'auth.passwordSaved': 'Password changed',
+  'auth.linkExpired': 'That link has expired or was already used. Ask for a new one here.',
+  'auth.badLogin': 'Wrong email, username or password',
+  'auth.noUser': 'No account with that username',
+  'auth.usernameRule': 'Username: 3–20 of a–z, 0–9 and _',
+  'auth.usernameTaken': 'That username is taken',
+  'auth.emailTaken': 'That email already has an account. Sign in, or reset the password.',
+  'auth.badEmail': 'Enter a full email address',
+  'auth.weakPassword': 'Choose a stronger password',
+  'auth.samePassword': 'Choose a password different from the old one',
+  'auth.tooMany': 'Too many tries. Wait a minute, then try again.',
+  'msg.noConnection': 'No connection. Check it, then try again.',
+  'team.badCode': 'No workspace with that code',
+  'team.removedNewCode': 'Removed. The workspace has a new join code.',
+  'team.removedOldCode': 'Removed, but the join code could not be changed. They can still rejoin with it.',
+  'rev.badgeEarned': 'Badge earned — {name}',
+  'task.placed': 'Tasks put on the calendar: {n}',
+  'task.allPlaced': 'No open tasks left to put on the calendar',
+  'task.fillToday': 'Fill today’s free time',
+  'goal.h.quarter': 'Quarter', 'goal.h.year': 'Year', 'goal.h.life': 'Life',
+  // Inside the score ring, so one short word.
+  'eff.score': 'Efficiency',
+  // Badges and the monthly challenge (codes in gamify.js).
+  'badge.first_block': 'First step', 'badge.first_block.hint': 'Confirm your first block',
+  'badge.week_1': 'Seven straight', 'badge.week_1.hint': 'A 7-day streak',
+  'badge.week_4': 'Month of momentum', 'badge.week_4.hint': 'A 30-day streak',
+  'badge.blocks_50': 'Fifty kept', 'badge.blocks_50.hint': 'Confirm 50 blocks',
+  'badge.blocks_250': 'Two-fifty', 'badge.blocks_250.hint': 'Confirm 250 blocks',
+  'badge.tasks_100': 'Century of done', 'badge.tasks_100.hint': 'Finish 100 tasks',
+  'badge.focus_25': 'Deep worker', 'badge.focus_25.hint': '25 focus sessions',
+  'badge.reviewer': 'Honest witness', 'badge.reviewer.hint': 'Do 4 weekly reviews',
+  'badge.planner': 'Night before', 'badge.planner.hint': 'Plan tomorrow 10 times',
+  'badge.aligned': 'Becoming', 'badge.aligned.hint': 'Score 80+ efficiency in a week',
+  'badge.level_5': 'Level five', 'badge.level_5.hint': 'Reach level 5',
+  'chal.blocks_60': 'Keep 60 blocks', 'chal.focus_20': 'Finish 20 focus sessions',
+  'chal.streak_20': 'Be active on 20 days', 'chal.tasks_80': 'Finish 80 tasks',
+  'chal.goal_40h': 'Put 40 hours into your goals', 'chal.reviews_4': 'Review every week this month',
 
   // The search sheet. It had no t() at all, so it was English in every pack.
   'search.hint': 'Search events, routines, tasks and goals.',
@@ -150,6 +192,12 @@ export const EN = {
   'search.placeholder': 'Find anything…', 'search.results': 'Search results',
   'search.task': 'Task', 'search.goal': 'Goal',
   'search.noDue': 'No due date', 'search.noTarget': 'No target date',
+
+  // The "?" sheet of keyboard shortcuts (keys.js).
+  'keys.title': 'Keyboard shortcuts', 'keys.add': 'Add something',
+  'keys.search': 'Search', 'keys.today': 'Go to today',
+  'keys.next': 'Next day, week or month', 'keys.prev': 'Previous day, week or month',
+  'keys.help': 'Show this list',
 
   // Ticket thread labels: who wrote each message.
   // (Not 'sup.sent': it is defined above, and a second definition here
@@ -207,6 +255,8 @@ export const EN = {
   'rev.boardReset': 'Points reset every week, so a good week always counts.',
   'rev.selfVsIdeal': 'Current self vs ideal self', 'rev.yourRun': 'Your run',
   'rev.planned': 'Planned', 'rev.actuallyDone': 'Actually done', 'rev.planKept': 'Plan kept',
+  'rev.barKept': '{n}% of plan kept', 'rev.unplanned': 'Unplanned time',
+  'rev.you': '(you)', 'rev.anon': 'Anonymous',
   // Reads correctly at any number, because t() has no plural support.
   'rev.unconfirmed': '{n} not confirmed yet — tick them off on Today so this stays honest.',
   'rev.timeWent': 'Where the time went', 'rev.uncategorised': 'Uncategorised',
@@ -308,16 +358,48 @@ export const EN = {
   'block.protect': 'Protect this time', 'block.protectHint': 'Nothing else can be booked over it',
   'block.protected': 'Protected',
   'block.clashProtected': '{title} is protected time ({time})',
+  'block.endFirst': 'The end must be after the start',
+  'block.movedTo': 'Moved to {day}',
   'task.noSlotToday': 'No free slot long enough today',
   'goal.emptyBody': 'Goals turn scattered days into a direction. Start with one — or borrow an idea.',
   'goal.showIdeas': 'Show me ideas',
   'goal.milestoneHint': 'Small enough to finish in one sitting works best.',
-  // The quick-add parser only understands English, so the example phrase
-  // is passed in untranslated: a translated example would not parse.
+  // Examples for the add line, in words phrase.js reads in that language:
+  // a block from 6 to 7 in the morning, and a 45 minute task for tomorrow.
+  // tools/test-phrase.js checks that each one really parses.
+  'today.nlEg1': 'Gym 6–7am', 'today.nlEg2': 'Draft brief tomorrow 45m',
   'task.nothingOpen': 'Nothing open',
   'task.nothingOpenBody': 'Type what needs doing in the bar on Today — {ex} — and it lands here.',
   'today.nlLabel': 'Add an event or task in plain language',
   'today.nlHint': 'Try {a} or {b}',
+
+  // Wrap up the day (wrapup.js): the evening card on Today and its sheet.
+  // Counts follow a label: t() has no plurals. wrap.noDate is one of three
+  // buttons side by side on a phone, so keep it to a word or two.
+  'wrap.title': 'Wrap up the day', 'wrap.left': 'To sort out: {n}',
+  'wrap.clear': 'Nothing left to sort out',
+  'wrap.did': 'Done today', 'wrap.happened': 'Did these happen?',
+  'wrap.unfinished': 'Not finished', 'wrap.noDate': 'No date',
+  'wrap.noDateHint': '“No date” takes a task off your days. It stays in Tasks.',
+  'wrap.restTomorrow': 'The rest to tomorrow', 'wrap.restNoDate': 'No date for the rest',
+  'wrap.nextBlocks': 'Blocks: {n}, first at {time}', 'wrap.nextTasks': 'Tasks: {n} ({t})',
+  'wrap.nextEmpty': 'Nothing planned yet',
+  'wrap.close': 'Close the day', 'wrap.closed': 'Day closed. Rest well.',
+
+  // Copy a day or a week (copyplan.js). copy.go is also a small button beside
+  // a heading on a phone, so keep it to one word.
+  'copy.go': 'Copy', 'copy.day': 'Copy this day', 'copy.week': 'Copy this week',
+  'copy.what': 'What to copy', 'copy.toDays': 'To which days?', 'copy.toWeeks': 'To which weeks?',
+  'copy.earlier': 'Earlier', 'copy.later': 'Later',
+  'copy.pick': 'Choose where to copy to.',
+  'copy.adds': 'Blocks to add: {n}', 'copy.already': 'Already there: {n}',
+  'copy.refused': 'Left out because of protected time: {n}',
+  'copy.overlaps': 'Overlapping another block: {n}', 'copy.noImages': 'Images are not copied.',
+  'copy.routines': 'Routines repeat by themselves, so only the other blocks are copied.',
+  'copy.done': 'Blocks copied: {n}', 'copy.undone': 'Copy undone',
+  // Share or print a week (shareweek.js). share.go is a small button too.
+  'share.go': 'Share', 'share.week': 'Share this week', 'share.print': 'Print', 'share.send': 'Send as text',
+  'share.only': 'Only titles and times. Notes and images are left out.',
 
   // Settings (pass 13), the last screen that was English in every pack.
   'nav.main': 'Main',
@@ -359,11 +441,25 @@ export const EN = {
   'ics.importedSkipped': 'Events imported: {n} · all-day events skipped: {s}',
   'ics.allDayOnly': 'Nothing imported — all-day events are not supported yet (skipped: {n})',
   'ics.nothing': 'Nothing to import',
+  'ics.already': 'Already here: {n}',
+  'ics.repeatsCut': 'Repeating events added for the next year: {n}',
+  'ics.repeatsFirst': 'Repeating events added for the first day only: {n}',
   'gsync.grant': 'Grant calendar access to sync',
   'gsync.expired': 'Google session expired — sign in with Google again',
   'gsync.synced': 'Events synced from Google: {n}', 'gsync.upToDate': 'Already up to date',
+  'gsync.allDaySkipped': 'All-day events in Google not shown here (next 30 days): {n}',
   'upd.available': 'Update available — v{v}', 'upd.download': 'Download v{v}',
   'upd.soon': 'Download link coming soon.', 'upd.openWith': 'Open with…',
+  // {n} is the size of the download; MB is written the way the language does.
+  'upd.now': 'Update ({n} MB)', 'upd.reload': 'Reload', 'upd.later': 'Later',
+  'upd.downloading': 'Downloading {n}%', 'upd.opening': 'Opening the installer…',
+  'upd.confirm': 'Android will ask you to confirm the update.', 'upd.have': 'You have v{v}.',
+  'upd.check': 'Check for updates', 'upd.checking': 'Checking…', 'upd.latest': 'You have the newest version.',
+  'upd.errCheck': 'Couldn’t check for updates. Check your connection and try again.',
+  'upd.errNet': 'The download didn’t finish. Check your connection and try again.',
+  'upd.errDamaged': 'The download was incomplete or damaged, so it was not installed. Try again in a few minutes.',
+  'upd.errWrong': 'That file is not a newer Cadence, so it was not installed.',
+  'upd.errInstaller': 'Android didn’t open its installer. Try again.',
   'sup.kindHelp': 'Help', 'sup.kindIdea': 'Idea', 'sup.kindBug': 'Bug',
   'sup.noSubject': '(no subject)', 'sup.answered': 'Answered',
   'sup.noneYet': 'You have not written to us yet.',

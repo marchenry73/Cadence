@@ -56,6 +56,7 @@ export function efficiency(days) {
 
   let goalMin = 0, doneMin = 0, inPlace = 0, placed = 0, onDay = 0, confirmed = 0;
   const areaMap = new Map(ideal().areas.map(a => [a.category_id, a]));
+  const wantsPart = ideal().areas.some(a => a.part && a.part !== 'any');
 
   days.forEach(day => occurrencesOn(day).forEach(o => {
     if (!isBlockDone(o, day)) return;
@@ -83,7 +84,10 @@ export function efficiency(days) {
   const parts = {
     kept: pct(totalActual, totalPlanned),
     goal: pct(goalMin, doneMin),
-    shape: placed ? pct(inPlace, placed) : (areaMap.size ? 0 : 50),
+    // "Any" is no preference, so it cannot be missed: neutral unless some area
+    // actually names a part of the day. A stated preference with nothing done
+    // in it yet is a genuine 0.
+    shape: placed ? pct(inPlace, placed) : (wantsPart ? 0 : 50),
     deep: pct(focusMin, 5 * 25 * (days.length / 7)),
     ontime: confirmed ? pct(onDay, confirmed) : 0,
     accounted: pct(totalPlanned, Math.max(targetWeek || 0, wakingWeek * 0.35))

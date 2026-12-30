@@ -17,9 +17,16 @@ const GOALS_PER_AREA = 3;
 
 let picked = new Set();
 
-export function maybeShowOnboarding() {
-  if (S.prefs.onboarded) return;
+// `prefsKnown` is false while S.prefs are still the defaults: a new device, or
+// a cleared cache, whose first sync has not come through. The default says
+// onboarded: false for everyone, and both ways out of this sheet save prefs,
+// stamped newer than the account's real row, so the defaults then won over it
+// and a second set of starter categories was made. Returns whether it is owed.
+export function maybeShowOnboarding({ prefsKnown = true } = {}) {
+  if (S.prefs.onboarded) return false;
+  if (!prefsKnown) return true;
   openInterestSheet(true);
+  return false;
 }
 
 export function openInterestSheet(firstRun = false) {

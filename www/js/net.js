@@ -7,6 +7,7 @@
 // longer overwrite each other.
 import { CONFIG } from './config.js';
 import { idb, metaGet, metaSet } from './idb.js';
+import { opOwner } from './device.js';
 
 export const TABLES = [
   'categories', 'routines', 'events', 'tasks', 'goals', 'milestones', 'checkins', 'activity'
@@ -30,6 +31,32 @@ export const isNetworkError = e => {
   return !navigator.onLine || m.includes('failed to fetch') || m.includes('network')
     || m.includes('timeout') || m.includes('load failed');
 };
+
+// What went wrong, as a translation key. The server writes English whatever
+// language the app is in, so its message is matched, never shown.
+const PROBLEMS = [
+  [/invalid_credentials|invalid login/i, 'auth.badLogin'],
+  [/email_not_confirmed|email not confirmed/i, 'auth.confirmEmail'],
+  [/user_already_exists|email_exists|already registered/i, 'auth.emailTaken'],
+  [/same_password|different from the old/i, 'auth.samePassword'],
+  [/requires a valid password/i, 'auth.passwordShort'],
+  [/weak_password|password should/i, 'auth.weakPassword'],
+  [/rate_limit|rate limit|only request this after/i, 'auth.tooMany'],
+  [/email_address_invalid|validate email|missing email|anonymous sign-ins/i, 'auth.badEmail']
+];
+
+export function problemKey(e) {
+  if (e?.key) return e.key;
+  const text = `${e?.code || ''} ${e?.message || e || ''}`;
+  const known = PROBLEMS.find(([re]) => re.test(text));
+  if (known) return known[1];
+  if (isNetworkError(e)) return 'msg.noConnection';
+  console.error(e);              // kept for a bug report
+  return 'msg.somethingWrong';
+}
+
+// An error this app raises itself, already naming its translation.
+export const problem = key => Object.assign(new Error(key), { key });
 
 // ---------------------------------------------------------------- pull
 
@@ -125,15 +152,33 @@ export async function savePrefs(row) {
 
 // ---------------------------------------------------------------- outbox
 
-let flushing = false;
+let running = null;      // the upload in progress, if any
+let again = false;       // asked to flush while one was running
 let flushTimer = null;
+const STARTED = Date.now();
+
+// The account this session is for. The outbox can also hold edits another
+// account made here and has not sent yet. They are invisible to this one:
+// not counted, not sent, not collapsed into its own.
+let account = null;
+export function setAccount(uid) { account = uid || null; }
+
+async function ownOps(uid) {
+  const ops = (await idb.all('outbox')).filter(op => !uid || !opOwner(op) || opOwner(op) === uid);
+  return ops.sort((a, b) => a.seq - b.seq);
+}
+
+// Edits made here that the server does not have yet, oldest first.
+export async function pendingOps() {
+  try { return await ownOps(account); } catch { return []; }
+}
 const listeners = new Set();
 
 export function onSyncState(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function announce(detail) { listeners.forEach(fn => { try { fn(detail); } catch {} }); }
 
 export async function outboxCount() {
-  try { return (await idb.all('outbox')).length; } catch { return 0; }
+  return (await pendingOps()).length;
 }
 
 // Writes the server refused and this app therefore threw away. Recorded
@@ -148,20 +193,42 @@ export async function droppedWrites() {
 // the pill does not just take our word for it.
 export async function ackDropped() {
   try { await metaSet('rejected', []); } catch {}
-  let left = 0;
-  try { left = (await idb.all('outbox')).length; } catch {}
+  const left = await outboxCount();
   announce({ state: left ? 'pending' : 'synced', pending: left });
 }
 
 // Queue one row write. Ops for the same row collapse: the newest full row wins,
 // so a burst of edits to one block does not become a burst of requests.
-export async function enqueue(table, row) {
+//
+// Everything queued in one go is stored together. An imported calendar can be
+// thousands of rows, and reading the whole queue for each one froze the app.
+let batch = null;        // { ops, stored } until the current code has finished
+
+export function enqueue(table, row) {
+  if (!batch) {
+    const b = batch = { ops: [] };
+    b.stored = Promise.resolve().then(() => { batch = null; return store(b.ops); });
+  }
+  batch.ops.push({ uid: account || row.user_id, table, row, at: Date.now() });
+  return batch.stored;
+}
+
+const rowKey = op => `${op.table}|${op.row?.id || op.row?.user_id}`;
+
+async function store(ops) {
   try {
-    const key = row.id || row.user_id;
-    const pending = await idb.all('outbox');
-    const dupe = pending.find(op => op.table === table && (op.row?.id || op.row?.user_id) === key);
-    if (dupe) await idb.delKey('outbox', dupe.seq);
-    await idb.add('outbox', { table, row, at: Date.now() });
+    const latest = new Map();
+    for (const op of ops) {
+      const key = `${op.uid}|${rowKey(op)}`;
+      latest.delete(key);                     // the newest goes last
+      latest.set(key, op);
+    }
+    const old = (await idb.all('outbox'))
+      .filter(op => [...new Set(ops.map(o => o.uid))].some(uid => (!uid || !opOwner(op) || opOwner(op) === uid)
+        && latest.has(`${uid}|${rowKey(op)}`)));
+    // In one transaction: an app closed between taking the old edit out and
+    // putting the new one in would lose both.
+    await idb.swap('outbox', old.map(op => op.seq), [...latest.values()]);
   } catch { /* storage unavailable — the request below is the only chance */ }
   scheduleFlush(0);
 }
@@ -171,25 +238,101 @@ export function scheduleFlush(delay = 400) {
   flushTimer = setTimeout(() => { flush(); }, delay);
 }
 
-export async function flush() {
-  if (flushing || !sb) return;
+// Upload everything queued. A call made while an upload is running waits for
+// that one and makes it look at the queue again. It used to return at once,
+// which left an edit made mid-upload sitting there until the next edit, and
+// let sign-out carry on as if everything had been sent.
+export function flush() {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    try { do { again = false; await drain(); } while (again); }
+    finally { running = null; }
+  })();
+  return running;
+}
+
+// Has someone edited this row on another device since `op` was queued? Asked
+// only of edits left over from an earlier launch, which may be days old. The
+// server takes whichever write ARRIVES last, so without this an old edit
+// would replace a newer one. The allowance is the same clock skew as pull().
+async function superseded(op) {
+  if (op.at >= STARTED) return false;
+  const key = op.table === 'prefs' ? 'user_id' : 'id';
+  const { data, error, status } = await sb.from(op.table).select('updated_at').eq(key, op.row[key]).maybeSingle();
+  if (error && (isNetworkError(error) || passing({ status }))) throw withStatus(error, status);
+  return Date.parse(data?.updated_at) > Date.parse(op.row.updated_at) + OVERLAP_MS;
+}
+
+// The server is having a bad minute, as opposed to refusing this row: down or
+// overloaded, too many requests, or a session about to be renewed. The edit is
+// fine and must be kept.
+const passing = e => e?.status >= 500 || [401, 408, 429].includes(e?.status);
+const withStatus = (error, status) => Object.assign(new Error(error.message || String(error)), { code: error.code, status });
+
+const RETRY_MS = 30000;
+const MOST_ROWS = 200;       // in one request
+const alone = new Set();     // seqs to send one by one: their group met a server error
+
+// Neighbouring rows of one table go up together: an import is thousands, and
+// one request each took minutes. Only rows with the same columns, because a
+// bulk upsert writes NULL wherever a row lacks a column another one has. Edits
+// from an earlier launch stay single, since superseded() asks about each.
+function inGroups(ops) {
+  const groups = [];
+  let kind = null, ids = new Set();
+  for (const op of ops) {
+    const single = op.table === 'prefs' || op.at < STARTED || alone.has(op.seq);
+    const its = single ? null : op.table + '|' + Object.keys(op.row).sort().join();
+    if (its && its === kind && ids.size < MOST_ROWS && !ids.has(op.row.id)) groups[groups.length - 1].push(op);
+    else { groups.push([op]); ids = new Set(); kind = its; }
+    ids.add(op.row.id);
+  }
+  return groups;
+}
+
+async function upload(group) {
+  const { table } = group[0], rows = group.map(op => op.row);
+  const { error, status } = await sb.from(table)
+    .upsert(rows.length > 1 ? rows : rows[0], { onConflict: table === 'prefs' ? 'user_id' : 'id' });
+  if (error) throw withStatus(error, status);
+}
+
+async function drain() {
+  if (!sb) return;
   if (!navigator.onLine) { announce({ state: 'offline' }); return; }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
+  const uid = session.user?.id;
 
-  flushing = true;
   announce({ state: 'syncing' });
   try {
-    let ops = await idb.all('outbox');
-    ops.sort((a, b) => a.seq - b.seq);
-    for (const op of ops) {
+    const groups = inGroups(await ownOps(uid));
+    let kept = false, misses = 0;         // misses: server errors in a row
+    while (groups.length) {
+      const group = groups.shift(), [op] = group;
       try {
-        const conflict = op.table === 'prefs' ? 'user_id' : 'id';
-        const { error } = await sb.from(op.table).upsert(op.row, { onConflict: conflict });
-        if (error) throw error;
-        await idb.delKey('outbox', op.seq);
+        if (!(await superseded(op))) await upload(group);
+        await idb.swap('outbox', group.map(o => o.seq), []);
+        misses = 0;
       } catch (e) {
-        if (isNetworkError(e)) { announce({ state: 'offline' }); break; }
+        if (isNetworkError(e)) { kept = true; announce({ state: 'offline' }); break; }
+        if (passing(e)) {
+          // Kept, and the next one is tried: the server may only be choking
+          // on this row. Three in a row is the server itself.
+          kept = true;
+          if (group.length > 1) group.forEach(o => alone.add(o.seq));
+          if (++misses === 3) break;
+          continue;
+        }
+        misses = 0;
+        // One bad row fails its whole group, so halve it until it is found.
+        if (group.length > 1) {
+          const half = group.length >> 1;
+          groups.unshift(group.slice(0, half), group.slice(half));
+          continue;
+        }
+        // It may only be refused because a row it points to is still waiting.
+        if (kept) continue;
         // Rejected by the server (RLS, constraint, bad shape). Dropping it is
         // correct: retrying forever would block every later write behind it.
         await idb.delKey('outbox', op.seq);
@@ -201,7 +344,10 @@ export async function flush() {
         // lines later is how this became invisible.
       }
     }
-    const left = (await idb.all('outbox')).length;
+    // Nothing else would: the other triggers are an edit, a reconnect, or
+    // coming back to the app.
+    if (kept) scheduleFlush(RETRY_MS);
+    const left = (await ownOps(uid)).length;
     const dropped = (await metaGet('rejected', [])).length;
     // Dropped writes outrank an empty outbox. The outbox IS empty - we
     // emptied it by discarding the row - so reporting on its length alone
@@ -211,8 +357,6 @@ export async function flush() {
       : { state: left ? 'pending' : 'synced', pending: left });
   } catch (e) {
     announce({ state: 'error', message: String(e.message || e) });
-  } finally {
-    flushing = false;
   }
 }
 

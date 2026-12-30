@@ -14,12 +14,15 @@
 //      results appear as you type with no request and no spinner, and it
 //      works offline. That is a direct consequence of the offline-first
 //      store, not a trick.
-import { S, mine, catById, occurrencesOn } from './state.js';
+import { S, mine, catById, occurrencesOn, routineRunsOn } from './state.js';
 import { todayISO, addDays, fromISO, esc } from './util.js';
 import { openSheet, closeSheet, registerActions, $ } from './ui.js';
 import { openBlockSheet } from './sheets.js';
 import { t, currentLang, dateLabel, dayNames } from './i18n.js';
 
+
+// How many days ahead to look for a routine's next block.
+const ROUTINE_LOOKAHEAD = 90;
 
 // Case- and accent-insensitive, so "cafe" finds "Café".
 const norm = s => String(s || '')
@@ -81,22 +84,36 @@ export function searchAll(query, limit = 30) {
   }
 
   // --- routines: no single date, so say the shape instead ---
+  // Edited "just today" copies by day, built once and only if a routine matches.
+  let copies = null;
+  const copiesOn = day => {
+    if (!copies) {
+      copies = new Map();
+      for (const e of mine('events')) {
+        if (!e.routine_id) continue;
+        if (!copies.has(e.day)) copies.set(e.day, new Set());
+        copies.get(e.day).add(e.routine_id);
+      }
+    }
+    return copies.get(day);
+  };
   for (const r of mine('routines')) {
     const s = score(r.title, q) * 2 + score(r.notes, q);
     if (!s) continue;
     const dow = dayNames(true);
     const days = (r.days || []).map(d => dow[d]).join(' ');
-    // Jump to the next day this routine actually runs, so tapping a result
-    // lands somewhere it is visible rather than on an arbitrary date.
-    let day = todayISO();
-    for (let i = 0; i < 8; i++) {
+    // Jump to the next day this routine is actually drawn, so tapping a
+    // result opens it. Skipped and edited days are passed over, which is why
+    // this looks further than a week; past the window it only says the shape.
+    let day = null;
+    for (let i = 0; i < ROUTINE_LOOKAHEAD && (r.days || []).length; i++) {
       const cand = addDays(todayISO(), i);
-      if ((r.days || []).includes(fromISO(cand).getDay())) { day = cand; break; }
+      if (routineRunsOn(r, cand, copiesOn(cand))) { day = cand; break; }
     }
     out.push({
-      kind: 'routine', id: r.id, title: r.title, day,
+      kind: 'routine', id: r.id, title: r.title, day: day || todayISO(),
       sub: catById(r.category_id)?.name || '', color: col(r.category_id),
-      when: days || t('block.routine'), key: 'r:' + r.id + ':' + day, sort: s
+      when: days || t('block.routine'), key: day ? 'r:' + r.id + ':' + day : null, sort: s
     });
   }
 

@@ -8,7 +8,7 @@ import { esc, fmtDur, addDays, todayISO, hexA } from './util.js';
 import { registerActions, haptic, toast, $ } from './ui.js';
 import { efficiency, coachLine, ideal, idealIsSet, openIdealSheet, idealActions } from './ideal.js';
 import { weekPoints, totalPoints, level, streakNow, longestStreak, BADGES, earnedBadges,
-         checkBadges, monthChallenge, leaderboard, publishScore } from './gamify.js';
+         checkBadges, textKey, monthChallenge, leaderboard, publishScore, reviewedWeek } from './gamify.js';
 
 function bar(label, color, planned, actual, max) {
   const p = max ? Math.round(planned / max * 100) : 0;
@@ -23,7 +23,7 @@ function bar(label, color, planned, actual, max) {
       <div class="rv-planned" style="width:${p}%;background:${hexA(color, .22)}"></div>
       <div class="rv-actual" style="width:${a}%;background:${color}"></div>
     </div>
-    <div class="rv-foot ${hit >= 80 ? 'good-text' : hit >= 50 ? '' : 'warn-text'}">${planned ? hit + '% of plan kept' : 'unplanned time'}</div>
+    <div class="rv-foot ${hit >= 80 ? 'good-text' : hit >= 50 ? '' : 'warn-text'}">${esc(planned ? t('rev.barKept', { n: hit }) : t('rev.unplanned'))}</div>
   </div>`;
 }
 
@@ -31,7 +31,7 @@ function scoreCard(e) {
   const ring = `conic-gradient(var(--accent) ${e.score * 3.6}deg, var(--surface-2) 0deg)`;
   return `<div class="card score-card">
     <div class="score-ring" style="background:${ring}">
-      <div class="score-ring-in"><span class="score-n">${e.score}</span><span class="score-l">efficiency</span></div>
+      <div class="score-ring-in"><span class="score-n">${e.score}</span><span class="score-l">${esc(t('eff.score'))}</span></div>
     </div>
     <div class="score-side">
       <p class="coach">${coachLine(e)}</p>
@@ -82,7 +82,7 @@ function gameCard(days, e) {
   const have = earnedBadges();
   const ch = monthChallenge(days.reduce((a, d) => a + occurrencesOn(d)
     .filter(o => o.goal_id && isBlockDone(o, d)).reduce((x, o) => x + (o.end - o.start), 0), 0));
-  const reviewed = S.activity.some(a => a.kind === 'review-done' && a.detail === days[0]);
+  const reviewed = reviewedWeek(days[0]);
   return `
     <div class="stat-row">
       <div class="stat"><div class="stat-n">${pts}</div><div class="stat-l">${esc(t('rev.pointsWeek'))}</div></div>
@@ -94,15 +94,15 @@ function gameCard(days, e) {
         <span class="dim small mono">${lv.points} / ${lv.nextAt}</span></div>
       <div class="sub-track"><div class="sub-fill" style="width:${lv.pct}%"></div></div>
       <div class="chal">
-        <div class="chal-head"><span>${esc(ch.name)}</span><span class="mono dim">${ch.have}/${ch.target}</span></div>
+        <div class="chal-head"><span>${esc(t(textKey('chal', ch)))}</span><span class="mono dim">${ch.have}/${ch.target}</span></div>
         <div class="sub-track"><div class="sub-fill" style="width:${ch.pct}%"></div></div>
         <div class="dim small">${esc(t(ch.done ? 'rev.challengeDone' : 'rev.challengeThis'))}</div>
       </div>
       <div class="badge-grid">
-        ${BADGES.map(b => `<div class="badge${have.has(b.code) ? ' on' : ''}" title="${esc(b.hint)}">
+        ${BADGES.map(b => `<div class="badge${have.has(b.code) ? ' on' : ''}" title="${esc(t(textKey('badge', b) + '.hint'))}">
           <span class="badge-icon">${b.icon}</span>
-          <span class="badge-name">${esc(b.name)}</span>
-          <span class="badge-hint dim">${have.has(b.code) ? esc(t('rev.earned')) : esc(b.hint)}</span>
+          <span class="badge-name">${esc(t(textKey('badge', b)))}</span>
+          <span class="badge-hint dim">${have.has(b.code) ? esc(t('rev.earned')) : esc(t(textKey('badge', b) + '.hint'))}</span>
         </div>`).join('')}
       </div>
       ${S.weekOffset === 0 ? `<button class="btn ${reviewed ? 'ghost' : 'primary'}" data-act="finishReview" data-week="${days[0]}"
@@ -202,7 +202,7 @@ export default {
     const fresh = checkBadges(e.score);
     if (fresh.length) {
       haptic('success');
-      toast(`${fresh[0].icon} Badge earned — ${fresh[0].name}`, 'good');
+      toast(`${fresh[0].icon} ${t('rev.badgeEarned', { name: t(textKey('badge', fresh[0])) })}`, 'good');
     }
 
     if (S.weekOffset === 0) {
@@ -212,7 +212,7 @@ export default {
     const card = root.querySelector('#boardCard');
     if (!card) return;
     if (S.guest) {
-      card.innerHTML = `<p class="dim small">${esc(t('guest.blocked'))} — the weekly board needs somewhere to save your score.</p>`;
+      card.innerHTML = `<p class="dim small">${esc(t('set.boardGuest'))}</p>`;
       return;
     }
     if (!S.prefs.nickname) {
@@ -232,7 +232,7 @@ export default {
       ? `<div class="board">${rows.map(r => `
           <div class="board-row${r.me ? ' me' : ''}">
             <span class="board-rank mono">${r.rank}</span>
-            <span class="board-name">${esc(r.nickname || 'anon')}${r.me ? ' <span class="dim small">(you)</span>' : ''}</span>
+            <span class="board-name">${esc(r.nickname || t('rev.anon'))}${r.me ? ` <span class="dim small">${esc(t('rev.you'))}</span>` : ''}</span>
             <span class="board-streak dim small">${r.streak}🔥</span>
             <span class="board-pts mono">${r.points}</span>
           </div>`).join('')}</div>
@@ -257,7 +257,7 @@ registerActions({
   editIdeal: () => openIdealSheet(),
 
   finishReview: (d, node) => {
-    if (S.activity.some(a => a.kind === 'review-done' && a.detail === d.week)) return;
+    if (reviewedWeek(d.week)) return;
     logActivity('review-done', d.week);
     haptic('success');
     toast(t('rev.logged'), 'good');

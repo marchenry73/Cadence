@@ -84,9 +84,12 @@ export function fmtTime(min, clock24 = false) {
 // reads as well-set does exactly this; it is the difference between a
 // time range and two times with a line between them.
 export function fmtRange(a, b, clock24) {
-  if (clock24) return `${fmtTime(a, true)} – ${fmtTime(b, true)}`;
-  const A = fmtTime(a), B = fmtTime(b);
-  return A.slice(-2) === B.slice(-2) ? `${A.slice(0, -2)}–${B}` : `${A} – ${B}`;
+  const A = fmtTime(a, clock24), B = fmtTime(b, clock24);
+  const range = !clock24 && A.slice(-2) === B.slice(-2) ? `${A.slice(0, -2)}–${B}` : `${A} – ${B}`;
+  // In Arabic text the two ends changed places: "11am–10". The invisible marks
+  // keep it one left-to-right piece, also in a tooltip or a message.
+  return globalThis.document?.documentElement?.dir === 'rtl'
+    ? String.fromCharCode(0x2066) + range + String.fromCharCode(0x2069) : range;
 }
 
 export function fmtDur(min) {
@@ -152,6 +155,34 @@ export function throttle(fn, ms = 60) {
 }
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Run named async steps in order, and on each later call only the ones that
+// have not worked yet. Resolves to the names still left. One failing does not
+// stop the next, and calls made while it is running share that run.
+export function untilDone(steps) {
+  const left = new Set(Object.keys(steps));
+  let running = null;
+  const run = async () => {
+    for (const name of [...left]) {
+      try { await steps[name](); left.delete(name); }
+      catch (e) { console.warn(`Not finished: ${name}`, e); }
+    }
+    return [...left];
+  };
+  return () => running ||= run().finally(() => { running = null; });
+}
+
+// Run `fn` now, or, while `busy()` says so, once `settle()` is called after it
+// stops. However many runs were asked for meanwhile, it happens once.
+export function whenIdle(fn, busy) {
+  let owed = false;
+  const run = () => {
+    owed = busy();
+    if (!owed) fn();
+  };
+  run.settle = () => { if (owed) run(); };
+  return run;
+}
 
 // Sort helper that keeps undefined/null last.
 export const by = (key, dir = 1) => (a, b) => {

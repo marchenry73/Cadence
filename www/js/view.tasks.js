@@ -1,26 +1,32 @@
 // Tasks — swipe right to complete, swipe left to schedule. Sorted by the
 // importance/urgency score so the top of the list is always the right thing
 // to do next, not just the oldest thing.
-import { S, mine, openTasks, overdueTasks, taskScore, catById, save, remove, freeGaps, justTouched } from './state.js';
+import { S, mine, openTasks, overdueTasks, taskScore, catById, save, remove, justTouched } from './state.js';
+import { firstSlot } from './suggest.js';
 import { t, dateLabel } from './i18n.js';
 import { esc, fmtDur, todayISO } from './util.js';
 import { openTaskSheet } from './sheets.js';
 import { registerActions, haptic, toast, installRowSwipes, revealFound } from './ui.js';
 
 // Fill today's free time with the tasks that matter most: highest
-// importance/urgency score first, each dropped into the earliest gap big
-// enough to hold its estimate. Gaps are recomputed after every placement, so
-// nothing double-books.
+// importance/urgency score first, each dropped into the earliest slot left
+// today that holds its estimate. Slots are worked out again after every
+// placement, so nothing double-books. Returns null when every open task is
+// already on the calendar: a second tap used to add them all again. A block
+// does not know its task, so that is told by the title.
 function placeTasksInGaps() {
-  const list = openTasks().sort((a, b) => taskScore(b) - taskScore(a));
+  const today = todayISO();
+  const booked = new Set(mine('events').filter(e => e.day >= today).map(e => e.title));
+  const list = openTasks().filter(x => !booked.has(x.title)).sort((a, b) => taskScore(b) - taskScore(a));
+  if (!list.length) return null;
   let placed = 0;
   for (const task of list) {
     const need = task.est_min || 30;
-    const gap = freeGaps(S.day, need)[0];
-    if (!gap) break;
+    const start = firstSlot(today, need);
+    if (start == null) continue;             // a shorter one may still fit
     save('events', {
-      title: task.title, day: S.day,
-      start_min: gap[0], end_min: Math.min(1440, gap[0] + need),
+      title: task.title, day: today,
+      start_min: start, end_min: start + need,
       category_id: task.category_id || null
     });
     placed++;
@@ -74,7 +80,7 @@ export default {
       </div>
       ${S.taskFilter === 'open' ? `
         <div class="btn-row" style="margin-bottom:4px">
-          <button class="btn ghost sm" data-act="autoSchedule">⚡ Fill today's free time</button>
+          <button class="btn ghost sm" data-act="autoSchedule">⚡ ${esc(t('task.fillToday'))}</button>
         </div>
         ${overdue.length ? `<div class="section-head"><span class="eyebrow danger-text">${esc(t('task.overdue'))}</span></div>
           <div class="list">${overdue.map(row).join('')}</div>` : ''}
@@ -83,7 +89,7 @@ export default {
           : `<div class="empty-state big">
               <div class="empty-glyph">✅</div>
               <b>${esc(t('task.nothingOpen'))}</b><br>
-              <span class="dim">${esc(t('task.nothingOpenBody', { ex: '“Call the bank tomorrow 20m”' }))}</span>
+              <span class="dim">${esc(t('task.nothingOpenBody', { ex: `“${t('today.nlEg2')}”` }))}</span>
             </div>`}
       ` : `<div class="list">${done.length ? done.map(row).join('') : `<div class="empty-state">${esc(t('task.empty'))}</div>`}</div>`}
     </div>`;
@@ -114,7 +120,7 @@ registerActions({
   autoSchedule: () => {
     const n = placeTasksInGaps();
     haptic(n ? 'success' : 'warn');
-    toast(n ? `${n} scheduled` : t('today.nothingLeft'), n ? 'good' : 'warn');
+    toast(n ? t('task.placed', { n }) : t(n === null ? 'task.allPlaced' : 'task.noSlotToday'), n ? 'good' : 'warn');
     window.cadenceRerender();
   }
 });

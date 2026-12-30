@@ -301,12 +301,16 @@ export function closeSheet() {
   const wrap = top.wrap;
   wrap.style.transition = reduceMotion ? 'none' : 'transform .2s ease-out';
   wrap.style.transform = 'translateY(100%)';
-  const wasLast = sheetStack.length === 0;
   setTimeout(() => {
-    if (wasLast) {
+    // Decided when the slide-out ends, not when it starts. Escape hands focus
+    // back to the opener, so Escape then Enter reopens this layer inside the
+    // 190 ms, and tearing down then blanked the new sheet, made it inert and
+    // turned the scrim off under it.
+    if (!sheetStack.length) {
       $('#scrim')?.classList.remove('on');
       document.body.classList.remove('sheet-open');
     }
+    if (sheetStack.some(e => e.wrap === wrap)) return;
     wrap.innerHTML = '';
     wrap.style.transition = '';
     wrap.inert = true;
@@ -315,6 +319,10 @@ export function closeSheet() {
   const below = sheetStack[sheetStack.length - 1];
   if (below) below.wrap.inert = false;
   returnFocus(top);
+  // On its way out it still took clicks and Enter, so a double click on Add,
+  // or Enter twice, saved the same thing twice. Not when a sheet lies below:
+  // the second click would land on that one's buttons instead.
+  if (!below) wrap.inert = true;
   // Fires for every close, including a scrim tap or Escape - which is the
   // whole point: those used to leave the awaited promise dangling forever.
   top.onDismiss?.();
@@ -495,8 +503,10 @@ export function installRowSwipes(root) {
     active = false; node = null;
     // Only when the finger actually travelled: a plain tap must still reach
     // the button it landed on. Scoped to this row, so an aborted swipe here
-    // cannot eat the next tap on a different one.
-    if (locked) { suppressClickUntil = Date.now() + 350; suppressClickNode = node; }
+    // cannot eat the next tap on a different one. `n`, not `node`: node was
+    // cleared above, and a null guard matched nothing, so every mouse swipe
+    // also clicked the button under it (tools/test-swipe.js).
+    if (locked) { suppressClickUntil = Date.now() + 350; suppressClickNode = n; }
     if (fired && which) { haptic('success'); runAction(which, n); }
   };
   const reset = () => {

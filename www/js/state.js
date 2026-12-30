@@ -3,8 +3,9 @@
 // the UI repaints in the same frame, then the write goes out. Nothing in the
 // interface ever waits for the network.
 import { uid, todayISO, iso, fromISO, addDays, startOfWeek, DAY_MINUTES, by, localDay } from './util.js';
-import { TABLES, pull, pullPrefs, enqueue, flush, watch, sb } from './net.js';
+import { TABLES, pull, pullPrefs, enqueue, flush, watch, sb, setAccount, pendingOps } from './net.js';
 import { cacheGet, cacheSet, metaGet, metaSet } from './idb.js';
+import { claimDevice } from './device.js';
 
 export const DEFAULT_PREFS = {
   lang: 'en', theme: 'system', accent: '#E8604A', density: 'comfortable',
@@ -54,7 +55,14 @@ export function notify(reason = '') { subs.forEach(fn => { try { fn(reason); } c
 
 const alive = r => !r.deleted_at;
 
+// Whose rows belong here: mine and my teammates'. Null until the team is known,
+// so an offline launch still shows what it had. See setTeam().
+let team = null;
+const outsider = r => !!team && !!r.user_id && !team.has(r.user_id);
+
 function mergeRows(table, rows) {
+  // A pull or a realtime change can arrive just after someone left.
+  rows = rows?.filter(r => !outsider(r));
   if (!rows?.length) return;
   const list = S[table];
   const index = new Map(list.map((r, i) => [r.id, i]));
@@ -69,6 +77,27 @@ function mergeRows(table, rows) {
   S[table] = list.filter(alive);
 }
 
+// Keep a changed table on the device. Written once when the current code has
+// finished, however many of its rows were saved: each write is the whole table.
+const changed = new Set();
+function cacheTable(table) {
+  if (!changed.size) {
+    queueMicrotask(() => {
+      const tables = [...changed];
+      changed.clear();
+      tables.forEach(t => cacheSet(t, S[t]));
+    });
+  }
+  changed.add(table);
+}
+
+// The server's settings, unless newer ones were just chosen here: the echo of
+// one change can arrive after the next has been made.
+function takePrefs(row) {
+  if (Date.parse(row.updated_at) < Date.parse(S.prefs.updated_at)) return;
+  S.prefs = { ...DEFAULT_PREFS, ...row };
+}
+
 async function persistCache() {
   await Promise.all(TABLES.map(t => cacheSet(t, S[t])));
   await cacheSet('prefs', S.prefs);
@@ -76,33 +105,86 @@ async function persistCache() {
 
 // ------------------------------------------------------------------ boot
 
+// S.user must be set: the cache is only read if it is this account's. Returns
+// true when it was not, so the caller can drop other leftovers on the device.
 export async function loadFromCache() {
-  const cached = await Promise.all(TABLES.map(t => cacheGet(t, [])));
-  TABLES.forEach((t, i) => { S[t] = (Array.isArray(cached[i]) ? cached[i] : []).filter(alive); });
-  S.prefs = { ...DEFAULT_PREFS, ...(await cacheGet('prefs', {})) };
+  setAccount(S.user?.id);
+  const claim = await claimDevice(S.user?.id);
+  if (claim !== 'failed') {
+    const cached = await Promise.all(TABLES.map(t => cacheGet(t, [])));
+    TABLES.forEach((t, i) => { S[t] = (Array.isArray(cached[i]) ? cached[i] : []).filter(alive); });
+    S.prefs = { ...DEFAULT_PREFS, ...(await cacheGet('prefs', {})) };
+  }
+  applyPending(await pendingOps());
+  return claim !== 'same';
 }
 
+// Lay edits the server does not have yet over what came from the cache or a
+// pull. After signing out and back in the queue is the only place they exist,
+// and a pull brings a block deleted offline back until its delete is sent.
+function applyPending(ops) {
+  for (const { table, row } of ops) {
+    if (table !== 'prefs') { if (S[table]) mergeRows(table, [row]); continue; }
+    if (!S.prefs.updated_at || row.updated_at >= S.prefs.updated_at) S.prefs = { ...DEFAULT_PREFS, ...row };
+  }
+}
+
+let fullAt = 0;                // when the last complete pull started
+
+// Returns true once the server has answered.
 export async function syncNow({ full = false } = {}) {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine) return false;
+  const started = Date.now();
   const since = full ? null : await metaGet('lastPull', null);
   const { rows, at } = await pull(since);
   TABLES.forEach(t => mergeRows(t, rows[t]));
   const p = await pullPrefs(S.user.id);
-  if (p) S.prefs = { ...DEFAULT_PREFS, ...p };
+  if (p) takePrefs(p);
+  applyPending(await pendingOps());
   await metaSet('lastPull', at);
   await persistCache();
+  if (!since) fullAt = started;
   notify('sync');
+  return true;
+}
+
+// The server shows a member their teammates' rows and stops when either leaves,
+// but a pull cannot say so: it only asks for recent changes, and rows it no
+// longer returns look the same as rows that did not change. So when the team
+// changes, rows of people who left are dropped here, and someone new is fetched
+// with one complete pull. Until that has worked, teamBehind() is true and the
+// next call tries again.
+let covered = new Set();       // people whose older rows have been fetched
+let catchingUp = null;
+export const teamBehind = () => !!team && [...team].some(id => !covered.has(id));
+
+export function setTeam(userIds) {
+  const first = !team;
+  team = new Set([S.user.id, ...userIds]);
+  covered = new Set([...covered, S.user.id].filter(id => team.has(id)));
+  for (const t of TABLES) {
+    const kept = S[t].filter(r => !outsider(r));
+    if (kept.length !== S[t].length) { S[t] = kept; cacheTable(t); }
+  }
+  // At launch the complete pull has only just run, so it saw all of them.
+  if (first && Date.now() - fullAt < 60000) covered = new Set(team);
+  if (!teamBehind() || catchingUp) return;
+  const wanted = team;
+  catchingUp = syncNow({ full: true })
+    .then(done => { if (done) covered = new Set([...wanted].filter(id => team.has(id))); })
+    .catch(e => console.warn('[team] rows not fetched yet', e))
+    .finally(() => { catchingUp = null; });
 }
 
 export function startRealtime() {
   watch((table, row) => {
     if (table === 'prefs') {
-      if (row.user_id === S.user?.id) { S.prefs = { ...DEFAULT_PREFS, ...row }; notify('prefs'); }
+      if (row.user_id === S.user?.id) { takePrefs(row); notify('prefs'); }
       return;
     }
     mergeRows(table, [row]);
     notify('realtime');
-    cacheSet(table, S[table]);
+    cacheTable(table);
   });
 }
 
@@ -125,13 +207,36 @@ export function save(table, patch, { silent = false } = {}) {
   if (existing) list[list.indexOf(existing)] = row; else list.push(row);
   // Guest sessions live in memory only — never queued for Supabase, never
   // written to IndexedDB, gone the moment the tab closes.
-  if (!S.guest) { enqueue(table, row); cacheSet(table, S[table]); }
+  if (!S.guest) { enqueue(table, row); cacheTable(table); }
+  if (existing) changedHere(table, row, existing);
   // Which row changed last, so a view can point at it for a moment. The
   // alternative is a toast saying "saved", which tells you it happened but
   // not where it landed — the actual question after scheduling something.
   S.lastTouched = { table, id: row.id, at: Date.now() };
   if (!silent) notify('save:' + table);
   return row;
+}
+
+// Drag one block (an occurrence from occurrencesOn) to a day and start time,
+// keeping its length. Today and Week both come through here. A routine is
+// changed on that one day only.
+export function moveBlock(occ, fromDay, toDay, start) {
+  // A block without a day is on no screen at all, so never save one.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(toDay || '')) throw new Error('moveBlock needs a day');
+  const times = { day: toDay, start_min: start, end_min: start + occ.end - occ.start };
+  const left = toDay !== fromDay;
+  const routine = occ.routine_id && S.routines.find(r => r.id === occ.routine_id);
+  // The routine must not fill the day the block was dragged away from.
+  if (left && routine && !(routine.skip_dates || []).includes(fromDay)) {
+    save('routines', { id: routine.id, skip_dates: [...(routine.skip_dates || []), fromDay] }, { silent: true });
+  }
+  // On the same day the block stands in for the routine, which is what
+  // routine_id says. On another day it must not: it would hide that day's own.
+  if (occ.kind === 'event') return save('events', { id: occ.id, ...times, ...(left && { routine_id: null }) });
+  return save('events', {
+    ...times, title: occ.title, category_id: occ.category_id, goal_id: occ.goal_id,
+    protected: occ.protected, notes: occ.notes, routine_id: left ? null : occ.routine_id
+  });
 }
 
 // Soft delete: the row stays on the server with deleted_at set so other
@@ -142,7 +247,7 @@ export function remove(table, id) {
   if (!row) return;
   const tomb = { ...row, deleted_at: now(), updated_at: now() };
   S[table] = list.filter(r => r.id !== id);
-  if (!S.guest) { enqueue(table, tomb); cacheSet(table, S[table]); }
+  if (!S.guest) { enqueue(table, tomb); cacheTable(table); }
   // A row linked to a Google event has to be deleted THERE too, but the
   // row is gone from memory the moment this returns — so the intent is
   // recorded now and drained by the next Google sync. Without this, a
@@ -166,7 +271,8 @@ export function restore(table, row) {
   const out = { ...(existing || {}), ...row, deleted_at: null, updated_at: now() };
   delete out._local;
   if (existing) list[list.indexOf(existing)] = out; else list.push(out);
-  if (!S.guest) { enqueue(table, out); cacheSet(table, S[table]); }
+  if (!S.guest) { enqueue(table, out); cacheTable(table); }
+  if (existing) changedHere(table, out, existing);
   notify('save:' + table);
   return out;
 }
@@ -176,10 +282,20 @@ export function restore(table, row) {
 let onLocalDelete = null;
 export function setLocalDeleteHook(fn) { onLocalDelete = fn; }
 
+// The same for edits to a linked row. Once it is stored, nothing in the row
+// says whether this device changed it or only received it.
+let onLocalSave = null;
+export function setLocalSaveHook(fn) { onLocalSave = fn; }
+function changedHere(table, row, was) {
+  if (S.guest || !row.external_id || !onLocalSave) return;
+  try { onLocalSave(table, row, was); } catch (e) { console.warn(e); }
+}
+
 export function savePrefs(patch) {
   S.prefs = { ...S.prefs, ...patch };
   if (!S.guest) {
-    const row = { ...S.prefs, user_id: S.user?.id, updated_at: now() };
+    S.prefs.updated_at = now();
+    const row = { ...S.prefs, user_id: S.user?.id };
     delete row.id;
     enqueue('prefs', row);
     cacheSet('prefs', S.prefs);
@@ -187,8 +303,8 @@ export function savePrefs(patch) {
   notify('prefs');
 }
 
-export function logActivity(kind, detail, minutes = 0) {
-  save('activity', { kind, detail, minutes, at: now() }, { silent: true });
+export function logActivity(kind, detail, minutes = 0, at = now()) {
+  save('activity', { kind, detail, minutes, at }, { silent: true });
 }
 
 // ------------------------------------------------------------------ selectors
@@ -208,10 +324,20 @@ export function categories() {
   return mine('categories').sort(by('sort'));
 }
 
+// Does routine r have its own block on `day`? Not on a weekday it does not
+// run, a day skipped "just today", or a day replaced by an edited copy (an
+// event carrying its routine_id; `overridden` holds that day's routine ids).
+// occurrencesOn and search both ask, so a search result is never sent to a
+// day where the routine is not drawn.
+export function routineRunsOn(r, day, overridden) {
+  return (r.days || []).includes(fromISO(day).getDay())
+    && !(r.skip_dates || []).includes(day)
+    && !overridden?.has(r.id);
+}
+
 // Blocks on a given day: routine occurrences plus one-off events, with
 // per-day overrides and skips resolved.
 export function occurrencesOn(day, userId = S.user?.id) {
-  const dow = fromISO(day).getDay();
   const evts = S.events.filter(e => e.user_id === userId && e.day === day);
   const overridden = new Set(evts.map(e => e.routine_id).filter(Boolean));
   const out = evts.map(e => ({
@@ -221,9 +347,7 @@ export function occurrencesOn(day, userId = S.user?.id) {
     protected: !!e.protected, goal_id: e.goal_id || null
   }));
   S.routines.filter(r => r.user_id === userId).forEach(r => {
-    if (!(r.days || []).includes(dow)) return;
-    if ((r.skip_dates || []).includes(day)) return;
-    if (overridden.has(r.id)) return;
+    if (!routineRunsOn(r, day, overridden)) return;
     out.push({
       key: 'r:' + r.id + ':' + day, kind: 'routine', id: r.id, title: r.title,
       category_id: r.category_id, start: r.start_min, end: r.end_min,
@@ -291,10 +415,13 @@ export function goalProgress(g) {
   return Math.round(ms.filter(m => m.done_at).length / ms.length * 100);
 }
 
+// With no check-in yet, a goal goes stale only once it is older than the
+// window; otherwise every new goal carries the warning from its first second.
+// The client never sets created_at, so updated_at stands in for its age.
 export function goalStale(g, days = 14) {
-  const last = goalCheckins(g.id)[0];
-  if (!last) return true;
-  return (Date.now() - new Date(last.at).getTime()) / 86400000 > days;
+  const since = goalCheckins(g.id)[0]?.at || g.created_at || g.updated_at;
+  if (!since) return true;
+  return (Date.now() - new Date(since).getTime()) / 86400000 > days;
 }
 
 // Completion streak: a day counts if anything was finished on it.

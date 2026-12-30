@@ -63,6 +63,39 @@ const CASES = [
     if (!ok) failed++;
     console.log(`${ok ? '  ok  ' : 'FAIL  '}${name} — ${got ? 'skipped' : 'imported'}${ok ? '' : `, wanted ${expected ? 'skipped' : 'imported'}`}`);
   }
-  console.log(`\n${CASES.length - failed}/${CASES.length} passed`);
+  // Which of the skipped ones Settings counts as "all-day, not shown here".
+  const { isSkippedAllDay } = await import(url);
+  const day = { start: { date: '2026-09-09' }, end: { date: '2026-09-10' } };
+  const ALL_DAY = [
+    ['an all-day event', { id: 'a', ...day }, true],
+    ['an all-day event marked Free (Google\'s default)', { id: 'a', ...day, transparency: 'transparent' }, true],
+    ['a cancelled all-day event', { id: 'a', ...day, status: 'cancelled' }, false],
+    ['an all-day event I declined', { id: 'a', ...day, attendees: [{ self: true, responseStatus: 'declined' }] }, false],
+    ['an all-day event someone else declined', { id: 'a', ...day, attendees: [{ responseStatus: 'declined' }] }, true],
+    ['a timed meeting', timed(), false],
+    ['nothing at all', undefined, false]
+  ];
+  for (const [name, ev, expected] of ALL_DAY) {
+    const ok = isSkippedAllDay(ev) === expected;
+    if (!ok) failed++;
+    console.log(`${ok ? '  ok  ' : 'FAIL  '}counted as all-day: ${name}${ok ? '' : `, wanted ${expected}`}`);
+  }
+  // Every event counted as all-day really is one the import skips.
+  for (const [name, ev] of ALL_DAY) {
+    if (ev && isSkippedAllDay(ev) && !skipGoogleEvent(ev)) { failed++; console.log(`FAIL  counted but imported: ${name}`); }
+  }
+  // The count is only worth something if it is shown. view.settings.js imports
+  // the whole app, so this half is checked in the source.
+  const settings = require('fs').readFileSync(path.join(__dirname, '..', 'www', 'js', 'view.settings.js'), 'utf8');
+  const shows = [
+    ['Settings shows the count in the calendar card', /googleAllDaySkipped\(\) \? `<p[^`]*gsync\.allDaySkipped/.test(settings)],
+    ['Sync now says it in its toast', /allDay \? ' · ' \+ t\('gsync\.allDaySkipped'/.test(settings)]
+  ];
+  for (const [name, ok] of shows) {
+    if (!ok) failed++;
+    console.log(`${ok ? '  ok  ' : 'FAIL  '}${name}`);
+  }
+  const n = CASES.length + ALL_DAY.length + shows.length;
+  console.log(`\n${n - failed}/${n} passed`);
   process.exit(failed ? 1 : 0);
 })();

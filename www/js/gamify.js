@@ -20,6 +20,10 @@ const acts = kind => S.activity.filter(a => a.user_id === S.user?.id && a.kind =
 // Local day, not the UTC date - see localDay() in util.js.
 const dayOf = localDay;
 
+// Has this user finished the weekly review for the week starting `week`?
+// Mine only: a teammate's review is in S.activity too.
+export const reviewedWeek = week => acts('review-done').some(a => a.detail === week);
+
 // ------------------------------------------------------------------ points
 
 export function pointsOn(day) {
@@ -91,18 +95,21 @@ export function longestStreak() {
 
 // ------------------------------------------------------------------ badges
 
+// The words are in i18n.js: badge.<code> and badge.<code>.hint, chal.<code>.
+export const textKey = (kind, item) => `${kind}.${item.code.replace(/-/g, '_')}`;
+
 export const BADGES = [
-  { code: 'first-block', name: 'First step', hint: 'Confirm your first block', icon: '🌱', test: s => s.blocks >= 1 },
-  { code: 'week-1', name: 'Seven straight', hint: 'A 7-day streak', icon: '🔥', test: s => s.streak >= 7 },
-  { code: 'week-4', name: 'Month of momentum', hint: 'A 30-day streak', icon: '🏔️', test: s => s.streak >= 30 },
-  { code: 'blocks-50', name: 'Fifty kept', hint: 'Confirm 50 blocks', icon: '🧱', test: s => s.blocks >= 50 },
-  { code: 'blocks-250', name: 'Two-fifty', hint: 'Confirm 250 blocks', icon: '🏛️', test: s => s.blocks >= 250 },
-  { code: 'tasks-100', name: 'Century of done', hint: 'Finish 100 tasks', icon: '✅', test: s => s.tasks >= 100 },
-  { code: 'focus-25', name: 'Deep worker', hint: '25 focus sessions', icon: '🎧', test: s => s.focus >= 25 },
-  { code: 'reviewer', name: 'Honest witness', hint: 'Do 4 weekly reviews', icon: '🔍', test: s => s.reviews >= 4 },
-  { code: 'planner', name: 'Night before', hint: 'Plan tomorrow 10 times', icon: '🌙', test: s => s.plans >= 10 },
-  { code: 'aligned', name: 'Becoming', hint: 'Score 80+ efficiency in a week', icon: '🧭', test: s => s.bestEff >= 80 },
-  { code: 'level-5', name: 'Level five', hint: 'Reach level 5', icon: '⭐', test: s => s.level >= 5 }
+  { code: 'first-block', icon: '🌱', test: s => s.blocks >= 1 },
+  { code: 'week-1', icon: '🔥', test: s => s.streak >= 7 },
+  { code: 'week-4', icon: '🏔️', test: s => s.streak >= 30 },
+  { code: 'blocks-50', icon: '🧱', test: s => s.blocks >= 50 },
+  { code: 'blocks-250', icon: '🏛️', test: s => s.blocks >= 250 },
+  { code: 'tasks-100', icon: '✅', test: s => s.tasks >= 100 },
+  { code: 'focus-25', icon: '🎧', test: s => s.focus >= 25 },
+  { code: 'reviewer', icon: '🔍', test: s => s.reviews >= 4 },
+  { code: 'planner', icon: '🌙', test: s => s.plans >= 10 },
+  { code: 'aligned', icon: '🧭', test: s => s.bestEff >= 80 },
+  { code: 'level-5', icon: '⭐', test: s => s.level >= 5 }
 ];
 
 export function earnedBadges() {
@@ -135,13 +142,13 @@ export function checkBadges(bestEff = 0) {
 
 // One challenge a month, the same for everybody, rotating so it never goes
 // stale. Progress is counted from the same confirmed activity as everything else.
-const CHALLENGES = [
-  { code: 'blocks-60', name: 'Keep 60 blocks', target: 60, count: m => m.blocks },
-  { code: 'focus-20', name: 'Finish 20 focus sessions', target: 20, count: m => m.focus },
-  { code: 'streak-20', name: 'Be active on 20 days', target: 20, count: m => m.days },
-  { code: 'tasks-80', name: 'Finish 80 tasks', target: 80, count: m => m.tasks },
-  { code: 'goal-40h', name: 'Put 40 hours into your goals', target: 40, count: m => m.goalHours },
-  { code: 'reviews-4', name: 'Review every week this month', target: 4, count: m => m.reviews }
+export const CHALLENGES = [
+  { code: 'blocks-60', target: 60, count: m => m.blocks },
+  { code: 'focus-20', target: 20, count: m => m.focus },
+  { code: 'streak-20', target: 20, count: m => m.days },
+  { code: 'tasks-80', target: 80, count: m => m.tasks },
+  { code: 'goal-40h', target: 40, count: m => m.goalHours },
+  { code: 'reviews-4', target: 4, count: m => m.reviews }
 ];
 
 export function monthChallenge(goalHoursThisMonth = 0) {

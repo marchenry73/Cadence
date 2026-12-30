@@ -1,9 +1,9 @@
 // Authentication and the account lifecycle, including real self-service
 // deletion (a Play Store and GDPR requirement, and simply the right thing).
-import { sb, rpc, flush } from './net.js';
+import { sb, rpc, flush, isNetworkError, problem } from './net.js';
 import { CONFIG } from './config.js';
 import { S, notify } from './state.js';
-import { idb, metaSet } from './idb.js';
+import { releaseDevice, eraseAccount } from './device.js';
 import { flushImageDeletes } from './images.js';
 
 // Imported at the moment it is needed, not at the top: notify.js pulls in
@@ -13,9 +13,53 @@ async function clearTaskSummary() {
   try { (await import('./notify.js')).clearTaskSummary(); } catch { /* nothing to clear */ }
 }
 
+// An Undo still on screen would put this account's row back after it left.
+// Closing it also queues its image deletions, so it goes before the uploads.
+async function closeUndo() {
+  try {
+    const [{ hideToast }, { commitUndo }] = await Promise.all([import('./ui.js'), import('./undo.js')]);
+    hideToast(); commitUndo();
+  } catch { /* nothing open */ }
+}
+
+// Wait for `work`, but not forever: on a connection that is up but dead, a
+// request can hang for minutes and the Sign out button would do nothing.
+const within = (work, ms) => Promise.race([
+  Promise.resolve(work).catch(() => {}), new Promise(done => setTimeout(done, ms))]);
+
+// End the session on this device. The SDK keeps it when the server cannot be
+// reached, so signing out offline reloaded into the same account. Removing
+// what it stored is what it does itself once the server answers.
+async function endSession() {
+  await within(sb.auth.signOut(), 5000);
+  try { ['', '-user', '-code-verifier'].forEach(s => localStorage.removeItem(sessionKey() + s)); } catch { /* storage off */ }
+}
+
+// Where the SDK keeps the session.
+const sessionKey = () => sb.auth.storageKey
+  || `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
+
+function storedSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(sessionKey()));
+    return s?.user?.id ? s : null;
+  } catch { return null; }
+}
+
+// Who is signed in, for opening the app. An access token lasts about an hour,
+// and one that has run out cannot be renewed without a connection. The SDK
+// then reports no session at all, which would show the sign-in screen to
+// someone whose account and data are right here. So a failure to REACH the
+// server falls back to the stored session; a refusal FROM it does not. The
+// stored one only opens this account's cache: the server still checks every
+// request, and if it has ended the session, SIGNED_OUT follows on reconnect.
 export async function currentSession() {
-  const { data: { session } } = await sb.auth.getSession();
-  return session || null;
+  const stored = storedSession();
+  if (stored && !navigator.onLine) return stored;
+  const { data, error } = await sb.auth.getSession();
+  if (data?.session) return data.session;
+  const unreachable = error && (error.name === 'AuthRetryableFetchError' || isNetworkError(error));
+  return stored && unreachable ? stored : null;
 }
 
 export function onAuthChange(fn) {
@@ -24,13 +68,17 @@ export function onAuthChange(fn) {
 
 const looksLikeEmail = s => /\S+@\S+\.\S+/.test(s);
 
+// The sign-in and forgot-password fields both take an email or a username.
+async function emailFor(identifier) {
+  const typed = identifier.trim();
+  if (looksLikeEmail(typed)) return typed;
+  const resolved = await rpc('email_for_username', { uname: typed });
+  if (!resolved) throw problem('auth.noUser');
+  return resolved;
+}
+
 export async function signIn(identifier, password) {
-  let email = identifier.trim();
-  if (!looksLikeEmail(email)) {
-    const resolved = await rpc('email_for_username', { uname: email });
-    if (!resolved) throw new Error('No account with that username');
-    email = resolved;
-  }
+  const email = await emailFor(identifier);
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return data.user;
@@ -38,23 +86,41 @@ export async function signIn(identifier, password) {
 
 export async function signUp({ email, password, username, name }) {
   const clean = String(username || '').trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Username: 3–20 letters, numbers or _');
+  if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw problem('auth.usernameRule');
   const free = await rpc('username_available', { uname: clean });
-  if (!free) throw new Error('That username is taken');
-
-  const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
-  if (error) throw error;
+  if (!free) throw problem('auth.usernameTaken');
 
   // Email confirmation may be on, in which case there is no session yet and
-  // the profile is written on first sign-in instead.
+  // the profile is written on first sign-in instead, perhaps on another
+  // device. The name and username travel with the account until then.
+  const { data, error } = await sb.auth.signUp({
+    email: email.trim(), password, options: { data: { username: clean, full_name: name || null } }
+  });
+  if (error) throw error;
+  // With confirmation on, an address that already has an account is reported
+  // as a success, with no identities, and no email is sent.
+  if (!data.session && data.user?.identities?.length === 0) throw problem('auth.emailTaken');
   if (data.session) await ensureProfile({ username: clean, full_name: name });
   return data;
 }
 
-export async function resetPassword(email) {
-  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+export async function resetPassword(identifier) {
+  const { error } = await sb.auth.resetPasswordForEmail(await emailFor(identifier), {
     redirectTo: location.origin + location.pathname
   });
+  if (error) throw error;
+}
+
+// What is wrong with a new password, as a translation key, or null. The
+// server may be stricter (problemKey() in net.js).
+export function passwordProblem(password, repeat) {
+  if (password.length < 8) return 'auth.passwordShort';
+  return password === repeat ? null : 'auth.passwordMismatch';
+}
+
+// For whoever is signed in, which includes someone who followed a reset link.
+export async function setPassword(password) {
+  const { error } = await sb.auth.updateUser({ password });
   if (error) throw error;
 }
 
@@ -64,25 +130,47 @@ export async function usernameAvailable(u) {
   return await rpc('username_available', { uname: clean });
 }
 
+// Usernames to try for an account that has not got one: what was typed at
+// sign-up, else the start of the email, then variants of it. The database
+// wants 3 to 20 of [a-z0-9_], and no two alike.
+function usernameIdeas(user) {
+  const wanted = user.user_metadata?.username || (user.email || '').split('@')[0];
+  const base = String(wanted).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20) || 'user';
+  const variant = () => `${base.slice(0, 15)}_${1000 + Math.floor(Math.random() * 9000)}`;
+  const ideas = Array.from({ length: 5 }, variant);
+  return base.length >= 3 ? [base, ...ideas] : ideas;
+}
+
+const DUPLICATE = '23505';
+
 export async function ensureProfile(patch = {}) {
   const user = S.user || (await sb.auth.getUser()).data.user;
   if (!user) return null;
-  const { data: existing } = await sb.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
+  const { data: existing, error: readError } = await sb.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
+  // "Could not look" is not "has none": carrying on would write a made-up
+  // username over the real one.
+  if (readError) throw readError;
   if (existing && !Object.keys(patch).length) { S.profile = existing; return existing; }
 
-  const fallbackName = (user.email || 'user').split('@')[0].replace(/[^a-z0-9_]/gi, '').toLowerCase();
   const row = {
     user_id: user.id,
-    username: patch.username || existing?.username || (fallbackName.slice(0, 20) || 'user'),
-    full_name: patch.full_name ?? existing?.full_name ?? null,
+    full_name: existing?.full_name ?? user.user_metadata?.full_name ?? null,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     ...patch
   };
-  const { data, error } = await sb.from('profiles').upsert(row, { onConflict: 'user_id' }).select().maybeSingle();
-  if (error) throw error;
-  S.profile = data;
+  // A name someone chose is tried once and refused out loud. One made up
+  // here is swapped for another if it is taken.
+  const chosen = patch.username || existing?.username;
+  const names = chosen ? [chosen] : usernameIdeas(user);
+  let result;
+  for (const username of names) {
+    result = await sb.from('profiles').upsert({ ...row, username }, { onConflict: 'user_id' }).select().maybeSingle();
+    if (result.error?.code !== DUPLICATE) break;
+  }
+  if (result.error) throw result.error;
+  S.profile = result.data;
   notify('profile');
-  return data;
+  return result.data;
 }
 
 export async function saveProfile(patch) {
@@ -95,28 +183,32 @@ export async function saveProfile(patch) {
 }
 
 export async function signOut() {
-  // Never drop queued work on the floor: push it before the session dies.
-  try { await flush(); } catch {}
-  // Queued image removals live in IndexedDB too, and wipe() below takes them.
-  try { await flushImageDeletes(); } catch {}
+  await closeUndo();
+  // Send what is queued while there is still a session. Whatever cannot go
+  // now (no connection) stays on the device under this account and is sent
+  // the next time it signs in here.
+  await within(flush(), 8000);
+  await within(flushImageDeletes(), 4000);
   // The task shade is an ongoing notification the user cannot swipe away,
   // and it lists this account's task titles. Leaving it up would show them
   // on the sign-in screen and to whoever signs in next.
   await clearTaskSummary();
-  await metaSet('lastPull', null);
-  await idb.wipe();
-  await sb.auth.signOut();
+  // If storage fails here the cache still names its owner, so the next
+  // account to sign in will not be shown it.
+  try { await releaseDevice(S.user?.id); } catch {}
+  await endSession();
   location.reload();
 }
 
+// Throws if the server did not delete the account, and then nothing here is
+// touched. It used to erase the device and sign out either way, so someone
+// offline was told, in effect, that their account was gone when it was not.
 export async function deleteAccount() {
-  try { await rpc('delete_my_account'); }
-  finally {
-    await clearTaskSummary();
-    await idb.wipe();
-    try { await sb.auth.signOut(); } catch {}
-    location.reload();
-  }
+  await rpc('delete_my_account');
+  await clearTaskSummary();
+  try { await eraseAccount(S.user?.id); } catch {}
+  await endSession();
+  location.reload();
 }
 
 
@@ -136,6 +228,8 @@ export async function deleteAccount() {
 // matching BROWSABLE intent-filter in AndroidManifest.xml.
 const NATIVE_REDIRECT = 'com.yourname.kingdomos://auth';
 
+let abandonNative = null;    // ends the native attempt still waiting, if any
+
 const isNative = () => !!window.Capacitor?.isNativePlatform?.();
 
 // Google only needs email+profile to identify someone. calendar.readonly is
@@ -148,7 +242,9 @@ export async function signInWithProvider(provider = 'google', { extraScopes = ''
   const options = {
     redirectTo: isNative() ? NATIVE_REDIRECT : location.origin + location.pathname,
     scopes: provider === 'google' ? (GOOGLE_SCOPES + (extraScopes ? ' ' + extraScopes : '')) : undefined,
-    queryParams: provider === 'google' ? { access_type: 'offline', prompt: 'consent' } : undefined
+    // include_granted_scopes: whatever this person allowed before comes along.
+    // Without it, signing in again gave a key that could not read the calendar.
+    queryParams: provider === 'google' ? { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' } : undefined
   };
 
   if (!isNative()) {
@@ -166,6 +262,10 @@ export async function signInWithProvider(provider = 'google', { extraScopes = ''
   if (!data?.url) throw new Error('Could not start Google sign-in');
 
   const { Browser, App } = window.Capacitor.Plugins;
+  // Closing the browser without signing in reports nothing, so that attempt is
+  // still listening. Left there, it would take the next one's one-time code
+  // and whichever came second would fail.
+  abandonNative?.();
   const session = await new Promise((resolve, reject) => {
     let settled = false;
     let handle = null;
@@ -176,9 +276,11 @@ export async function signInWithProvider(provider = 'google', { extraScopes = ''
       Browser?.close?.().catch(() => {});
       fn(arg);
     };
+    // Not finish(): that closes the browser, which the new attempt is opening.
+    abandonNative = () => { settled = true; handle?.remove?.(); resolve(null); };
 
     App.addListener('appUrlOpen', async ({ url }) => {
-      if (!url || !url.startsWith(NATIVE_REDIRECT)) return;
+      if (settled || !url || !url.startsWith(NATIVE_REDIRECT)) return;
       try {
         // Supabase returns either ?code=... (PKCE) or #access_token=...
         const u = new URL(url);
@@ -221,7 +323,21 @@ export async function signInWithProvider(provider = 'google', { extraScopes = ''
 // sign-up. Re-running OAuth with the extra scope upgrades the same
 // account; it does not create a second one.
 export function requestGoogleCalendarAccess() {
-  return signInWithProvider('google', { extraScopes: 'https://www.googleapis.com/auth/calendar' });
+  return signInWithProvider('google', { extraScopes: CALENDAR_SCOPE });
+}
+
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
+
+// Does this access token reach the calendar? Null when Google cannot say (no
+// connection, or the token has run out).
+async function reachesCalendar(token) {
+  if (!token) return null;
+  try {
+    const res = await fetch('https://oauth2.googleapis.com/tokeninfo', {
+      method: 'POST', body: new URLSearchParams({ access_token: token })
+    });
+    return res.ok ? String((await res.json()).scope || '').split(' ').includes(CALENDAR_SCOPE) : null;
+  } catch { return null; }
 }
 
 // The Google access token Supabase hands back after OAuth — what a live
@@ -233,6 +349,7 @@ export function requestGoogleCalendarAccess() {
 // the google-token Edge Function (the exchange needs the Google client
 // secret, which must never reach a browser).
 let cachedToken = null;      // { token, expiresAt }
+let lastCaptured = null;     // the refresh token last seen on a session
 
 // Google issues the refresh token exactly once, on the FIRST consent with
 // access_type=offline, and Supabase surfaces it ONLY on the session object
@@ -257,6 +374,12 @@ export async function captureGoogleRefreshToken(session = null) {
   // A password sign-in legitimately has none; so does a Google sign-in where
   // Google decided not to re-issue one (it only does so with prompt=consent).
   if (!refresh) return { ok: false, reason: 'no_refresh_token_in_session' };
+  // Just back from Google: a token fetched before that may know less than this
+  // one. (The SDK repeats SIGNED_IN on every return to the tab.)
+  if (refresh !== lastCaptured) { lastCaptured = refresh; cachedToken = null; }
+  // The stored key exists to sync the calendar. One that cannot must not
+  // replace one that can, or the user is asked to reconnect for signing in.
+  if (await reachesCalendar(session.provider_token) === false) return { ok: false, reason: 'no_calendar_scope' };
 
   const { error } = await sb.from('google_tokens')
     .upsert({ user_id: session.user.id, refresh_token: refresh, updated_at: new Date().toISOString() },

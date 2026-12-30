@@ -3,11 +3,12 @@
 // co-members read access to your schedule, enforced by RLS, never by the UI.
 import { S } from './state.js';
 import { t } from './i18n.js';
-import { esc, fmtRange, initials } from './util.js';
-import { createWorkspace, joinWorkspace, leaveWorkspace, setRole, removeMember, rotateJoinCode, canManage, ROLES } from './org.js';
+import { esc, fmtTime, initials } from './util.js';
+import { createWorkspace, joinWorkspace, leaveWorkspace, refreshWorkspace, setRole, removeMember, canManage, ROLES } from './org.js';
 import { occurrencesOn, catColor } from './state.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, guestBlocked } from './ui.js';
 import { todayISO, minutesNow } from './util.js';
+import { problemKey } from './net.js';
 
 function memberStatus(userId) {
   const occ = occurrencesOn(todayISO(), userId);
@@ -25,11 +26,11 @@ function memberRow(m) {
     <span class="member-main">
       <span class="member-name">${esc(name)}${m.user_id === S.user.id ? ' · ' + esc(t('common.you')) : ''}</span>
       <span class="member-sub ${status.busy ? 'busy-text' : 'good-text'}">
-        ${status.busy ? esc(t('team.busy', { t: fmtRange(0, status.until, S.prefs.clock24).split('–')[1]?.trim() || '' })) : esc(t('team.free'))}
+        ${status.busy ? esc(t('team.busy', { t: fmtTime(status.until, S.prefs.clock24) })) : esc(t('team.free'))}
       </span>
     </span>
     <span class="role-pill">${esc(t('team.' + m.role))}</span>
-    ${canEdit ? `<button class="icon-btn" data-act="memberMenu" data-id="${m.user_id}">⋯</button>` : ''}
+    ${canEdit ? `<button class="icon-btn" aria-label="${esc(t('team.role'))}: ${esc(name)}" data-act="memberMenu" data-id="${m.user_id}">⋯</button>` : ''}
   </div>`;
 }
 
@@ -58,8 +59,20 @@ export default {
       <div class="list">${S.members.map(memberRow).join('')}</div>
       <button class="btn ghost danger-text" data-act="teamLeave">${esc(t('team.leave'))}</button>
     </div>`;
-  }
+  },
+  // Someone may have joined or left since launch. The time limit also stops
+  // this going round: a refresh repaints the screen, which mounts it again.
+  onMount() { refreshWorkspace(15000); }
 };
+
+// One request at a time: a second tap while the first is out made a second
+// workspace. Says why when it fails.
+let busy = false;
+async function attempt(work) {
+  if (busy) return;
+  busy = true;
+  try { await work(); } catch (e) { toast(t(problemKey(e)), 'warn'); } finally { busy = false; }
+}
 
 registerActions({
   teamCreate: () => {
@@ -73,8 +86,7 @@ registerActions({
   teamCreateCommit: async () => {
     const name = (readForm().name || '').trim();
     if (!name) return;
-    try { await createWorkspace(name); haptic('success'); closeSheet(); toast(t('msg.saved'), 'good'); }
-    catch (e) { toast(e.message, 'warn'); }
+    await attempt(async () => { await createWorkspace(name); haptic('success'); closeSheet(); toast(t('msg.saved'), 'good'); });
   },
   teamJoin: () => {
     if (guestBlocked()) return;
@@ -87,16 +99,15 @@ registerActions({
   teamJoinCommit: async () => {
     const code = (readForm().code || '').trim();
     if (!code) return;
-    try { await joinWorkspace(code); haptic('success'); closeSheet(); toast(t('msg.saved'), 'good'); }
-    catch (e) { toast(e.message, 'warn'); }
+    await attempt(async () => { await joinWorkspace(code); haptic('success'); closeSheet(); toast(t('msg.saved'), 'good'); });
   },
   teamLeave: async () => {
     const ok = await confirmSheet({ title: t('team.leave'), message: t('msg.confirmDelete') });
     if (!ok) return;
-    try { await leaveWorkspace(); toast(t('msg.saved')); } catch (e) { toast(e.message, 'warn'); }
+    await attempt(async () => { await leaveWorkspace(); toast(t('msg.saved')); });
   },
   copyCode: () => { navigator.clipboard?.writeText(S.org.join_code); toast(t('msg.copied'), 'good'); },
-  memberMenu: id => {
+  memberMenu: ({ id }) => {
     const m = S.members.find(x => x.user_id === id);
     if (!m) return;
     openSheet({
@@ -107,13 +118,16 @@ registerActions({
       footer: `<button class="btn ghost danger-text" data-act="memberRemove" data-id="${id}">${esc(t('team.remove'))}</button>`
     });
   },
-  memberSetRole: async d => { try { await setRole(d.id, d.role); haptic('success'); closeSheet(); } catch (e) { toast(e.message, 'warn'); } },
+  memberSetRole: d => attempt(async () => { await setRole(d.id, d.role); haptic('success'); closeSheet(); }),
   memberRemove: async d => {
     const ok = await confirmSheet({ title: t('team.remove'), message: t('msg.confirmDelete') });
     if (!ok) return;
     // Fired from the member menu sheet, which the confirmation no longer
     // closes for us. teamLeave above is a page button and needs no such call.
     closeSheet();
-    try { await removeMember(d.id); toast(t('msg.deleted')); } catch (e) { toast(e.message, 'warn'); }
+    await attempt(async () => {
+      const newCode = await removeMember(d.id);
+      toast(t(newCode ? 'team.removedNewCode' : 'team.removedOldCode'), newCode ? '' : 'warn');
+    });
   }
 });

@@ -1,13 +1,16 @@
 // Goals — quarter/year/life horizons, milestone progress, and check-ins that
 // keep a goal from going stale and silently dying.
 import { S, mine, goalMilestones, goalCheckins, goalProgress, goalStale, goalHours, weekDays, save, remove, justTouched } from './state.js';
-import { t, dateLabel } from './i18n.js';
+import { t, EN, dateLabel } from './i18n.js';
 import { esc, fmtDur } from './util.js';
 import { openGoalSheet, openCheckinSheet } from './sheets.js';
 import { openInterestSheet } from './onboarding.js';
 import { openSheet, closeSheet, registerActions, haptic, toast, confirmSheet, readForm, field, $, revealFound } from './ui.js';
 
 const HORIZONS = ['quarter', 'year', 'life'];
+
+// A goal from the suggestions stores its interest's code; a typed one, text.
+const areaLabel = area => EN['onb.i.' + area] ? t('onb.i.' + area) : area;
 
 function goalCard(g) {
   const pct = goalProgress(g);
@@ -17,7 +20,7 @@ function goalCard(g) {
   return `<div class="goal-card${justTouched('goals', g.id) ? ' is-found' : ''}">
     <button class="goal-card-head tap" data-act="editGoal" data-id="${g.id}">
       <div class="goal-title">${esc(g.title)}</div>
-      <div class="goal-area">${esc(g.area)}${g.target_date ? ' · ' + esc(dateLabel(g.target_date, { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</div>
+      <div class="goal-area">${esc(areaLabel(g.area))}${g.target_date ? ' · ' + esc(dateLabel(g.target_date, { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</div>
     </button>
     <div class="goal-bar"><div class="goal-bar-fill" style="width:${pct}%"></div></div>
     <div class="goal-row">
@@ -45,11 +48,11 @@ export default {
     const goals = mine('goals');
     return `<div class="pad">
       <div class="btn-row" style="margin-bottom:12px">
-        <button class="btn ghost sm" data-act="openIdeas">💡 Ideas</button>
+        <button class="btn ghost sm" data-act="openIdeas">💡 ${esc(t('goal.showIdeas'))}</button>
       </div>
       <div class="segmented">
         <button class="seg-item${S.goalArea === 'all' ? ' on' : ''}" aria-pressed="${S.goalArea === 'all'}" data-act="goalArea" data-a="all">${esc(t('common.all'))}</button>
-        ${HORIZONS.map(h => `<button class="seg-item${S.goalArea === h ? ' on' : ''}" aria-pressed="${S.goalArea === h}" data-act="goalArea" data-a="${h}">${h}</button>`).join('')}
+        ${HORIZONS.map(h => `<button class="seg-item${S.goalArea === h ? ' on' : ''}" aria-pressed="${S.goalArea === h}" data-act="goalArea" data-a="${h}">${esc(t('goal.h.' + h))}</button>`).join('')}
       </div>
       ${goals.filter(g => S.goalArea === 'all' || g.horizon === S.goalArea).length
         ? `<div class="goal-grid">${goals.filter(g => S.goalArea === 'all' || g.horizon === S.goalArea).map(goalCard).join('')}</div>`
@@ -91,7 +94,10 @@ registerActions({
   milestoneSave: d => {
     const title = (readForm().title || '').trim();
     if (!title) { toast(t('block.title'), 'warn'); return; }
-    save('milestones', { goal_id: d.goal, title, sort: Date.now() });
+    // Next after the goal's last step. This was Date.now() (about 1.7e12),
+    // which a 32-bit integer column cannot hold.
+    const sort = Math.max(-1, ...goalMilestones(d.goal).map(m => m.sort ?? -1)) + 1;
+    save('milestones', { goal_id: d.goal, title, sort });
     haptic('success');
     closeSheet();
     toast(t('msg.saved'), 'good');

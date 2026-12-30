@@ -31,7 +31,7 @@ export const UNDO_MS = 6000;
 // The one side effect worth watching from a test: when files are deleted.
 export const deps = { deleteImage };
 
-let pending = null;   // { rows: [{ table, row }], images: [path] }
+let pending = null;   // { rows: [{ table, row }], undo, undone, images: [path] }
 
 // Rows a delete is about to drop, deep-copied so later edits to the live
 // objects (there are none today, but the store mutates in place) cannot
@@ -52,20 +52,23 @@ export function runUndo() {
   if (!p) return false;
   pending = null;
   p.rows.forEach(({ table, row }) => restore(table, row));
-  toast(t('msg.restored'), 'good');
+  p.undo?.();
+  toast(p.undone, 'good');
   return true;
 }
 
 // Show "Deleted · Undo" for this delete. A previous window still open is
 // committed first: one Undo at a time, the newest, like every snackbar.
-export function offerUndo({ rows = [], images = [], message = t('msg.deleted') } = {}) {
+// `undo` is for taking back something other than a delete (a copied week);
+// `undone` is what to say afterwards.
+export function offerUndo({ rows = [], images = [], message = t('msg.deleted'), undo = null, undone = t('msg.restored') } = {}) {
   commitUndo();
-  if (!rows.length) {
+  if (!rows.length && !undo) {
     images.forEach(path => deps.deleteImage(path));
     toast(message);
     return;
   }
-  const offer = pending = { rows, images: [...new Set(images.filter(Boolean))] };
+  const offer = pending = { rows, undo, undone, images: [...new Set(images.filter(Boolean))] };
   installGlobals();
   toast(message, 'info', {
     ms: UNDO_MS,

@@ -19,81 +19,95 @@ URL, so it must keep serving the sign-in screen, not the landing page.
 
 ---
 
-## Building the Android APK
+## Releasing a new Android app
 
 The web app and the Android app are the same code — Capacitor just wraps the live site
-in a native shell. To produce an installable APK:
+in a native shell. Installed apps look at `www/version.json` when they open and when they
+come back to the front. From 2.6.0 on they download the file, check it and open Android's
+installer themselves; older ones show a download link. A browser only offers a reload.
+
+**1. Raise the numbers together** (`npm test` fails when they disagree):
+
+- `www/js/config.js` → `CONFIG.version` and `build`
+- `android/app/build.gradle` → `versionName` (the same) and `versionCode` (at least 1
+  higher). Android and the in-app updater go by `versionCode` alone.
+- `www/version.json` → **only `page`** (the same version). It tells open browser tabs to
+  reload. Leave the other fields: they describe the app file that is there now, and
+  step 4 writes them. Never edit them by hand.
+
+(2.6.0 / 7 was published on 2026-12-30. The next release is versionCode 8.)
+
+**2. Build** (JDK 17 or 21, set in `JAVA_HOME`; run each line on its own and look for the APK afterwards):
 
 ```
 npm install
 npx cap sync android
 cd android
-./gradlew assembleDebug
+./gradlew testDebugUnitTest assembleDebug
 ```
 
-The result is `android/app/build/outputs/apk/debug/app-debug.apk`.
+`cap sync` is not optional: it regenerates `capacitor.build.gradle` and
+`capacitor.settings.gradle`, and the tracked copies lack `@capacitor/app`, which Google
+sign-in needs. The result is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-**If the build fails with an `AccessDeniedException` or "unable to delete directory"
-error inside `android/app/build/`:** this project lives inside a OneDrive-synced
-folder, and OneDrive locks files while Gradle is trying to write/delete them. Either
-pause OneDrive sync during the build, or build from a copy of the project outside any
-synced folder (e.g. a plain temp directory) and copy the resulting APK back.
+**3. Check that phones can install it:**
 
-After a successful build, two places need the new file, both by simple overwrite (same
-filename every time, so the links below never change):
+```
+npm run release-note -- --check
+```
 
-1. `www/downloads/cadence-latest.apk` in this repo, then commit and push — this is what
-   `https://marchenry73.github.io/Cadence/downloads/cadence-latest.apk` serves.
-2. `G:\My Drive\APK Builds\cadence.apk` — the shared APK folder, one file per app,
-   **overwritten in place**. No dates, no hashes, no version in the filename. Google
-   Drive Desktop syncs it, so this is an ordinary file copy:
+It reads the package, version and signing key out of the APK with the Android SDK's
+own tools, and refuses an old build, a version code phones already have, or **another
+signing key**. Android installs an update only over an app signed with the same key. This PC
+has the right one: 2.6.0, built here on 2026-12-29, carries the key of the published 2.5.0
+and installed over it on a test phone. Keep a copy of `debug.keystore` somewhere safe; this
+repository is public, so not here. Should it ever be lost, `--new-key` releases anyway, but
+then everyone has to remove Cadence and install it again by hand (signed-in data comes back
+from the server).
 
-       cp android/app/build/outputs/apk/debug/app-debug.apk \
-          "/g/My Drive/APK Builds/cadence.apk"
+**4. Put it in place** (copies the APK over `www/downloads/cadence-latest.apk` and writes
+`version.json` to match: version, versionCode, size, sha256):
 
-   Debug, deliberately, matching the build above. The shared convention warns that
-   a debug APK has no JavaScript in it — true for the Expo template, which expects a
-   Metro dev server, and not true here. Capacitor copies the web app into
-   `android/app/src/main/assets/public/`, so a debug build is self-contained and
-   installable. Release signing is not set up on this project.
+```
+npm run release-note -- "One short line: what is new"
+```
 
-   The old per-project path under `Professional Documents` is gone. Dated filenames
-   had grown that folder to 27 files and 497 MB, and it was consolidated on
-   2026-09-11 to one file per app.
+The line is what people read in the update banner, so write it for them.
 
-   **There is therefore no rollback APK.** Overwriting replaces the only copy in
-   Drive. If a build turns out to be broken the previous one is not there to fall
-   back on — rebuild from git.
+**5. Copy the same APK to the shared folder**, overwriting `cadence.apk` (one file per app;
+no dates, no versions, no second copy). The folder is the one named in `CLAUDE.md`.
+There is no rollback copy: rebuild from git if a build is broken.
 
-Those two are not the same file and must not be confused. Item 1 is app content, the
-payload the live site serves to the in-app updater, and it stays in the repo. Item 2 is
-the deliverable. **Deleting item 1 breaks in-app updating** — it was deleted from the
-working tree once, on 2026-09-11, and restored from git.
+**6. Test and publish.** `npm test`, then commit `www/version.json` and
+`www/downloads/cadence-latest.apk` **in one commit** (apart, phones would be told about a
+file that is not there, or refuse it as damaged) and push to `main`. Then open the
+app on a phone that has the previous version: it should offer the update, show the
+download, and open Android's installer. The first time, Android also asks to allow
+Cadence to install apps.
 
-The APK is large because it carries a copy of itself. Measured 2026-09-11:
+### Good to know
 
-| file | bytes |
-|---|---|
-| `www/downloads/cadence-latest.apk` (served to the updater) | 22,099,340 |
-| `android/app/src/main/assets/public/downloads/cadence-latest.apk` (embedded) | 11,189,114 |
-| `G:\My Drive\APK Builds\cadence.apk` (deliverable) | 22,099,340 |
-
-The embedded copy is what a freshly installed app offers as its own first update, so
-it is one generation behind by design. Do not try to make the two match.
-
-**Also bump three version numbers together**, or the update-checker and Android's own
-update mechanism will disagree with each other:
-- `www/js/config.js` → `CONFIG.version`
-- `www/version.json` → `version` (this is what the in-app "Update available" banner
-  actually compares against — it's fetched fresh, never cached)
-- `android/app/build.gradle` → `versionCode` (must increase by at least 1) and
-  `versionName`. Android uses `versionCode` — not `versionName`, not
-  `CONFIG.version` — to decide whether a new APK counts as an update; forgetting this
-  one means people can't install the new build over the old one.
-
-This build is **debug-signed**, fine for sideloading or handing to testers. A Play
-Store submission needs a proper release signing key — a separate, one-time step (see
-`README.md` Part 3 for the general shape of it) not yet set up on this project.
+- **Deleting `www/downloads/cadence-latest.apk` breaks in-app updating.** It was deleted
+  from the working tree once, on 2026-09-11, and restored from git.
+- The updater takes files only from
+  `https://marchenry73.github.io/Cadence/downloads/`. The address is in `www/js/update.js`
+  (`DOWNLOADS`), `android/app/build.gradle` (`UPDATE_FILES_URL`) and `tools/release-note.js`.
+- A **debug** build is right here. A debug APK of an Expo app has no JavaScript in it;
+  Capacitor's has the web app in `android/app/src/main/assets/public/` and shows the live
+  site anyway. Release signing is not set up.
+- **The APK contains the previous APK**, because `cap sync` copies all of `www/`. The published
+  2.5.0 is 22 MB and 2.6.0 came out at 26 MB; people download all of it, and it grows with
+  each release. Nothing uses the copy, since the app shows the live site. Leaving it out would
+  be a small change in `build.gradle`; it waits for the owner because `CLAUDE.md` says to keep it.
+- **The app icon** is `www/icons/icon.svg`, as a vector for Android 8 and up
+  (`res/drawable-v24/ic_launcher_foreground.xml`; `tools/test-icons.js` compares them). After
+  changing it, `node tools/make-icons.js` draws the pictures Android 7.1 and older use.
+  **It has not been run yet, so those phones still show the old blue X.**
+- The installer permission (`REQUEST_INSTALL_PACKAGES`) is not allowed on Google Play. A
+  Play build needs it and the updater removed, and a proper release key (`README.md` Part 3).
+- If the build fails with `AccessDeniedException` or "unable to delete directory" inside
+  `android/app/build/`, something holds the folder: a leftover Gradle process, or
+  OneDrive if the project is in a synced folder.
 
 ---
 

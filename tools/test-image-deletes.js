@@ -183,8 +183,8 @@ globalThis.window = {
     /visibilitychange[\s\S]{0,250}flushImageDeletes\(\)/.test(app));
   const auth = src('auth.js');
   const so = auth.slice(auth.indexOf('export async function signOut'));
-  check('sign-out flushes queued removals before wiping IndexedDB',
-    so.indexOf('flushImageDeletes()') > 0 && so.indexOf('flushImageDeletes()') < so.indexOf('idb.wipe()'));
+  check('sign-out flushes queued removals before clearing IndexedDB',
+    so.indexOf('flushImageDeletes()') > 0 && so.indexOf('flushImageDeletes()') < so.indexOf('releaseDevice('));
   check('images.js no longer gates Storage on navigator.onLine alone',
     !/if \(navigator\.onLine\) await sb\.storage/.test(src('images.js')));
 

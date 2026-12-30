@@ -9,13 +9,13 @@ import { openCategorySheet } from './sheets.js';
 import { submitTicket, myTickets, isAdmin, allTickets, setTicketStatus, ticketThread, replyToTicket } from './support.js';
 import { storageUsed } from './images.js';
 import { openIdealSheet, idealIsSet, ideal } from './ideal.js';
-import { googleConnected, syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock } from './google.js';
+import { googleConnected, syncGoogleCalendar, googleSyncBlockedReason, resetGoogleSyncBlock, googleAllDaySkipped } from './google.js';
 import { downloadICS, pickICSFile, parseICS, importICSEvents } from './ics.js';
 import { TONES, toneLabel, playTone, requestNotifications, notificationsAllowed, canNotify, shadeEnabled, shadeSupported, setShade } from './notify.js';
 import { CONFIG } from './config.js';
 import { openSheet, closeSheet, confirmSheet, toast, haptic, registerActions, readForm, field, guestBlocked, switchRow, pickOne, colorName } from './ui.js';
-import { checkForUpdate } from './update.js';
-import { droppedWrites, ackDropped } from './net.js';
+import { updater } from './update.js';
+import { droppedWrites, ackDropped, outboxCount, problemKey } from './net.js';
 
 const toggleRow = (label, name, on) =>
   switchRow(esc(label), on, `data-act="prefToggle" data-name="${name}"`);
@@ -118,6 +118,7 @@ export default {
           <button class="btn ghost" data-act="importCalendar">${esc(t('set.icsImport'))}</button>
           <button class="btn ghost" data-act="exportCalendar">${esc(t('set.icsExport'))}</button>
         </div>
+        ${googleAllDaySkipped() ? `<p class="dim small" id="gcalAllDay" style="margin-top:10px">${esc(t('gsync.allDaySkipped', { n: googleAllDaySkipped() }))}</p>` : ''}
       </div>
 
       <div class="section-head"><span class="eyebrow">${esc(t('set.progressHead'))}</span></div>
@@ -129,6 +130,12 @@ export default {
           placeholder="e.g. sam_r" autocomplete="off" autocapitalize="none">`,
           t('set.nicknameHint'))}
         ${toggleRow(t('set.showOnBoard'), 'leaderboard_opt_in', S.prefs.leaderboard_opt_in !== false)}`}
+      </div>
+
+      <div class="section-head"><span class="eyebrow">${esc(t('nav.team'))}</span></div>
+      <div class="card">
+        <p class="dim small">${esc(S.org ? S.org.name : t('team.none'))}</p>
+        <button class="btn ghost" data-act="goTab" data-route="team">${esc(t('nav.team'))}</button>
       </div>
 
       <div class="section-head"><span class="eyebrow">${esc(t('set.support'))}</span></div>
@@ -145,6 +152,7 @@ export default {
           <button class="btn primary" data-act="exitGuest">${esc(t('guest.exit'))}</button>
         ` : `
           <div class="dim small mono">${esc(S.user?.email || '')}</div>
+          <button class="btn ghost" data-act="changePassword">${esc(t('auth.setPassword'))}</button>
           <button class="btn ghost" data-act="doSignOut">${esc(t('set.signOut'))}</button>
           <button class="btn ghost danger-text" data-act="openDelete">${esc(t('set.deleteAccount'))}</button>
         `}
@@ -178,17 +186,7 @@ export default {
           <button class="btn ghost sm" data-act="ackDropped">${esc(t('app.droppedAck'))}</button>
         </div>`;
     });
-    checkForUpdate().then(info => {
-      const row = root.querySelector('#updateRow');
-      if (!row || !info) return;
-      row.innerHTML = `<div class="card" style="border-color:var(--accent)">
-        <div class="eyebrow">${esc(t('upd.available', { v: info.version }))}</div>
-        ${info.notes ? `<p class="dim small">${esc(info.notes)}</p>` : ''}
-        ${info.apkUrl
-          ? `<button class="btn primary sm" data-act="downloadUpdate" data-url="${esc(info.apkUrl)}">${esc(t('upd.download', { v: info.version }))}</button>`
-          : `<p class="dim small">${esc(t('upd.soon'))}</p>`}
-      </div>`;
-    });
+    updater.check();   // #updateRow is drawn by updatecard.js
     if (S.guest) return;
     if (await googleConnected()) { const g = root.querySelector('#gcalBtn'); if (g) g.style.display = ''; }
     if (await isAdmin()) { const b = root.querySelector('#adminInbox'); if (b) b.style.display = ''; }
@@ -197,11 +195,17 @@ export default {
 
 // t() has no plurals, so each count sits after a label ("Events imported: 3")
 // and reads correctly at any number, in any language.
-function icsImportMessage(imported, skippedAllDay) {
-  if (imported) return skippedAllDay
+export function icsImportMessage({ imported, already, skippedAllDay, cut, firstOnly }) {
+  const parts = [];
+  if (imported) parts.push(skippedAllDay
     ? t('ics.importedSkipped', { n: imported, s: skippedAllDay })
-    : t('ics.imported', { n: imported });
-  return skippedAllDay ? t('ics.allDayOnly', { n: skippedAllDay }) : t('ics.nothing');
+    : t('ics.imported', { n: imported }));
+  else if (skippedAllDay) parts.push(t('ics.allDayOnly', { n: skippedAllDay }));
+  if (already) parts.push(t('ics.already', { n: already }));
+  // Nothing new came in, so how much of it was written out is old news.
+  if (cut && (imported || !already)) parts.push(t('ics.repeatsCut', { n: cut }));
+  if (firstOnly && (imported || !already)) parts.push(t('ics.repeatsFirst', { n: firstOnly }));
+  return parts.join(' · ') || t('ics.nothing');
 }
 
 const kindLabel = k => ({ support: t('sup.kindHelp'), feedback: t('sup.kindIdea'), bug: t('sup.kindBug') })[k] || k;
@@ -210,10 +214,14 @@ const kindLabel = k => ({ support: t('sup.kindHelp'), feedback: t('sup.kindIdea'
 async function loadThread(root, ticket, viewingAsAdmin) {
   const host = root.querySelector('#thread');
   if (!host || !ticket) return;
-  const msgs = await ticketThread(ticket.id);
+  let msgs, failed = null;
+  try { msgs = await ticketThread(ticket.id); }
+  catch (err) { failed = problemKey(err); }
   // The opening message is the customer's, so it leans to their side.
   const first = `<div class="msg ${viewingAsAdmin ? 'them' : 'me'}"><p>${esc(ticket.body || '')}</p>
     <span class="msg-at dim">${esc(new Date(ticket.created_at).toLocaleString())}</span></div>`;
+  // Replies that failed to load are not "no replies": say so under the opener.
+  if (failed) { host.innerHTML = first + `<div class="dim small" role="alert">${esc(t(failed))}</div>`; return; }
   host.innerHTML = first + (msgs.map(m => {
     const mineSide = viewingAsAdmin ? m.from_admin : !m.from_admin;
     return `<div class="msg ${mineSide ? 'me' : 'them'}">
@@ -282,10 +290,11 @@ registerActions({
     const file = await pickICSFile();
     if (!file) return;
     try {
-      const { imported, skippedAllDay } = importICSEvents(parseICS(await file.text()));
+      const result = importICSEvents(parseICS(await file.text()));
       haptic('success');
       // All-day events used to vanish while the toast still said success.
-      toast(icsImportMessage(imported, skippedAllDay), imported ? 'good' : 'warn');
+      const said = icsImportMessage(result);
+      toast(said, result.imported ? 'good' : 'warn', { ms: Math.max(2600,said.length * 60) });
       window.cadenceRerender();
     } catch { toast(t('msg.somethingWrong'), 'warn'); }
   },
@@ -326,11 +335,15 @@ registerActions({
         toast(t('gsync.expired'), 'warn');
       } else {
         haptic('success');
-        toast(n ? t('gsync.synced', { n }) : t('gsync.upToDate'), 'good');
+        // "Up to date" alone reads as "everything is here" when the
+        // holidays are not; the same line then stays in this card.
+        const allDay = googleAllDaySkipped();
+        toast((n ? t('gsync.synced', { n }) : t('gsync.upToDate'))
+          + (allDay ? ' · ' + t('gsync.allDaySkipped', { n: allDay }) : ''), 'good');
         window.cadenceRerender();
       }
     } catch (err) {
-      toast(err.message || t('msg.somethingWrong'), 'warn');
+      toast(t(problemKey(err)), 'warn');
     }
     finally { node.removeAttribute('disabled'); }
   },
@@ -338,10 +351,15 @@ registerActions({
 
   openMyTickets: async () => {
     openSheet({ title: t('sup.history'), full: true, body: `<div class="dim">${esc(t('app.loading'))}…</div>` });
-    inboxRows = await myTickets();
+    let failed = null;
+    try { inboxRows = await myTickets(); }
+    catch (err) { inboxRows = []; failed = problemKey(err); }
     const body = document.querySelector('#sheet .sheet-body');
     if (!body) return;
-    body.innerHTML = inboxRows.length
+    // A failed load is not "nothing yet": that reads as "never answered".
+    body.innerHTML = failed
+      ? `<div class="empty-state" role="alert">${esc(t(failed))}</div>`
+      : inboxRows.length
       ? `<div class="list">${inboxRows.map((r, i) => `
           <button class="rail-goal tap" style="width:100%;text-align:left;background:var(--surface-2);border-radius:10px;padding:10px"
             data-act="openTicket" data-i="${i}" data-mine="1">
@@ -356,9 +374,13 @@ registerActions({
 
   openInbox: async () => {
     openSheet({ title: 'Support inbox', full: true, body: '<div class="dim">Loading…</div>' });
-    inboxRows = await allTickets();
+    let failed = null;
+    try { inboxRows = await allTickets(); }
+    catch (err) { inboxRows = []; failed = problemKey(err); }
     const body = document.querySelector('#sheet .sheet-body');
-    if (body) body.innerHTML = inboxList(inboxRows);
+    if (body) body.innerHTML = failed
+      ? `<div class="empty-state" role="alert">${esc(t(failed))}</div>`
+      : inboxList(inboxRows);
   },
 
   openTicket: d => {
@@ -434,25 +456,12 @@ registerActions({
     catch { toast(t('msg.somethingWrong'), 'warn'); }
   },
 
-  doSignOut: async () => { const ok = await confirmSheet({ title: t('set.signOut'), message: '', confirm: t('set.signOut'), danger: false }); if (ok) signOut(); },
-  exitGuest: () => location.reload(),
-
-  // Capacitor's WebView doesn't support multiple windows, so a plain
-  // target="_blank" link can silently try to load the APK inside the app
-  // itself instead of downloading it. The Browser plugin (Chrome Custom
-  // Tab) was the first fix tried here — it launches correctly but Custom
-  // Tabs handle file downloads inconsistently, and on-device testing
-  // confirmed the download silently fails through it. Share.share()
-  // instead hands the URL to a full external app via a real Android
-  // intent (the user picks Chrome, or anything else, from the sheet) —
-  // that's a normal, unrestricted browser session, not an embedded tab.
-  // On web, window.Capacitor is undefined and a plain new-tab open does
-  // exactly what it always did.
-  downloadUpdate: async (d) => {
-    const Share = window.Capacitor?.Plugins?.Share;
-    if (Share) await Share.share({ url: d.url, dialogTitle: t('upd.openWith') });
-    else window.open(d.url, '_blank', 'noopener');
+  doSignOut: async () => {
+    const n = await outboxCount();
+    const ok = await confirmSheet({ title: t('set.signOut'), message: n ? t('set.signOutPending', { n }) : '', confirm: t('set.signOut'), danger: false });
+    if (ok) signOut();
   },
+  exitGuest: () => location.reload(),
 
   openDelete: () => {
     openSheet({
